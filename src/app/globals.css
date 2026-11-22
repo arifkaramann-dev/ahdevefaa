@@ -291,3 +291,17 @@ input[type=checkbox] { accent-color: var(--forest); width: 16px; height: 16px; }
 .privacy-note-card p { font-size: 12px; }
 .nav-link { font-size: 14px; }
 @media (max-width: 760px) { .hero-copy > p { font-size: 15px; } .room-links p { font-size: 11px; } .day-card p { font-size: 13px; } }
+
+/* Full-platform navigation and calm entry points. */
+.sidebar-secondary { padding-top: 18px; margin-top: 15px; border-top: 1px solid #ffffff12; }
+.sidebar-secondary .nav-eyebrow { margin-bottom: 10px; }
+.home-community-entry { margin-top: 30px; display: flex; gap: 26px; align-items: center; justify-content: space-between; }
+.home-community-entry h2 { font-size: 36px; margin: 15px 0 12px; }
+.home-community-entry p { max-width: 560px; color: var(--muted); margin-bottom: 0; font-size: 16px; }
+.home-community-links { display: flex; flex-direction: column; align-items: flex-start; gap: 11px; flex-shrink: 0; }
+@media (max-width: 760px) {
+  .home-community-entry { flex-direction: column; align-items: stretch; gap: 20px; }
+  .home-community-links { align-items: flex-start; }
+  .topbar-right { gap: 8px; }
+  .privacy-badge span { display: none; }
+}

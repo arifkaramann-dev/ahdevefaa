@@ -1,8 +1,8 @@
 # Ahde Vefa — Teslim Durumu
 
-İlk onaylı teslim Aşama 1 ve 2'dir. Aşama 3–6 sonraki teslimler olarak kapsamda tutulur. Her madde tamamlandı işaretlenmeden önce gerçekleşmiş karşılığı bulunmalıdır.
+İlk teslim Aşama 1 ve 2'dir. Kullanıcının yeni açık onayıyla Aşama 3–6 da artık bu geliştirme turunun kapsamındadır. Her madde tamamlandı işaretlenmeden önce gerçekleşmiş karşılığı bulunmalıdır.
 
-**İlk teslim durumu:** Aşama 1–2 arayüzü, API'leri ve migration kodu hazırdır; TypeScript ve üretim derlemesi başarılıdır. Tüm 15 sayfa Önizleme'de HTTP 200 verir. Supabase ortam bilgileri mevcut ancak URL/anahtar biçimleri geçersizdir. Migration hedef veritabanına uygulanmamıştır; gerçek Auth/CRUD, RLS ve Storage akışları canlı olarak doğrulanmamıştır. Bu nedenle bağlantıya bağlı koşullar açık tutulur; kod hazır olmak canlı kullanımın tamamlandığı anlamına gelmez.
+**Tam kapsam kaynak durumu:** Aşama 1–6 için arayüz, API uçları, ikinci Supabase migration'ı, private medya akışı ve kurulum belgeleri kaynakta hazırdır; TypeScript ve üretim derlemesi başarılıdır. Tam rota manifestindeki 21 sayfa Önizleme'de HTTP 200 verir. Supabase ortam bilgileri mevcut ancak URL/anahtar biçimleri geçersizdir. Migrationlar hedef veritabanına uygulanmamıştır; gerçek Auth/CRUD, RLS, Storage ve Realtime akışları canlı olarak doğrulanmamıştır. Bu nedenle bağlantıya bağlı koşullar açık tutulur; kaynak kodun hazır olması canlı kullanımın tamamlandığı anlamına gelmez.
 
 ## Aşama 1 — Altyapı, erişim ve ana tasarım
 
@@ -27,7 +27,7 @@
 - [ ] **Muhasebe defteri:** Günlük özel değerlendirme alanı şu başlangıç sorularını içerir: “Bugün nefsime nerede yenildim?”, “Kime karşı kırıcı oldum?”, “Bugün neye şükrettim?”, “Hangi davranışımı düzeltmeliyim?”, “Bugün kendimde neyi fark ettim?” ve “Yarın neyi değiştirmek istiyorum?” Kullanıcı kendi sorularını oluşturabilir. Kayıtlar varsayılan olarak özel kalır.
 - [ ] **Manevî takvim:** Bütün günlük kayıt türleri tek takvimde birleşir; namazlar, virdler, hâl kayıtları, muhasebe ve rüyalar farklı işaretlerle ayrılır. Kullanıcı geçmiş günlere dönebilir.
 
-## Aşama 3 — Hoca paneli (sonraki teslim)
+## Aşama 3 — Hoca paneli (bu geliştirme turu)
 
 - [ ] **Hoca/derviş yönetimi:** Hoca kendisine bağlı dervişleri görüntüler; bağlantı başvurularını inceler, kabul veya reddeder. Birden fazla hoca desteklenir; ilk sürüm tek hoca ile çalışabilir. Hoca yalnız kendi yetki alanındaki dervişlere erişebilir.
 - [ ] **Hoca araçları:** Hoca dervişlerine özel yazılı ve sesli mesaj gönderir, vazife tanımlar, sohbet ve ders yayınlar, duyuru oluşturur, kendisiyle paylaşılmış kayıtları görür ve bireysel iletişim kurar.
@@ -35,7 +35,7 @@
 - [ ] **Hassas kayıt yetkisi:** Hoca kendisine bağlı olmayan dervişlerin özel kayıtlarına erişemez; bağlı olduğu kullanıcıların bile yalnızca kendileriyle açıkça paylaştığı kayıtları görebilir. Paylaşım izinleri modül ve kayıt bazında geri alınabilir.
 - [ ] **Yönetici denetimi:** Yönetici hocaları onaylar, kullanıcıları ve kullanıcı rollerini yönetir, içerikleri denetler, şikâyetleri inceler, platform ayarlarını yönetir ve sistem istatistiklerini görüntüler. Yönetici yetkileri özel günlüklerin ve özel mesajların otomatik okunmasını sağlamaz.
 
-## Aşama 4 — Dergâh sosyal alanı ve kardeşlik (sonraki teslim)
+## Aşama 4 — Dergâh sosyal alanı ve kardeşlik (bu geliştirme turu)
 
 - [ ] **Gönderi türleri:** Yazılı gönderi, fotoğraf, hikâye, tasavvufî kıssa, sohbet duyurusu, soru, tefekkür ve ses kaydı desteklenir.
 - [ ] **Gönderi gizliliği:** Her gönderi herkese açık, yalnız hocama özel veya yalnız kendime özel seçeneklerinden biriyle saklanır. Genel akışta yalnız herkese açık gönderiler görünür. İleride belirli gruplara özel paylaşım eklenmesine elverişli mimari bulunur.
@@ -43,14 +43,14 @@
 - [ ] **Kardeşlik alanı:** Dertleşme gönderileri, destek mesajları, dua talebi, yorumlar, özel mesajlaşma ve isteğe bağlı anonim paylaşım bulunur. Anonim paylaşımda diğer kullanıcılar paylaşanı tanımlayan kimliği görmez.
 - [ ] **Topluluk güvenliği:** Topluluk kuralları, şikâyet ve kullanıcı engelleme mekanizması bulunur.
 
-## Aşama 5 — Mesajlaşma ve bildirimler (sonraki teslim)
+## Aşama 5 — Mesajlaşma ve bildirimler (bu geliştirme turu)
 
 - [ ] **Hoca/derviş iletişimi:** Özel yazılı mesaj, uygulama içinde kaydedilip gönderilebilen sesli mesaj, mesaj geçmişi, okundu bilgisi, dosya gönderimi ve bildirimler bulunur. Hoca paneli ve derviş arayüzü aynı konuşmanın yetkilendirilmiş geçmişini paylaşır.
 - [ ] **Yetkilendirme:** Bir hoca yalnız bağlı olduğu dervişlerle bireysel iletişim kurabilir. Konuşmaların ve eklerin erişimi konuşma üyeleriyle sınırlıdır. Yönetici özel mesajları otomatik okuyamaz.
 - [ ] **Bildirim türleri:** Yeni mesaj, yeni sesli mesaj, hoca bağlantı onayı, yeni vazife, vazife hatırlatması, yorum, yanıt, sohbet duyurusu ve yeni ders için bildirim gönderilir.
 - [ ] **Bildirim tercihleri:** Kullanıcı bildirim tercihlerini düzenleyebilir.
 
-## Aşama 6 — Sohbetler, kütüphane, etkinlik ve mektuplar (sonraki teslim)
+## Aşama 6 — Sohbetler, kütüphane, etkinlik ve mektuplar (bu geliştirme turu)
 
 - [ ] **Sohbet ve ders yayınları:** Hocalar yazılı sohbet, sesli sohbet, video, hikâye, menkıbe, kıssa, duyuru ve ders yayınlayabilir. Kategoriler Tasavvuf, Nefis terbiyesi, Ahlak, Edep, İbadet, Kur'an, Hadis ve Günlük hayatı içerir. İçeriğe kaynak ve eser bilgisi eklenebilir.
 - [ ] **Dijital kütüphane:** Kitaplar, PDF belgeler, makaleler, ses kayıtları, ders notları ve kaynak metinler sunulur. Kategori filtresi ve arama bulunur. Telif hakları ve içerik paylaşım izinleri gözetilir.

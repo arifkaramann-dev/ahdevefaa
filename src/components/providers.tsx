@@ -68,7 +68,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [refresh]);
   const mutate = useCallback(async (collection: Collection, method: 'POST' | 'PATCH' | 'DELETE', payload: Record<string, unknown>, id?: string) => {
     try {
-      await apiRequest('/api/records', method, { collection, data: payload, ...(id ? { id } : {}) });
+      await apiRequest('/api/records', method, { collection, ...(method === 'DELETE' ? {} : { data: payload }), ...(id ? { id } : {}) });
       await refresh();
       notify(method === 'DELETE' ? 'Kayıt silindi.' : 'Kaydınız güvenle saklandı.');
       return true;

@@ -2,7 +2,7 @@
 
 ## Amaç
 
-“Önde değil, yanında. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” yaklaşımıyla, mobil ve masaüstünde kullanılabilen güvenli bir dijital dergâh oluşturmak. Kullanıcının `docs/specification.md` şartnamesi ürün kapsamının kaynağıdır. İlk teslimin Aşama 1 ve 2 kapsamı kullanıcı tarafından 22 Kasım 2026 tarihinde onaylanmıştır.
+“Önde değil, yanında. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” yaklaşımıyla, mobil ve masaüstünde kullanılabilen güvenli bir dijital dergâh oluşturmak. Kullanıcının `docs/specification.md` şartnamesi ürün kapsamının kaynağıdır. İlk teslimin Aşama 1 ve 2 kapsamı kullanıcı tarafından 22 Kasım 2026 tarihinde onaylanmıştır. Aynı gün kullanıcı kalan krediyle Aşama 3–6 dahil bütün kapsamın geliştirilmesini açıkça onaylamıştır.
 
 ## Uygulama yaklaşımı
 
@@ -16,7 +16,7 @@
 
 ## Aşamalar ve teslim kapsamı
 
-### İlk çalışan teslim: Aşama 1 ve Aşama 2
+### İlk teslim: Aşama 1 ve Aşama 2 (hazır kaynak kod)
 
 **Aşama 1:** Next.js kurulumu, veritabanı migrationları, dört rol, Supabase kayıt ve giriş, yetkilendirme, ana tasarım ve tüm ana menü sayfalarının iskeleti. Üyeler normal üye olarak başlar; hoca ve yönetici rolü kendi kendine seçilemez. Supabase bağlı değilse uygulama bunu açıkça bildirir ve gerçek oturum/kayıt oluşturmaz.
 
@@ -80,3 +80,9 @@ Kullanıcının sade, huzurlu, ağırbaşlı ve modern; koyu orman yeşili, kır
 ## Çalıştırma ve teslim akışı
 
 Onaydan sonra `TODO.md` oluşturulur. Paket yöneticisi ve lifecycle izinleri sabitlenir; TypeScript tanılama kaydı uygulama kodundan önce doğrulanır. Bağımlılıklar kurulur, anlamlı arayüz oluşturulur, uygulama `0.0.0.0:3000` üzerinde platformun `runtime/dev-commands` mekanizmasıyla çalıştırılır. Next.js için bağımlılık kurulumu, üretim derlemesi ve başlangıç komutu olan bir Dockerfile hazırlanır; sağlık endpoint'i oturumsuz başarı yanıtı verir. Route manifest kaynak rotalarla eşleşir. Doğrulama sonunda teslim edilen aşamalar checkpoint olarak `origin/main` üzerinde kaydedilir. Yayınlama ayrı bir kullanıcı kontrollü adımdır; Preview canlı yayın değildir.
+
+## Tam kapsam geliştirme turu — 22 Kasım 2026
+
+Tüm altı aşama artık bu teslim kapsamındadır. Birinci migration değiştirilmeden korunur; kalan modüller yeni sürümlü migration ile açılır. Hoca başvurusu/onayı ve rol geçişleri, admin moderasyonu, sosyal gizlilik ve anonim kimlik ayrımı, konuşma üyeliği ve dosya erişimi veritabanı işlevleri/RLS ile atomik korunur. Gerçek zamanlı iletişim Supabase Realtime kaynaklı sunucu SSE akışıyla httpOnly oturumu korur. İleri tarihli mektuplar ve vazife hatırlatmaları uygulamaya ait Supabase PostgreSQL/pg_cron mekanizmasıyla işlenir; kurulum dosyası etkinleştirilmeden zamanlayıcı çalışıyor denmez. Bildirimler uygulama içidir; yeni bir harici SMS/e-posta/push sağlayıcısı seçilmez.
+
+Kod parçaları ortak API/veritabanı sözleşmesiyle çakışmayan dosyalarda paralel geliştirilir. Beş geliştirme sorumlusu ve bir salt okunur entegrasyon incelemesi tek sınırlı iş akışında çalışır. Orkestrasyon bütçesi agent çağrısı sayısıdır, kredi garantisi değildir. Geçersiz Supabase bağlantısı ve migrationın henüz uygulanmaması canlı Auth/CRUD/Realtime testlerini engeller; bu engel gizlenmez. Sonuç kaynak kod, arayüz, migration ve kurulum doğrulamalarıyla teslim edilir; canlı güvenlik doğrulaması ayrıca açıkça ayrılır.
