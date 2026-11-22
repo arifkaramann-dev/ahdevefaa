@@ -6,7 +6,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Ahde Vefa — Dijital Dergâh', template: '%s | Ahde Vefa' },
-  description: 'Önde değil, yanında. Manevî yolculuğunuzu mahremiyetle sürdürdüğünüz, gönülden gönüle bir dijital dergâh.',
+  description: 'Yanlışlıktan değil, yalnızlıktan. Manevî yolculuğunuzu mahremiyetle sürdürdüğünüz, gönülden gönüle bir dijital dergâh.',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/mark.svg', apple: '/icon-192.png' },
   appleWebApp: { capable: true, title: 'Ahde Vefa', statusBarStyle: 'default' },

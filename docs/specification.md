@@ -1,5 +1,5 @@
 # PROJE: AHDE VEFA
-# Ne olduysa Yalnışlıkla değil yanlızlıkla oldu 
+# Yanlışlıktan değil, yalnızlıktan
 ## Dijital Dergâh ve Manevî Dayanışma Platformu
 
 Sen kıdemli bir yazılım mimarı, full-stack geliştirici ve UI/UX tasarımcısısın.
@@ -12,7 +12,7 @@ Bu proje sıradan bir sosyal medya uygulaması değildir.
 
 Projenin temel yaklaşımı:
 
-"Önde değil, yanında. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları."
+"Yanlışlıktan değil, yalnızlıktan. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları."
 
 ---
 

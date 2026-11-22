@@ -63,4 +63,4 @@
 - [ ] **Sunucu/veritabanı güvenliği:** PostgreSQL RLS, kullanıcı bazlı veri erişimi, hoca/derviş yetki ayrımı, güvenli dosya depolama, özel mesajların korunması, oturum güvenliği ve rate limiting uygulanır. Arayüzdeki gizleme tek başına güvenlik olarak değerlendirilmez.
 - [ ] **Kullanıcı hakları:** Hesap silme ve veri dışa aktarma akışları desteklenir.
 - [ ] **Moderasyon:** Şikâyet ve engelleme mekanizması bulunur.
-- [ ] **Ürün yaklaşımı:** Proje sıradan bir sosyal medya uygulaması değildir. “Önde değil, yanında. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” ilkesi ürün diline ve işlevlerine yansır; suçlayıcı veya rekabetçi ibadet karşılaştırmaları kullanılmaz.
+- [ ] **Ürün yaklaşımı:** Proje sıradan bir sosyal medya uygulaması değildir. “Yanlışlıktan değil, yalnızlıktan. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” ilkesi ürün diline ve işlevlerine yansır; suçlayıcı veya rekabetçi ibadet karşılaştırmaları kullanılmaz.

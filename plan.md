@@ -2,7 +2,7 @@
 
 ## Amaç
 
-“Önde değil, yanında. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” yaklaşımıyla, mobil ve masaüstünde kullanılabilen güvenli bir dijital dergâh oluşturmak. Kullanıcının `docs/specification.md` şartnamesi ürün kapsamının kaynağıdır. İlk teslimin Aşama 1 ve 2 kapsamı kullanıcı tarafından 22 Kasım 2026 tarihinde onaylanmıştır. Aynı gün kullanıcı kalan krediyle Aşama 3–6 dahil bütün kapsamın geliştirilmesini açıkça onaylamıştır.
+“Yanlışlıktan değil, yalnızlıktan. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” yaklaşımıyla, mobil ve masaüstünde kullanılabilen güvenli bir dijital dergâh oluşturmak. Kullanıcının `docs/specification.md` şartnamesi ürün kapsamının kaynağıdır. İlk teslimin Aşama 1 ve 2 kapsamı kullanıcı tarafından 22 Kasım 2026 tarihinde onaylanmıştır. Aynı gün kullanıcı kalan krediyle Aşama 3–6 dahil bütün kapsamın geliştirilmesini açıkça onaylamıştır.
 
 ## Uygulama yaklaşımı
 

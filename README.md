@@ -1,8 +1,8 @@
 # Ahde Vefa — Dijital Dergâh
 
-“Önde değil, yanında. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.”
+“Yanlışlıktan değil, yalnızlıktan. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.”
 
-Ahde Vefa, Next.js App Router, TypeScript, Tailwind CSS ve Supabase üzerinde mobil öncelikli manevî takip platformudur. Bu çalışma ilk teslim olan Aşama 1 ve 2'yi kodlar. Hoca paneli, sosyal akış, mesajlaşma ve kütüphane sayfaları sonraki aşamalara ait olduklarını açıkça belirtir; çalışanmış gibi sahte veri sunmaz.
+Ahde Vefa, Next.js App Router, TypeScript, Tailwind CSS ve Supabase üzerinde mobil öncelikli manevî takip platformudur. Aşama 1–6 için kaynak kod, modül rotaları, API uçları ve migration dosyaları hazırlanmıştır; bağlantı kurulmadan çalışanmış gibi sahte veri sunulmaz.
 
 ## Çalıştırma
 
@@ -16,7 +16,7 @@ Supabase proje URL'si `AHDE_SUPABASE_URL`, publishable veya legacy anon anahtar�
 
 `supabase/migrations/` altındaki migration dosyasını inceleyip hedef Supabase projesinde uygulamak gerekir. Bu çalışma migrationı canlı veritabanına otomatik uygulamaz. Auth yönlendirme/e-posta ayarları, rol ve bağlantı tanımlamaları için `docs/supabase-setup.md` okunmalıdır. Bağlantının mevcut olması şemanın kurulmuş olduğu anlamına gelmez.
 
-Yeni kayıt normal üyedir; hoca/yönetici kendi kendine seçilemez. Uygulama içi hoca başvuru/onay paneli Aşama 3'e aittir. İlk teslimde derviş rolü ve aktif bağlantı, yalnız veritabanı sahibi tarafından kurulum dokümanındaki güvenli yöntemle tanımlanır. Kişisel oda erişimi hem sunucu hem RLS tarafından kontrol edilir.
+Yeni kayıt normal üyedir; hoca/yönetici kendi kendine seçilemez. Hoca başvuru/onay paneli ve yönetim API'leri migrationdaki guarded RPC'lere bağlıdır. Kişisel oda erişimi hem sunucu hem RLS tarafından kontrol edilir.
 
 ## Kişisel oda
 

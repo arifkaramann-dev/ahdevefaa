@@ -14,7 +14,7 @@ export function HomePage() {
   const completed = data.prayers.filter(p => p.date === day && p.completed).length;
   return <>
     <section className="home-hero">
-      <div className="hero-copy"><div className="eyebrow"><span />GÖNÜLDEN GÖNÜLE BİR YOL</div><h1>Önde değil,<br /><em>yanında.</em></h1><p>Manevî yolculuğunda yalnız değilsin.<br className="desktop-break" /> Birbirinin yükünü hafifletmeye çalışan<br className="desktop-break" /> yol arkadaşlarının dijital dergâhı.</p><div className="hero-actions"><Link href={personalReady ? '/journey' : session.user ? '/profile' : '/register'} className="button">{personalReady ? 'Yolculuğuma devam et' : 'Bu yola birlikte çıkalım'}<ArrowRight size={17} /></Link><a href="#günün-notu" className="text-link">Biraz soluklan <ArrowDown size={15} /></a></div><div className="hero-footnote"><span className="mini-arch" />Her adım kıymetli. Her hâl insana dair.</div></div>
+      <div className="hero-copy"><div className="eyebrow"><span />GÖNÜLDEN GÖNÜLE BİR YOL</div><h1>Yanlışlıktan değil,<br /><em>yalnızlıktan.</em></h1><p>Manevî yolculuğunda yalnız değilsin.<br className="desktop-break" /> Birbirinin yükünü hafifletmeye çalışan<br className="desktop-break" /> yol arkadaşlarının dijital dergâhı.</p><div className="hero-actions"><Link href={personalReady ? '/journey' : session.user ? '/profile' : '/register'} className="button">{personalReady ? 'Yolculuğuma devam et' : 'Bu yola birlikte çıkalım'}<ArrowRight size={17} /></Link><a href="#günün-notu" className="text-link">Biraz soluklan <ArrowDown size={15} /></a></div><div className="hero-footnote"><span className="mini-arch" />Her adım kıymetli. Her hâl insana dair.</div></div>
       <div className="hero-visual"><img src="/manus-storage/async-images/KjwzROTQULa21QOwa70sEP/image-1.webp" alt="Sıcak ışığın düştüğü, zeytin ağaçlı sakin bir taş avlu. Temsilî görsel." /><div className="hero-image-caption"><span />Bir gönülde yer bulmak.</div><div className="hero-image-number">01 / SÜKÛNET</div></div>
     </section>
     <section className="home-content" id="günün-notu">
@@ -29,6 +29,6 @@ export function HomePage() {
       <div><div className="eyebrow">BİRLİKTE YÜRÜYELİM</div><h2 id="community-entry-title">Dergâhta yan yana.</h2><p>Herkese açık paylaşımlara kulak ver; bir söze, bir duaya, bir yol arkadaşlığına yer aç.</p></div>
       <div className="home-community-links"><Link href="/dergah" className="button">Dergâh akışını aç <ArrowRight size={16} /></Link><Link href="/conversations" className="text-link">Sohbetlere kulak ver</Link><Link href="/events" className="text-link">Buluşmaları gör</Link><Link href="/letters" className="text-link">Bir mektup yaz</Link></div>
     </section>
-    <section className="companionship-strip"><span className="mini-arch" /><p>Ne olduysa yanlışlıkla değil,<br className="mobile-only" /> yalnızlıkla oldu.</p><Link href="/community">Yan yana yürümek <ArrowRight size={17} /></Link></section>
+    <section className="companionship-strip"><span className="mini-arch" /><p>Yanlışlıktan değil,<br className="mobile-only" /> yalnızlıktan.</p><Link href="/community">Yan yana yürümek <ArrowRight size={17} /></Link></section>
   </>;
 }

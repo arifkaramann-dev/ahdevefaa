@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {session.user && session.role === 'admin' && <Link href="/admin" onClick={() => setMenuOpen(false)} className={`nav-link ${path === '/admin' ? 'active' : ''}`} aria-current={path === '/admin' ? 'page' : undefined}><ShieldCheck size={19} strokeWidth={1.6} /><span>Yönetim</span></Link>}
       </nav>
       <div className="sidebar-bottom">
-        <div className="sidebar-thought"><span className="small-gold-line" /><p>Birbirimizin yükünü<br />hafifletmek için buradayız.</p><span>Önde değil, yanında.</span></div>
+        <div className="sidebar-thought"><span className="small-gold-line" /><p>Birbirimizin yükünü<br />hafifletmek için buradayız.</p><span>Yanlışlıktan değil, yalnızlıktan.</span></div>
         <Link href={session.user ? '/profile' : '/login'} className="sidebar-user"><span className="avatar-initial">{session.profile?.full_name?.charAt(0) || 'V'}</span><div><strong>{session.profile?.full_name || (session.user ? 'Yol arkadaşımız' : 'Bir yol arkadaşlığı')}</strong><small>{session.user ? ROLES[session.role] : 'Giriş yap veya aramıza katıl'}</small></div><ChevronRight size={15} /></Link>
       </div>
     </aside>
