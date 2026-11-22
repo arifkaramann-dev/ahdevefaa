@@ -40,7 +40,15 @@ export async function POST(request: NextRequest) {
       password: input.password,
       options: { data: { full_name: input.full_name, username: input.username.toLowerCase(), bio: input.bio ?? '' } },
     });
-    if (error) return apiError('Kayıt tamamlanamadı. Bilgileri kontrol edip yeniden deneyin.', 400);
+    if (error) {
+      if (error.message.toLowerCase().includes('email rate limit') || error.message.toLowerCase().includes('over_email_send_rate_limit')) {
+        return apiError('Supabase e-posta gönderim limiti doldu. Auth > Email ayarlarında SMTP kullanın veya limit yenilendikten sonra tekrar deneyin.', 429);
+      }
+      if (error.message.toLowerCase().includes('already registered') || error.message.toLowerCase().includes('user already registered')) {
+        return apiError('Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı deneyin.', 409);
+      }
+      return apiError('Kayıt tamamlanamadı. E-posta adresini, kullanıcı adını ve şifreyi kontrol edip yeniden deneyin.', 400);
+    }
     return json({ message: 'Kayıt isteğiniz alındı. E-posta doğrulaması gerekiyorsa gelen kutunuzu kontrol edin.' }, 201);
   }
   if (input.action === 'resetPassword') {
