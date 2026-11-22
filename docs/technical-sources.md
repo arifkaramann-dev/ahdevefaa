@@ -7,3 +7,5 @@ RLS yetki kaynağı kullanıcı tarafından değiştirilebilen `user_metadata` o
 Next.js 16 Proxy, path matcher ile statik dosyalardan ayrılabilir; Request/Response cookies API'si oturum yenilemesindeki çerezleri aktarır. Kaynak: https://nextjs.org/docs/app/api-reference/file-conventions/proxy
 
 Görsel araştırmada dergâh atmosferi için avlu/taş/ışık kompozisyonları incelendi. Telifli stoklar kullanılmadı; karşılama bölümüne gerçek bir mekânı temsil etmeyen özgün AI avlu görseli üretildi.
+
+Next.js geliştirme sunucusundaki origin kısıtı için yalnız loopback ve mevcut Preview hostname izinli tutulmuştur. `allowedDevOrigins` yalnız geliştirme varlıkları için hostname eşleştirmesi yapar; üretim CORS izni değildir. Kaynak: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
