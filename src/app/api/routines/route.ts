@@ -33,6 +33,11 @@ async function auth() {
   return { client, user: await verifiedUser(client) };
 }
 
+function routinesSchemaError(error: { code?: string; message?: string } | null | undefined) {
+  const message = error?.message?.toLowerCase() ?? '';
+  return error?.code === 'PGRST205' || error?.code === '42P01' || message.includes('relation') && message.includes('routines');
+}
+
 export async function GET(request: NextRequest) {
   const limited = rateLimit(request, 'routines-read', 60, 60_000);
   if (limited) return limited;
@@ -48,7 +53,10 @@ export async function GET(request: NextRequest) {
     client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,created_at,updated_at').eq('user_id', user.id).eq('is_archived', false).order('created_at', { ascending: false }),
     logs,
   ]);
-  if (routines.error || routineLogs.error) return apiError('Rutinler yüklenemedi. Migration dosyasını uygulayın.', 503);
+  if (routines.error || routineLogs.error) {
+    if (routinesSchemaError(routines.error) || routinesSchemaError(routineLogs.error)) return apiError('Rutin modülü henüz kurulmamış. Supabase SQL Editor’da 20261123010000_routines.sql migration dosyasını çalıştırın.', 503);
+    return apiError('Rutinler yüklenemedi.', 503);
+  }
   return json({ routines: routines.data ?? [], logs: routineLogs.data ?? [] });
 }
 
@@ -66,12 +74,12 @@ export async function POST(request: NextRequest) {
   if (parsed.data.action === 'create') {
     const { action: _action, ...data } = parsed.data;
     const result = await client.from('routines').insert({ ...data, user_id: user.id }).select().single();
-    if (result.error) return apiError('Rutin oluşturulamadı.', 503);
+    if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Supabase SQL Editor’da 20261123010000_routines.sql migration dosyasını çalıştırın.' : 'Rutin oluşturulamadı.', 503);
     return json({ routine: result.data }, 201);
   }
   if (parsed.data.action === 'delete') {
     const result = await client.from('routines').update({ is_archived: true, updated_at: new Date().toISOString() }).eq('id', parsed.data.id).eq('user_id', user.id).select('id').maybeSingle();
-    if (result.error) return apiError('Rutin arşivlenemedi.', 503);
+    if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Supabase SQL Editor’da 20261123010000_routines.sql migration dosyasını çalıştırın.' : 'Rutin arşivlenemedi.', 503);
     if (!result.data) return apiError('Rutin bulunamadı.', 404);
     return json({ ok: true });
   }
@@ -79,7 +87,7 @@ export async function POST(request: NextRequest) {
   const result = data.completed
     ? await client.from('routine_logs').upsert({ user_id: user.id, routine_id: data.routine_id, date: data.date, completed: true, note: data.note, updated_at: new Date().toISOString() }, { onConflict: 'user_id,routine_id,date' }).select().single()
     : await client.from('routine_logs').delete().eq('user_id', user.id).eq('routine_id', data.routine_id).eq('date', data.date).select('id').maybeSingle();
-  if (result.error) return apiError('Tamamlanma kaydı saklanamadı.', 503);
+  if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Supabase SQL Editor’da 20261123010000_routines.sql migration dosyasını çalıştırın.' : 'Tamamlanma kaydı saklanamadı.', 503);
   return json({ ok: true, log: data.completed ? result.data : null });
 }
 
@@ -95,7 +103,7 @@ export async function PATCH(request: NextRequest) {
   if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
   const { action: _action, id, ...data } = parsed.data;
   const result = await client.from('routines').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id).select().maybeSingle();
-  if (result.error) return apiError('Rutin güncellenemedi.', 503);
+  if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Supabase SQL Editor’da 20261123010000_routines.sql migration dosyasını çalıştırın.' : 'Rutin güncellenemedi.', 503);
   if (!result.data) return apiError('Rutin bulunamadı.', 404);
   return json({ routine: result.data });
 }
