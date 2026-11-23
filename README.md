@@ -14,7 +14,7 @@ Manus Önizleme sunucusu `runtime/dev-commands` üzerinden yönetilir. Yayınlam
 
 Supabase proje URL'si `AHDE_SUPABASE_URL`, publishable veya legacy anon anahtarı `AHDE_SUPABASE_PUBLISHABLE_KEY` ortam değişkenleriyle verilir. Anahtarlar güvenli ortam üzerinden sağlanır; kaynak dosyalara, Git'e veya loglara yazılmaz. Service-role veya secret anahtarı kullanılmaz. Bağlantı bilgileri yalnızca sunucu runtime'ında okunur; derleme sırasında gerekli değildir.
 
-`supabase/migrations/` altındaki migration dosyasını inceleyip hedef Supabase projesinde uygulamak gerekir. Bu çalışma migrationı canlı veritabanına otomatik uygulamaz. Auth yönlendirme/e-posta ayarları, rol ve bağlantı tanımlamaları için `docs/supabase-setup.md` okunmalıdır. Bağlantının mevcut olması şemanın kurulmuş olduğu anlamına gelmez.
+`supabase/migrations/` altındaki migration dosyalarını sırasıyla inceleyip hedef Supabase projesinde uygulamak gerekir. Rutinlerim sayfası için son olarak `20261123010000_routines.sql` çalıştırılmalıdır. Bu çalışma migrationı canlı veritabanına otomatik uygulamaz. Auth yönlendirme/e-posta ayarları, rol ve bağlantı tanımlamaları için `docs/supabase-setup.md` okunmalıdır. Bağlantının mevcut olması şemanın kurulmuş olduğu anlamına gelmez.
 
 Yeni kayıt normal üyedir; hoca/yönetici kendi kendine seçilemez. Hoca başvuru/onay paneli ve yönetim API'leri migrationdaki guarded RPC'lere bağlıdır. Kişisel oda erişimi hem sunucu hem RLS tarafından kontrol edilir.
 

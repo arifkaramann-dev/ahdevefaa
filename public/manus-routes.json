@@ -4,6 +4,7 @@
     { "path": "/dergah", "title": "Dergâh" },
     { "path": "/conversations", "title": "Sohbetler" },
     { "path": "/journey", "title": "Yolculuğum" },
+    { "path": "/routines", "title": "Rutinlerim" },
     { "path": "/wirds", "title": "Virdlerim" },
     { "path": "/dreams", "title": "Rüyalarım" },
     { "path": "/reflections", "title": "Muhasebem" },

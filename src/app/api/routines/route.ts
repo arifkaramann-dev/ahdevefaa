@@ -1,0 +1,101 @@
+import { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { verifiedUser } from '@/lib/server/auth';
+import { apiError, json, readJsonMutation } from '@/lib/server/http';
+import { rateLimit } from '@/lib/server/rate-limit';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tarih geçersiz.');
+const frequency = z.enum(['once', 'daily', 'weekdays', 'weekly', 'monthly']);
+const color = z.enum(['forest', 'gold', 'stone', 'plum', 'blue']);
+const routineFields = {
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(2000).default(''),
+  kind: z.enum(['task', 'habit']).default('task'),
+  frequency: frequency.default('once'),
+  days_of_week: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  start_date: dateKey,
+  due_date: dateKey.nullable().default(null),
+  target_count: z.number().int().min(1).max(100).default(1),
+  color: color.default('forest'),
+};
+const createSchema = z.object({ action: z.literal('create'), ...routineFields }).strict();
+const updateSchema = z.object({ action: z.literal('update'), id: z.string().uuid(), ...Object.fromEntries(Object.entries(routineFields).map(([key, schema]) => [key, (schema as z.ZodTypeAny).optional()])) }).strict();
+const deleteSchema = z.object({ action: z.literal('delete'), id: z.string().uuid() }).strict();
+const toggleSchema = z.object({ action: z.literal('toggle'), routine_id: z.string().uuid(), date: dateKey, completed: z.boolean(), note: z.string().trim().max(500).default('') }).strict();
+
+async function auth() {
+  const client = await createSupabaseServerClient();
+  if (!client) return { client: null, user: null };
+  return { client, user: await verifiedUser(client) };
+}
+
+export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, 'routines-read', 60, 60_000);
+  if (limited) return limited;
+  const { client, user } = await auth();
+  if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
+  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  const start = request.nextUrl.searchParams.get('start');
+  const end = request.nextUrl.searchParams.get('end');
+  let logs = client.from('routine_logs').select('id,user_id,routine_id,date,completed,note').eq('user_id', user.id).order('date', { ascending: false }).limit(1200);
+  if (start && dateKey.safeParse(start).success) logs = logs.gte('date', start);
+  if (end && dateKey.safeParse(end).success) logs = logs.lte('date', end);
+  const [routines, routineLogs] = await Promise.all([
+    client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,created_at,updated_at').eq('user_id', user.id).eq('is_archived', false).order('created_at', { ascending: false }),
+    logs,
+  ]);
+  if (routines.error || routineLogs.error) return apiError('Rutinler yüklenemedi. Migration dosyasını uygulayın.', 503);
+  return json({ routines: routines.data ?? [], logs: routineLogs.data ?? [] });
+}
+
+export async function POST(request: NextRequest) {
+  const limited = rateLimit(request, 'routines-write', 60, 60_000);
+  if (limited) return limited;
+  const body = await readJsonMutation(request, 20_000);
+  if (!body.ok) return body.response;
+  const parsed = z.discriminatedUnion('action', [createSchema, deleteSchema, toggleSchema]).safeParse(body.body);
+  if (!parsed.success) return apiError('Rutin işlemi veya alanları geçersiz.', 400);
+  const { client, user } = await auth();
+  if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
+  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+
+  if (parsed.data.action === 'create') {
+    const { action: _action, ...data } = parsed.data;
+    const result = await client.from('routines').insert({ ...data, user_id: user.id }).select().single();
+    if (result.error) return apiError('Rutin oluşturulamadı.', 503);
+    return json({ routine: result.data }, 201);
+  }
+  if (parsed.data.action === 'delete') {
+    const result = await client.from('routines').update({ is_archived: true, updated_at: new Date().toISOString() }).eq('id', parsed.data.id).eq('user_id', user.id).select('id').maybeSingle();
+    if (result.error) return apiError('Rutin arşivlenemedi.', 503);
+    if (!result.data) return apiError('Rutin bulunamadı.', 404);
+    return json({ ok: true });
+  }
+  const { action: _action, ...data } = parsed.data;
+  const result = data.completed
+    ? await client.from('routine_logs').upsert({ user_id: user.id, routine_id: data.routine_id, date: data.date, completed: true, note: data.note, updated_at: new Date().toISOString() }, { onConflict: 'user_id,routine_id,date' }).select().single()
+    : await client.from('routine_logs').delete().eq('user_id', user.id).eq('routine_id', data.routine_id).eq('date', data.date).select('id').maybeSingle();
+  if (result.error) return apiError('Tamamlanma kaydı saklanamadı.', 503);
+  return json({ ok: true, log: data.completed ? result.data : null });
+}
+
+export async function PATCH(request: NextRequest) {
+  const limited = rateLimit(request, 'routines-write', 60, 60_000);
+  if (limited) return limited;
+  const body = await readJsonMutation(request, 20_000);
+  if (!body.ok) return body.response;
+  const parsed = updateSchema.safeParse(body.body);
+  if (!parsed.success) return apiError('Rutin güncelleme alanları geçersiz.', 400);
+  const { client, user } = await auth();
+  if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
+  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  const { action: _action, id, ...data } = parsed.data;
+  const result = await client.from('routines').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id).select().maybeSingle();
+  if (result.error) return apiError('Rutin güncellenemedi.', 503);
+  if (!result.data) return apiError('Rutin bulunamadı.', 404);
+  return json({ routine: result.data });
+}

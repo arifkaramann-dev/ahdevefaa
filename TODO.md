@@ -2,7 +2,7 @@
 
 İlk teslim Aşama 1 ve 2'dir. Kullanıcının yeni açık onayıyla Aşama 3–6 da artık bu geliştirme turunun kapsamındadır. Her madde tamamlandı işaretlenmeden önce gerçekleşmiş karşılığı bulunmalıdır.
 
-**Tam kapsam kaynak durumu:** Aşama 1–6 için arayüz, API uçları, ikinci Supabase migration'ı, private medya akışı ve kurulum belgeleri kaynakta hazırdır; TypeScript ve üretim derlemesi başarılıdır. Tam rota manifestindeki 21 sayfa Önizleme'de HTTP 200 verir. Supabase ortam bilgileri mevcut ancak URL/anahtar biçimleri geçersizdir. Migrationlar hedef veritabanına uygulanmamıştır; gerçek Auth/CRUD, RLS, Storage ve Realtime akışları canlı olarak doğrulanmamıştır. Bu nedenle bağlantıya bağlı koşullar açık tutulur; kaynak kodun hazır olması canlı kullanımın tamamlandığı anlamına gelmez.
+**Tam kapsam kaynak durumu:** Aşama 1–6 için arayüz, API uçları, private medya akışı ve kurulum belgeleri kaynakta hazırdır; TypeScript ve üretim derlemesi başarılıdır. Supabase bağlantısı ve temel migrationlar çalışır durumdadır. Rutinlerim için ek `20261123010000_routines.sql` migration’ı ayrıca uygulanmalıdır; bu yapılmadan rutin kayıtları canlı veritabanına yazılmaz. Canlı güvenlik ve tüm Auth/CRUD/RLS/Storage/Realtime akışları bağımsız üretim doğrulaması değildir.
 
 ## Aşama 1 — Altyapı, erişim ve ana tasarım
 
@@ -26,6 +26,14 @@
 - [ ] **Rüya defteri:** Kayıtta başlık, anlatım, rüya tarihi, uyanınca hissedilen duygu, rüya sırasındaki hisler ve kişisel notlar bulunur. Varsayılan gizlilik yalnızca kullanıcıdır. Kullanıcı rüyayı belirli olarak hocasıyla paylaşabilir; hoca yalnız kendisiyle paylaşılan rüyayı görür. Kullanıcı erişim iznini geri alabilir.
 - [ ] **Muhasebe defteri:** Günlük özel değerlendirme alanı şu başlangıç sorularını içerir: “Bugün nefsime nerede yenildim?”, “Kime karşı kırıcı oldum?”, “Bugün neye şükrettim?”, “Hangi davranışımı düzeltmeliyim?”, “Bugün kendimde neyi fark ettim?” ve “Yarın neyi değiştirmek istiyorum?” Kullanıcı kendi sorularını oluşturabilir. Kayıtlar varsayılan olarak özel kalır.
 - [ ] **Manevî takvim:** Bütün günlük kayıt türleri tek takvimde birleşir; namazlar, virdler, hâl kayıtları, muhasebe ve rüyalar farklı işaretlerle ayrılır. Kullanıcı geçmiş günlere dönebilir.
+
+## Rutinlerim — günlük işler ve alışkanlık takibi
+
+- [x] **Plan ve kayıt modeli:** Giriş yapmış kullanıcı görev veya alışkanlık oluşturabilir; başlık, açıklama, tür, başlangıç/bitiş tarihi, renk, hedef tekrar ve tek seferlik/günlük/hafta içi/haftalık/aylık tekrar alanları `routines` tablosunda tutulur. Tamamlanmalar tarih bazlı `routine_logs` kayıtlarıyla saklanır; her iki tabloda sahiplik RLS ile korunur.
+- [x] **Görev ekleme ve düzenleme:** Kullanıcı yeni plan başlatabilir, haftalık tekrar için günleri seçebilir, mevcut planı düzenleyebilir veya arşivleyebilir. Seçili günün görevleri tek tıkla tamamlandı/tamamlanmadı olarak değiştirilebilir.
+- [x] **Haftalık ve aylık takip:** `/routines` sayfası haftalık ve aylık takvim görünümü, dönem ileri/geri gezinme, bugün kısayolu ve seçili gün görev listesini içerir. Gün hücreleri planlanan tekrarları ve tamamlanma oranını gösterir.
+- [x] **İlerleme ve seri:** Bugün, hafta ve aktif plan özetleri; son yedi gün ilerlemesi ve ardışık tamamlanan gün serisi görünür. Rutin sayfası mevcut kişisel oda erişiminden bağımsız olarak giriş yapmış normal üyelere açıktır.
+- [ ] **Canlı şema kurulumu:** `20261123010000_routines.sql` migration’ı hedef Supabase projesinde çalıştırılmalıdır; uygulanana kadar arayüz canlı kayıt saklamayı başlatmaz.
 
 ## Aşama 3 — Hoca paneli (bu geliştirme turu)
 

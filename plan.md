@@ -24,6 +24,10 @@
 
 İlk teslimde henüz tamamlanmayan sonraki aşama sayfaları ve işlevleri açıkça belirtilir. Sahte kullanıcı oturumu, çalışanmış gibi sunulan mesajlar veya kalıcı saklanmayan hassas kayıtlar kullanılmaz.
 
+### Rutinlerim — günlük işler ve alışkanlık takibi
+
+Giriş yapmış her üye için ayrı bir `/routines` sayfası bulunur. Kullanıcı görev veya alışkanlık oluşturabilir; başlık, not, başlangıç/bitiş tarihi, tek seferlik-günlük-hafta içi-haftalık-aylık tekrar, haftanın günleri, renk ve hedef tekrar alanlarını düzenleyebilir veya planı arşivleyebilir. Haftalık ve aylık takvim görünümü seçili günün planlarını gösterir; tamamlanma kayıtları ayrı `routine_logs` satırlarında tutulur. Günlük/haftalık özet, plan ilerleme oranı, son yedi gün ve ardışık gün serisi hesaplanır. `routines` ve `routine_logs` tabloları yalnızca sahibine açık RLS politikalarıyla `20261123010000_routines.sql` migration’ında tanımlanır.
+
 ### Aşama 3 — Hoca paneli
 
 Hocalar listesi, bağlantı başvuruları, kabul/ret, birden fazla hoca mimarisi ve tek hocalı başlangıç; hoca kendi bağlı dervişleriyle sınırlıdır. Derviş listesi, verilen vazifeler ve kayıtları, izinle paylaşılan kayıtlar ve görüşme notları. Yöneticinin hoca onayı ve güvenli rol yönetimi.

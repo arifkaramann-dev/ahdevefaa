@@ -6,9 +6,10 @@ import { TeacherPage, AdminPage } from '@/features/teacher';
 import { SocialPage } from '@/features/social';
 import { MessagesPage, NotificationsPage } from '@/features/messaging';
 import { ContentPage, LettersPage } from '@/features/content';
+import { RoutinesPage } from '@/features/routines';
 
 const titles: Record<string, string> = {
-  dergah: 'Dergâh', journey: 'Yolculuğum', wirds: 'Virdlerim', dreams: 'Rüyalarım',
+  dergah: 'Dergâh', routines: 'Rutinlerim', journey: 'Yolculuğum', wirds: 'Virdlerim', dreams: 'Rüyalarım',
   reflections: 'Muhasebem', conversations: 'Sohbetler', community: 'Kardeşlik',
   teacher: 'Hocam', library: 'Kütüphane', messages: 'Mesajlarım', notifications: 'Bildirimlerim',
   events: 'Buluşmalar', letters: 'Mektuplarım', admin: 'Yönetim',
@@ -22,6 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ section: 
 }
 export default async function Page({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
+  if (section === 'routines') return <RoutinesPage />;
   if (['journey', 'wirds', 'dreams', 'reflections'].includes(section)) {
     return <PersonalPage section={section as 'journey' | 'wirds' | 'dreams' | 'reflections'} />;
   }

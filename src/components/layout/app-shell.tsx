@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { BookOpen, CalendarDays, ChevronRight, Feather, HeartHandshake, Home, Library, LockKeyhole, Mail, Menu, MessageCircle, Moon, ShieldCheck, Sprout, UserRound, X } from 'lucide-react';
+import { BookOpen, CalendarDays, CheckSquare, ChevronRight, Feather, HeartHandshake, Home, Library, LockKeyhole, Mail, Menu, MessageCircle, Moon, ShieldCheck, Sprout, UserRound, X } from 'lucide-react';
 import { useWorkspace } from '@/components/providers';
 import { NotificationsButton } from '@/features/messaging';
 
@@ -11,6 +11,7 @@ export const NAVIGATION = [
   { href: '/dergah', title: 'Dergâh', icon: Home },
   { href: '/conversations', title: 'Sohbetler', icon: MessageCircle },
   { href: '/journey', title: 'Yolculuğum', icon: Sprout },
+  { href: '/routines', title: 'Rutinlerim', icon: CheckSquare },
   { href: '/wirds', title: 'Virdlerim', icon: BookOpen },
   { href: '/dreams', title: 'Rüyalarım', icon: Moon },
   { href: '/reflections', title: 'Muhasebem', icon: Feather },
