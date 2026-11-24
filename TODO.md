@@ -2,7 +2,7 @@
 
 İlk teslim Aşama 1 ve 2'dir. Kullanıcının yeni açık onayıyla Aşama 3–6 da artık bu geliştirme turunun kapsamındadır. Her madde tamamlandı işaretlenmeden önce gerçekleşmiş karşılığı bulunmalıdır.
 
-**Tam kapsam kaynak durumu:** Aşama 1–6 için arayüz, API uçları, private medya akışı ve kurulum belgeleri kaynakta hazırdır; TypeScript ve üretim derlemesi başarılıdır. Supabase bağlantısı ve temel migrationlar çalışır durumdadır. Rutinlerim için ek `20261123010000_routines.sql` migration’ı ayrıca uygulanmalıdır; bu yapılmadan rutin kayıtları canlı veritabanına yazılmaz. Canlı güvenlik ve tüm Auth/CRUD/RLS/Storage/Realtime akışları bağımsız üretim doğrulaması değildir.
+**Tam kapsam kaynak durumu:** Aşama 1–6 için arayüz, API uçları, private medya akışı ve kurulum belgeleri kaynakta hazırdır; TypeScript ve üretim derlemesi başarılıdır. Supabase bağlantısı ve temel migrationlar çalışır durumdadır. Rutinlerim artık namaz vakitlerini günün omurgası yapan, enerji/kapasite seçimiyle planı küçülten ve davranışın ilk adımını görünür kılan destek programını içerir. `20261123010000_routines.sql` ve `20261124010000_routine_support_program.sql` migration’ları canlı projede ayrıca uygulanmalıdır. Canlı güvenlik ve tüm Auth/CRUD/RLS/Storage/Realtime akışları bağımsız üretim doğrulaması değildir.
 
 ## Aşama 1 — Altyapı, erişim ve ana tasarım
 
@@ -33,7 +33,8 @@
 - [x] **Görev ekleme ve düzenleme:** Kullanıcı yeni plan başlatabilir, haftalık tekrar için günleri seçebilir, mevcut planı düzenleyebilir veya arşivleyebilir. Seçili günün görevleri tek tıkla tamamlandı/tamamlanmadı olarak değiştirilebilir.
 - [x] **Haftalık ve aylık takip:** `/routines` sayfası haftalık ve aylık takvim görünümü, dönem ileri/geri gezinme, bugün kısayolu ve seçili gün görev listesini içerir. Gün hücreleri planlanan tekrarları ve tamamlanma oranını gösterir.
 - [x] **İlerleme ve seri:** Bugün, hafta ve aktif plan özetleri; son yedi gün ilerlemesi ve ardışık tamamlanan gün serisi görünür. Rutin sayfası mevcut kişisel oda erişiminden bağımsız olarak giriş yapmış normal üyelere açıktır.
-- [ ] **Canlı şema kurulumu:** `20261123010000_routines.sql` migration’ı hedef Supabase projesinde çalıştırılmalıdır; uygulanana kadar arayüz canlı kayıt saklamayı başlatmaz.
+- [x] **Namaz omurgalı destek programı:** `/routines` içinde Sabah, Öğle, İkindi, Akşam ve Yatsı ayrı günlük duraklar olarak gösterilir; diğer görev ve alışkanlıklar bir namaz sonrasına bağlanabilir. Gün başlatma ritüeli enerji ve 1–3 küçük adım kapasitesi seçtirir; minimum adım, ideal adım ve sonraki görünür adım alanları davranışı başlatmayı kolaylaştırır. Plan dili rekabetçi seri yerine sakin devam eden ritmi vurgular.
+- [ ] **Canlı şema kurulumu:** `20261123010000_routines.sql` ve ardından `20261124010000_routine_support_program.sql` migration’ları hedef Supabase projesinde çalıştırılmalıdır; ikisi de uygulanana kadar arayüz canlı destek planı ve rutin kayıtlarını saklamaz.
 
 ## Aşama 3 — Hoca paneli (bu geliştirme turu)
 

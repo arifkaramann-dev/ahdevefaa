@@ -118,3 +118,42 @@
 @media (max-width:760px) { .routines-page { padding:1.1rem; } .routines-header-mark { flex-basis:76px; width:76px; height:92px; font-size:1rem; } .routines-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .routines-calendar-month { grid-auto-rows:minmax(62px,1fr); } .routines-calendar-week { grid-auto-rows:minmax(86px,1fr); } .routines-plan-list { grid-template-columns:minmax(0,1fr); } .routines-plan-actions { align-items:flex-start; flex-direction:column; } .routines-plan-actions small { text-align:left; } }
 @media (max-width:520px) { .routines-page { padding:.85rem; } .routines-header { gap:.7rem; padding-bottom:1.1rem; } .routines-header h1 { font-size:clamp(2.35rem,11vw,3.3rem); } .routines-header-mark { display:none; } .routines-intro { margin-top:.65rem; font-size:.98rem; } .routines-summary { gap:.5rem; margin:.9rem 0; } .routines-summary article { padding:.75rem; } .routines-summary strong { font-size:1.8rem; } .routines-toolbar { align-items:stretch; } .routines-period { justify-content:center; order:3; width:100%; } .routines-period strong { min-width:145px; font-size:.86rem; } .routines-toolbar > .button { width:100%; } .routines-calendar-card, .routines-day-card, .routines-plans { padding:1rem; border-radius:.85rem; } .routines-weekdays { gap:.05rem; } .routines-weekdays span { font-size:.66rem; } .routines-calendar-grid { gap:.05rem; } .routines-day { min-height:54px; padding:.35rem .1rem; border-radius:.4rem; } .routines-calendar-month { grid-auto-rows:minmax(54px,1fr); } .routines-calendar-week { grid-auto-rows:minmax(77px,1fr); } .routines-day time { font-size:.82rem; } .routines-day small { font-size:.62rem; } .routines-day-progress { width:82%; } .routines-row { padding:.58rem; } .routines-row-actions .icon-button { width:28px; height:28px; } .routines-form-row { grid-template-columns:minmax(0,1fr); } .routines-form-actions { justify-content:stretch; } .routines-form-actions .button { flex:1; } .routines-dialog-backdrop { align-items:end; padding:0; } .routines-dialog { width:100%; max-height:93vh; border-bottom:0; border-right:0; border-left:0; border-radius:1rem 1rem 0 0; } }
 @media (prefers-reduced-motion:reduce) { .routines-page *, .routines-page *::before, .routines-page *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+
+.support-today { display:grid; gap:1.15rem; margin:1.35rem 0; padding:clamp(1rem,2.4vw,1.65rem); border:1px solid #d9d6c8; border-radius:1.05rem; background:linear-gradient(135deg,#f7f7ef 0%,#fffefa 58%,#f7f1e4 100%); box-shadow:0 16px 40px rgba(38,47,39,.045); }
+.support-today-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.support-today-heading h2 { margin:0; color:#30483a; font-family:'Cormorant Garamond',Georgia,serif; font-size:clamp(1.9rem,3vw,2.65rem); font-weight:550; line-height:1; }
+.support-today-heading p:not(.routines-eyebrow) { margin:.45rem 0 0; color:#667168; font-size:.91rem; line-height:1.5; }
+.support-plan-state { display:inline-flex; align-items:center; gap:.35rem; padding:.45rem .7rem; border:1px solid #ddd2b5; border-radius:3rem; color:#765d2f; background:#fbf7ea; font-size:.78rem; font-weight:700; white-space:nowrap; }
+.prayer-spine { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.5rem; padding-top:.1rem; }
+.prayer-stop { display:grid; grid-template-columns:auto 1fr; column-gap:.45rem; align-items:center; min-width:0; padding:.7rem .65rem; border:1px solid #e4dfd2; border-radius:.7rem; color:#45564a; background:rgba(255,254,250,.8); text-align:left; cursor:pointer; transition:transform 160ms ease,border-color 160ms ease,background 160ms ease; }
+.prayer-stop:hover { transform:translateY(-1px); border-color:#c9b987; background:#fffdf7; }
+.prayer-stop:disabled { cursor:wait; opacity:.65; }
+.prayer-stop-check { display:grid; width:24px; height:24px; place-items:center; border:1px solid #c6c7ba; border-radius:50%; color:transparent; background:#fffefa; }
+.prayer-stop.done { border-color:#b8cdbb; background:#f0f6ef; }
+.prayer-stop.done .prayer-stop-check { border-color:#39644d; color:#fff; background:#39644d; }
+.prayer-stop strong { font-size:.88rem; }
+.prayer-stop small { grid-column:2; margin-top:.15rem; color:#7b837a; font-size:.68rem; line-height:1.25; }
+.support-next { padding:.9rem 1rem; border-top:1px solid #e5e0d3; }
+.support-next-label { display:flex; align-items:center; gap:.4rem; margin-bottom:.6rem; color:#8b7445; font-size:.76rem; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+.support-next > p { margin:0; color:#69736b; font-size:.88rem; }
+.support-step-list { display:grid; gap:.45rem; }
+.support-step { display:flex; align-items:center; gap:.65rem; width:100%; padding:.55rem .65rem; border:1px solid #e7e2d6; border-radius:.65rem; color:#354b3c; background:#fffefa; text-align:left; cursor:pointer; }
+.support-step:hover { border-color:#c9b987; }
+.support-step > span { display:grid; flex:0 0 26px; width:26px; height:26px; place-items:center; border:1px solid #c9c8bb; border-radius:50%; color:#8d7446; }
+.support-step strong, .support-step small { display:block; overflow-wrap:anywhere; }
+.support-step strong { font-size:.88rem; }
+.support-step small { margin-top:.12rem; color:#7b837a; font-size:.73rem; }
+.plan-next-action { display:flex; align-items:flex-start; gap:.35rem; color:#8a7040 !important; font-size:.8rem !important; }
+.plan-next-action svg { flex:0 0 auto; margin-top:.18rem; }
+.support-dialog-copy { margin:-.5rem 0 1rem; color:#657067; font-size:.91rem; line-height:1.55; }
+.energy-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+.energy-options button { display:grid; gap:.22rem; padding:.7rem; border:1px solid #ddd8ca; border-radius:.65rem; color:#45564a; background:#fffefa; text-align:left; cursor:pointer; }
+.energy-options button.selected { border-color:#52755d; background:#f0f6ef; box-shadow:0 0 0 2px rgba(82,117,93,.1); }
+.energy-options strong { font-size:.86rem; }
+.energy-options small { color:#778078; font-size:.73rem; line-height:1.3; }
+.capacity-choice { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-top:.9rem; border-top:1px solid #ece8de; color:#4b594f; font-size:.88rem; font-weight:650; }
+.capacity-choice > div { display:flex; gap:.35rem; }
+.capacity-choice button { display:grid; width:36px; height:36px; place-items:center; border:1px solid #d8d4c9; border-radius:.55rem; color:#68736a; background:#fffefa; cursor:pointer; }
+.capacity-choice button.selected { border-color:var(--routine-ink); color:#fff; background:var(--routine-ink); }
+@media (max-width:760px) { .prayer-spine { grid-template-columns:repeat(5,minmax(68px,1fr)); overflow-x:auto; padding-bottom:.25rem; } .prayer-stop { min-width:112px; } .support-today-heading { flex-direction:column; } .support-today-heading > .button { width:100%; } }
+@media (max-width:520px) { .energy-options { grid-template-columns:minmax(0,1fr); } .support-next { padding:.8rem 0 0; } }

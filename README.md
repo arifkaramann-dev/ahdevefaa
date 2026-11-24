@@ -14,7 +14,7 @@ Manus Önizleme sunucusu `runtime/dev-commands` üzerinden yönetilir. Yayınlam
 
 Supabase proje URL'si `AHDE_SUPABASE_URL`, publishable veya legacy anon anahtarı `AHDE_SUPABASE_PUBLISHABLE_KEY` ortam değişkenleriyle verilir. Anahtarlar güvenli ortam üzerinden sağlanır; kaynak dosyalara, Git'e veya loglara yazılmaz. Service-role veya secret anahtarı kullanılmaz. Bağlantı bilgileri yalnızca sunucu runtime'ında okunur; derleme sırasında gerekli değildir.
 
-`supabase/migrations/` altındaki migration dosyalarını sırasıyla inceleyip hedef Supabase projesinde uygulamak gerekir. Rutinlerim sayfası için son olarak `20261123010000_routines.sql` çalıştırılmalıdır. Bu çalışma migrationı canlı veritabanına otomatik uygulamaz. Auth yönlendirme/e-posta ayarları, rol ve bağlantı tanımlamaları için `docs/supabase-setup.md` okunmalıdır. Bağlantının mevcut olması şemanın kurulmuş olduğu anlamına gelmez.
+`supabase/migrations/` altındaki migration dosyalarını sırasıyla inceleyip hedef Supabase projesinde uygulamak gerekir. Rutinlerim sayfası için `20261123010000_routines.sql`, ardından namaz vakitlerini günün omurgası yapan yürütücü işlev destek programı için `20261124010000_routine_support_program.sql` çalıştırılmalıdır. Bu çalışma migrationları canlı veritabanına otomatik uygulamaz. Auth yönlendirme/e-posta ayarları, rol ve bağlantı tanımlamaları için `docs/supabase-setup.md` okunmalıdır. Bağlantının mevcut olması şemanın kurulmuş olduğu anlamına gelmez.
 
 Yeni kayıt normal üyedir; hoca/yönetici kendi kendine seçilemez. Hoca başvuru/onay paneli ve yönetim API'leri migrationdaki guarded RPC'lere bağlıdır. Kişisel oda erişimi hem sunucu hem RLS tarafından kontrol edilir.
 
@@ -32,4 +32,4 @@ PWA service worker yalnız statik offline sayfa ve ikonları cache eder. Özel s
 
 ## Yapı
 
-`src/app` rotaları ve API'leri; `src/components` ortak uygulama çerçevesini; `src/features` kişisel oda, Auth, profil ve bilgi ekranlarını; `src/lib` veri sözleşmesi ve Supabase yardımcılarını içerir. `supabase/migrations` sürümlü veritabanı şemasını, `public` PWA ve marka varlıklarını, `docs` kurulum/güvenlik belgelerini tutar. Onaylanan kapsam `plan.md`, açık teslim koşulları `TODO.md` dosyasındadır.
+`src/app` rotaları ve API'leri; `src/components` ortak uygulama çerçevesini; `src/features` kişisel oda, Auth, profil ve bilgi ekranlarını; `src/lib` veri sözleşmesi ve Supabase yardımcılarını içerir. `supabase/migrations` sürümlü veritabanı şemasını, `public` PWA ve marka varlıklarını, `docs` kurulum/güvenlik belgelerini tutar. Rutinlerim; namaz omurgası, günlük enerji/kapasite seçimi, sonraki küçük adım ve şefkatli ritim takibiyle yürütücü işlev destek programı olarak çalışır. Onaylanan kapsam `plan.md`, açık teslim koşulları `TODO.md` dosyasındadır.
