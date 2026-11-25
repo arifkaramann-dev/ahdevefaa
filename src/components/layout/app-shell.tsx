@@ -46,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div><strong>Ahde Vefa</strong><span>DİJİTAL DERGÂH</span></div>
       </Link>
       <button className="close-menu icon-button" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat"><X size={21} /></button>
-      <div className="nav-eyebrow">GÜNÜN OMURGASI</div>
+      <div className="nav-eyebrow">ANA YOL</div>
       <nav>{NAVIGATION.map(({ href, title, icon: Icon }) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`nav-link ${path === href ? 'active' : ''}`} aria-current={path === href ? 'page' : undefined}>
         <Icon size={19} strokeWidth={1.6} /><span>{title}</span>{path === href && <span className="nav-active-dot" />}
       </Link>)}</nav>
