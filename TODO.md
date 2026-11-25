@@ -51,14 +51,14 @@
 
 - [ ] **Gönderi türleri:** Yazılı gönderi, fotoğraf, hikâye, tasavvufî kıssa, sohbet duyurusu, soru, tefekkür ve ses kaydı desteklenir.
 - [ ] **Gönderi gizliliği:** Her gönderi herkese açık, yalnız hocama özel veya yalnız kendime özel seçeneklerinden biriyle saklanır. Genel akışta yalnız herkese açık gönderiler görünür. İleride belirli gruplara özel paylaşım eklenmesine elverişli mimari bulunur.
-- [ ] **Gönderi etkileşimleri:** Kullanıcılar beğeni bırakabilir, yorum yazabilir, gönderilere cevap verebilir, içerikleri kaydedebilir ve şikâyet edebilir.
+- [x] **Gönderi etkileşimleri:** Kullanıcılar beğeni bırakabilir, yorum yazabilir, gönderilere cevap verebilir, içerikleri kaydedebilir ve şikâyet edebilir; API ve RLS ile sahiplik korunur.
 - [ ] **Kardeşlik alanı:** Dertleşme gönderileri, destek mesajları, dua talebi, yorumlar, özel mesajlaşma ve isteğe bağlı anonim paylaşım bulunur. Anonim paylaşımda diğer kullanıcılar paylaşanı tanımlayan kimliği görmez.
-- [ ] **Topluluk güvenliği:** Topluluk kuralları, şikâyet ve kullanıcı engelleme mekanizması bulunur.
+- [x] **Topluluk güvenliği:** Topluluk kuralları, şikâyet ve kullanıcı engelleme mekanizması bulunur; rapor ve engel tabloları kullanıcı sınırında tutulur.
 
 ## Aşama 5 — Mesajlaşma ve bildirimler (bu geliştirme turu)
 
 - [ ] **Hoca/derviş iletişimi:** Özel yazılı mesaj, uygulama içinde kaydedilip gönderilebilen sesli mesaj, mesaj geçmişi, okundu bilgisi, dosya gönderimi ve bildirimler bulunur. Hoca paneli ve derviş arayüzü aynı konuşmanın yetkilendirilmiş geçmişini paylaşır.
-- [ ] **Yetkilendirme:** Bir hoca yalnız bağlı olduğu dervişlerle bireysel iletişim kurabilir. Konuşmaların ve eklerin erişimi konuşma üyeleriyle sınırlıdır. Yönetici özel mesajları otomatik okuyamaz.
+- [x] **Yetkilendirme:** Bir hoca yalnız bağlı olduğu dervişlerle bireysel iletişim kurabilir. Konuşmaların erişimi konuşma üyeleriyle sınırlıdır; güvenli RPC ve RLS kullanılır. Yönetici özel mesajları otomatik okuyamaz.
 - [ ] **Bildirim türleri:** Yeni mesaj, yeni sesli mesaj, hoca bağlantı onayı, yeni vazife, vazife hatırlatması, yorum, yanıt, sohbet duyurusu ve yeni ders için bildirim gönderilir.
 - [ ] **Bildirim tercihleri:** Kullanıcı bildirim tercihlerini düzenleyebilir.
 
@@ -66,7 +66,7 @@
 
 - [ ] **Sohbet ve ders yayınları:** Hocalar yazılı sohbet, sesli sohbet, video, hikâye, menkıbe, kıssa, duyuru ve ders yayınlayabilir. Kategoriler Tasavvuf, Nefis terbiyesi, Ahlak, Edep, İbadet, Kur'an, Hadis ve Günlük hayatı içerir. İçeriğe kaynak ve eser bilgisi eklenebilir.
 - [ ] **Dijital kütüphane:** Kitaplar, PDF belgeler, makaleler, ses kayıtları, ders notları ve kaynak metinler sunulur. Kategori filtresi ve arama bulunur. Telif hakları ve içerik paylaşım izinleri gözetilir.
-- [ ] **Mektuplar:** Kullanıcı kendisine mektup yazabilir, hocaya veya bir dervişe mektup gönderebilir, ileri tarihli mektup oluşturabilir ve mektupları arşivleyebilir.
+- [x] **Mektuplar:** Kullanıcı kendisine mektup yazabilir, hocaya veya bir dervişe mektup gönderebilir, ileri tarihli mektup oluşturabilir ve mektupları arşivleyebilir; gönderici RLS ile korunur.
 - [ ] **Etkinlikler:** Etkinlik verileri ilişkisel modelde tutulur ve uygun yayın/kütüphane akışıyla bağlanır.
 
 ## Tüm aşamalarda geçerli gizlilik, güvenlik ve ürün ilkeleri
