@@ -369,17 +369,5 @@ input[type=checkbox] { accent-color: var(--forest); width: 16px; height: 16px; }
   .teacher-assignment { align-items:flex-start; flex-direction:column; gap:.35rem; }
   .teacher-assignment > span { align-self:flex-end; }
 }
-/* Keep the primary path calm; less-used rooms live behind one intentional fold. */
-.nav-more-toggle { width:100%; text-align:left; cursor:pointer; }
-.nav-more-toggle > svg:last-child { margin-left:auto; transition:transform 160ms ease; }
-.nav-more-toggle > svg.is-rotated { transform:rotate(90deg); }
-.nav-more-list { margin:2px 0 4px 12px; padding-left:8px; border-left:1px solid #ffffff18; }
-.nav-more-list .nav-link { padding-top:8px; padding-bottom:8px; font-size:13px; }
-@media (max-width:760px) {
-  .sidebar { padding-bottom:18px; }
-  .sidebar .brand { margin-bottom:30px; }
-  .sidebar .nav-eyebrow { margin-top:16px; margin-bottom:10px; }
-  .sidebar .nav-link { padding-top:9px; padding-bottom:9px; margin:2px 0; }
-  .sidebar-secondary { margin-top:12px; padding-top:12px; }
-  .nav-more-list { margin-left:10px; }
-}
+/* Keep the mobile drawer compact and easy to scan. */
+@media (max-width:760px) { .sidebar { padding-bottom:18px; } .sidebar .brand { margin-bottom:30px; } .sidebar .nav-link { padding-top:9px; padding-bottom:9px; margin:2px 0; } }
