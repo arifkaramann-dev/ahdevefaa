@@ -4,7 +4,7 @@ Bu uygulama Supabase Auth, PostgreSQL ve private Storage kullanır. Bu belge ba�
 
 ## Gerekli sunucu ortamı
 
-Uygulama yalnızca sunucuda `AHDE_SUPABASE_URL` ve `AHDE_SUPABASE_PUBLISHABLE_KEY` değerlerini okur. İkinci değişken Supabase `sb_publishable_...` anahtarı veya eski `anon` JWT olabilir. `service_role`, `sb_secret_...` veya başka bir ayrıcalıklı anahtar bu alana kesinlikle konmamalıdır; böyle bir anahtar algılanırsa yapılandırma kapalı kalır. Anahtarlar kaynak koda, istemci bundle'ına, loglara veya bu belgeye yazılmamalıdır. Sunucu `.env` dosyalarını Git'e eklemeyin.
+Uygulama öncelikle `AHDE_SUPABASE_URL` ve `AHDE_SUPABASE_PUBLISHABLE_KEY` değerlerini okur; eski local kurulumlarla uyum için `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` ve eşdeğer public Supabase adları da desteklenir. İkinci değişken Supabase `sb_publishable_...` anahtarı veya eski `anon` JWT olabilir. `service_role`, `sb_secret_...` veya başka bir ayrıcalıklı anahtar bu alana kesinlikle konmamalıdır; böyle bir anahtar algılanırsa yapılandırma kapalı kalır. Anahtarlar kaynak koda, istemci bundle'ına, loglara veya bu belgeye yazılmamalıdır. Sunucu `.env` dosyalarını Git'e eklemeyin.
 
 `AHDE_SUPABASE_URL` Supabase projesinin `https://<project-ref>.supabase.co` URL'sidir. Çerezler varsayılan olarak `Secure; SameSite=None` olur; iç host adı veya `NODE_ENV` bu tercihi değiştirmez. Yalnızca düz HTTP ile çalışan yerel loopback geliştirmede ayrıca `AHDE_LOCAL_HTTP=true` ayarlanabilir; bu istisnayı Preview/üretim ortamına taşımayın. Değerler uygulama yeniden başlatıldığında runtime'da yüklenmelidir. Bu teslim, browser-side Supabase auth istemcisi veya istemciye açık veritabanı anahtarı kurmaz.
 

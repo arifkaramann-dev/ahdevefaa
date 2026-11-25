@@ -2,6 +2,14 @@ import 'server-only';
 
 export type SupabaseConfig = { url: string; key: string };
 
+function firstEnv(...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return undefined;
+}
+
 function isPrivilegedKey(key: string): boolean {
   if (/^sb_secret_/i.test(key) || /service[_-]?role/i.test(key)) return true;
   const parts = key.split('.');
@@ -28,8 +36,16 @@ function isPublishableKey(key: string): boolean {
 
 /** Only the project's explicitly named publishable/legacy anon key is ever used. */
 export function getSupabaseConfig(): { config: SupabaseConfig | null; reason?: 'missing' | 'invalid' | 'privileged_key' } {
-  const url = process.env.AHDE_SUPABASE_URL?.trim();
-  const key = process.env.AHDE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  // AHDE_* is canonical. The aliases keep existing local Supabase projects
+  // usable without ever accepting a service-role/secret variable.
+  const url = firstEnv('AHDE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL');
+  const key = firstEnv(
+    'AHDE_SUPABASE_PUBLISHABLE_KEY',
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'SUPABASE_PUBLISHABLE_KEY',
+    'SUPABASE_ANON_KEY',
+  );
   if (!url || !key) return { config: null, reason: 'missing' };
   if (isPrivilegedKey(key)) return { config: null, reason: 'privileged_key' };
   if (!isPublishableKey(key)) return { config: null, reason: 'invalid' };

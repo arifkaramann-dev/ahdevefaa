@@ -8,6 +8,11 @@ import { rateLimit } from '@/lib/server/rate-limit';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+function isCredentialError(error: { code?: string; message?: string } | null): boolean {
+  const text = `${error?.code ?? ''} ${error?.message ?? ''}`.toLowerCase();
+  return text.includes('invalid api key') || text.includes('invalid jwt') || text.includes('jwt') && text.includes('expired') || error?.code === 'PGRST301';
+}
+
 export async function GET(request: NextRequest) {
   const limited = rateLimit(request, 'session', 120, 60_000);
   if (limited) return limited;
@@ -31,6 +36,9 @@ export async function GET(request: NextRequest) {
     const verified = await verifiedUser(client);
     user = verified;
     const probe = await client.from('teachers').select('id').limit(1);
+    if (isCredentialError(probe.error)) {
+      return json({ configured: false, user: null, profile: null, role: 'member', schemaReady: false, error: 'Supabase anahtarı bu proje için kabul edilmedi. Dashboard > Project Settings > API bölümünden aynı projeye ait publishable/anon anahtarını kopyalayın.' });
+    }
     schemaReady = !probe.error;
     if (verified && schemaReady) {
       const [profileResult, roleResult] = await Promise.all([
