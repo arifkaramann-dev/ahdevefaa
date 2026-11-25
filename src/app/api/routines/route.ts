@@ -35,6 +35,8 @@ const deleteSchema = z.object({ action: z.literal('delete'), id: z.string().uuid
 const toggleSchema = z.object({ action: z.literal('toggle'), routine_id: z.string().uuid(), date: dateKey, completed: z.boolean(), note: z.string().trim().max(500).default('') }).strict();
 const startDaySchema = z.object({ action: z.literal('start_day'), date: dateKey, energy, capacity: z.number().int().min(1).max(3), note: z.string().trim().max(500).default('') }).strict();
 const prayerSchema = z.object({ action: z.literal('prayer'), date: dateKey, prayer: z.enum(['Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']), completed: z.boolean() }).strict();
+const startSchema = z.object({ action: z.literal('start'), routine_id: z.string().uuid(), date: dateKey, step: z.string().trim().max(500).default('') }).strict();
+const reviewSchema = z.object({ action: z.literal('review'), date: dateKey, worked: z.string().trim().max(2000).default(''), friction: z.string().trim().max(2000).default(''), next_adjustment: z.string().trim().max(2000).default('') }).strict();
 
 async function auth() {
   const client = await createSupabaseServerClient();
@@ -58,18 +60,21 @@ export async function GET(request: NextRequest) {
   let logs = client.from('routine_logs').select('id,user_id,routine_id,date,completed,note').eq('user_id', user.id).order('date', { ascending: false }).limit(1200);
   if (start && dateKey.safeParse(start).success) logs = logs.gte('date', start);
   if (end && dateKey.safeParse(end).success) logs = logs.lte('date', end);
-  const [routines, routineLogs, dailyPlans, prayers] = await Promise.all([
+  const [routines, routineLogs, dailyPlans, prayers, starts, reviews] = await Promise.all([
     client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,next_action,minimum_step,ideal_step,anchor_prayer,priority,created_at,updated_at').eq('user_id', user.id).eq('is_archived', false).order('priority', { ascending: true }).order('created_at', { ascending: false }),
     logs,
     client.from('daily_plans').select('id,user_id,date,energy,capacity,note,started_at,updated_at').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
     (() => { let query = client.from('prayer_entries').select('id,user_id,date,prayer,completed').eq('user_id', user.id); if (start && dateKey.safeParse(start).success) query = query.gte('date', start); if (end && dateKey.safeParse(end).success) query = query.lte('date', end); return query; })(),
+    client.from('routine_starts').select('id,user_id,routine_id,date,started_at,step').eq('user_id', user.id).order('started_at', { ascending: false }).limit(300),
+    client.from('daily_plan_reviews').select('id,user_id,date,worked,friction,next_adjustment,created_at,updated_at').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
   ]);
-  if (routines.error || routineLogs.error || dailyPlans.error || prayers.error) {
+  if (routines.error || routineLogs.error || dailyPlans.error || prayers.error || starts.error || reviews.error) {
     if (routinesSchemaError(routines.error) || routinesSchemaError(routineLogs.error)) return apiError('Rutin modülü henüz kurulmamış. Supabase SQL Editor’da 20261123010000_routines.sql migration dosyasını çalıştırın.', 503);
     if (dailyPlans.error && (dailyPlans.error.code === 'PGRST205' || dailyPlans.error.code === '42P01')) return apiError('Destek programı henüz kurulmamış. Supabase SQL Editor’da 20261124010000_routine_support_program.sql migration dosyasını çalıştırın.', 503);
+    if (starts.error?.code === 'PGRST205' || reviews.error?.code === 'PGRST205') return apiError('Uyarlanabilir destek bölümü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.', 503);
     return apiError('Rutinler yüklenemedi.', 503);
   }
-  return json({ routines: routines.data ?? [], logs: routineLogs.data ?? [], dailyPlans: dailyPlans.data ?? [], prayers: prayers.data ?? [] });
+  return json({ routines: routines.data ?? [], logs: routineLogs.data ?? [], dailyPlans: dailyPlans.data ?? [], prayers: prayers.data ?? [], starts: starts.data ?? [], reviews: reviews.data ?? [] });
 }
 
 export async function POST(request: NextRequest) {
@@ -77,7 +82,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   const body = await readJsonMutation(request, 20_000);
   if (!body.ok) return body.response;
-  const parsed = z.discriminatedUnion('action', [createSchema, deleteSchema, toggleSchema, startDaySchema, prayerSchema]).safeParse(body.body);
+  const parsed = z.discriminatedUnion('action', [createSchema, deleteSchema, toggleSchema, startDaySchema, prayerSchema, startSchema, reviewSchema]).safeParse(body.body);
   if (!parsed.success) return apiError('Rutin işlemi veya alanları geçersiz.', 400);
   const { client, user } = await auth();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
@@ -96,6 +101,18 @@ export async function POST(request: NextRequest) {
       : await client.from('prayer_entries').delete().eq('user_id', user.id).eq('date', data.date).eq('prayer', data.prayer).select('id').maybeSingle();
     if (result.error) return apiError('Namaz durumu saklanamadı.', 503);
     return json({ ok: true, prayer: data.completed ? result.data : null });
+  }
+  if (parsed.data.action === 'start') {
+    const { action: _action, ...data } = parsed.data;
+    const result = await client.from('routine_starts').insert({ ...data, user_id: user.id }).select().single();
+    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Başlama kaydı saklanamadı.', 503);
+    return json({ start: result.data }, 201);
+  }
+  if (parsed.data.action === 'review') {
+    const { action: _action, ...data } = parsed.data;
+    const result = await client.from('daily_plan_reviews').upsert({ ...data, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id,date' }).select().single();
+    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Değerlendirme saklanamadı.', 503);
+    return json({ review: result.data });
   }
   if (parsed.data.action === 'create') {
     const { action: _action, ...data } = parsed.data;

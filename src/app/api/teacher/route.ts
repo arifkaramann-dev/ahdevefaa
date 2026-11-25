@@ -14,6 +14,11 @@ const updateSchema = z.object({ action: z.literal('update_note'), id: z.string()
 const completeSchema = z.object({ action: z.literal('complete_note'), id: z.string().uuid(), completed: z.boolean() }).strict();
 const deleteSchema = z.object({ action: z.literal('delete_note'), id: z.string().uuid() }).strict();
 const applySchema = z.object({ action: z.literal('apply'), teacher_id: z.string().uuid(), message: z.string().trim().max(1000).default('') }).strict();
+const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), due_date: dateKey.nullable().default(null) };
+const createAssignmentSchema = z.object({ action: z.literal('create_assignment'), ...assignmentFields }).strict();
+const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), ...Object.fromEntries(Object.entries(assignmentFields).map(([key, value]) => [key, (value as z.ZodTypeAny).optional()])) }).strict();
+const logAssignmentSchema = z.object({ action: z.literal('log_assignment'), assignment_id: z.string().uuid(), date: dateKey, amount: z.number().int().min(0).max(1000000) }).strict();
+const checkinSchema = z.object({ action: z.literal('create_checkin'), student_id: z.string().uuid(), meeting_date: dateKey, summary: z.string().trim().max(5000).default(''), next_step: z.string().trim().max(2000).default('') }).strict();
 
 export async function GET() {
   const client = await createSupabaseServerClient();
@@ -30,8 +35,13 @@ export async function GET() {
   const studentIds = (students.data ?? []).map((student) => student.student_id);
   const profiles = studentIds.length ? await client.from('profiles').select('id,full_name,username,avatar_path').in('id', studentIds) : { data: [], error: null };
   const notes = teacherProfile.data?.approved ? await client.from('teacher_student_notes').select('id,teacher_id,student_id,title,body,category,reminder_date,is_completed,is_pinned,created_at,updated_at,completed_at').eq('teacher_id', user.id).order('is_completed', { ascending: true }).order('reminder_date', { ascending: true, nullsFirst: false }) : { data: [], error: null };
-  if (profiles.error || notes.error) return apiError(notes.error?.code === 'PGRST205' ? 'Talebe notları henüz kurulmamış. Supabase SQL Editor’da 20261125010000_teacher_student_notes.sql migration dosyasını çalıştırın.' : 'Talebe verileri yüklenemedi.', 503);
-  return json({ teachers: teachers.data ?? [], applications: applications.data ?? [], students: students.data ?? [], studentProfiles: profiles.data ?? [], notes: notes.data ?? [], isTeacher: Boolean(teacherProfile.data?.approved) });
+  const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
+  const assignments = await assignmentQuery;
+  const assignmentIds = (assignments.data ?? []).map((assignment) => assignment.id);
+  const assignmentLogs = assignmentIds.length ? await client.from('assignment_logs').select('id,user_id,assignment_id,date,amount,created_at,updated_at').in('assignment_id', assignmentIds).order('date', { ascending: false }) : { data: [], error: null };
+  const checkins = teacherProfile.data?.approved && studentIds.length ? await client.from('teacher_checkins').select('id,teacher_id,student_id,meeting_date,summary,next_step,created_at,updated_at').eq('teacher_id', user.id).order('meeting_date', { ascending: false }).limit(100) : { data: [], error: null };
+  if (profiles.error || notes.error || assignments.error || assignmentLogs.error || checkins.error) return apiError(notes.error?.code === 'PGRST205' ? 'Talebe notları henüz kurulmamış. Supabase SQL Editor’da 20261125010000_teacher_student_notes.sql migration dosyasını çalıştırın.' : assignments.error?.code === 'PGRST205' || checkins.error?.code === 'PGRST205' ? 'Rehberlik modülü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Talebe verileri yüklenemedi.', 503);
+  return json({ teachers: teachers.data ?? [], applications: applications.data ?? [], students: students.data ?? [], studentProfiles: profiles.data ?? [], notes: notes.data ?? [], assignments: assignments.data ?? [], assignmentLogs: assignmentLogs.data ?? [], checkins: checkins.data ?? [], isTeacher: Boolean(teacherProfile.data?.approved) });
 }
 
 export async function POST(request: NextRequest) {
@@ -39,7 +49,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   const body = await readJsonMutation(request, 20_000);
   if (!body.ok) return body.response;
-  const parsed = z.discriminatedUnion('action', [applySchema, createSchema, updateSchema, completeSchema, deleteSchema]).safeParse(body.body);
+  const parsed = z.discriminatedUnion('action', [applySchema, createSchema, updateSchema, completeSchema, deleteSchema, createAssignmentSchema, updateAssignmentSchema, logAssignmentSchema, checkinSchema]).safeParse(body.body);
   if (!parsed.success) return apiError('Hoca işlemi veya alanları geçersiz.', 400);
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
@@ -55,6 +65,33 @@ export async function POST(request: NextRequest) {
     const result = await client.from('teacher_student_notes').insert({ ...data, teacher_id: user.id }).select().single();
     if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Talebe notları henüz kurulmamış. Supabase SQL Editor’da 20261125010000_teacher_student_notes.sql migration dosyasını çalıştırın.' : 'Talebe notu kaydedilemedi.', 503);
     return json({ note: result.data }, 201);
+  }
+  if (parsed.data.action === 'create_assignment') {
+    const { action: _action, ...data } = parsed.data;
+    const teacher = await client.from('teachers').select('id').eq('id', user.id).eq('approved', true).maybeSingle();
+    if (teacher.error || !teacher.data) return apiError('Onaylı hoca yetkisi gerekiyor.', 403);
+    const result = await client.from('assignments').insert({ ...data, teacher_id: user.id }).select().single();
+    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Rehberlik modülü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Vazife oluşturulamadı.', 400);
+    await client.from('notifications').insert({ user_id: data.student_id, kind: 'assignment', title: 'Yeni vazife', body: 'Hocanız size yeni bir vazife bıraktı.' });
+    return json({ assignment: result.data }, 201);
+  }
+  if (parsed.data.action === 'update_assignment') {
+    const { action: _action, id, ...data } = parsed.data;
+    const result = await client.from('assignments').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id).eq('teacher_id', user.id).select().maybeSingle();
+    if (result.error) return apiError('Vazife güncellenemedi.', 400);
+    if (!result.data) return apiError('Vazife bulunamadı.', 404);
+    return json({ assignment: result.data });
+  }
+  if (parsed.data.action === 'log_assignment') {
+    const result = await client.from('assignment_logs').upsert({ user_id: user.id, assignment_id: parsed.data.assignment_id, date: parsed.data.date, amount: parsed.data.amount, updated_at: new Date().toISOString() }, { onConflict: 'user_id,assignment_id,date' }).select().single();
+    if (result.error) return apiError('Vazife ilerlemesi saklanamadı.', 400);
+    return json({ log: result.data });
+  }
+  if (parsed.data.action === 'create_checkin') {
+    const { action: _action, ...data } = parsed.data;
+    const result = await client.from('teacher_checkins').insert({ ...data, teacher_id: user.id }).select().single();
+    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Rehberlik modülü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Görüşme notu kaydedilemedi.', 400);
+    return json({ checkin: result.data }, 201);
   }
   if (parsed.data.action === 'update_note') {
     const { action: _action, id, ...data } = parsed.data;

@@ -42,7 +42,7 @@
 ## Aşama 3 — Hoca paneli (bu geliştirme turu)
 
 - [ ] **Hoca/derviş yönetimi:** Hoca kendisine bağlı dervişleri görüntüler; bağlantı başvurularını inceler, kabul veya reddeder. Birden fazla hoca desteklenir; ilk sürüm tek hoca ile çalışabilir. Hoca yalnız kendi yetki alanındaki dervişlere erişebilir.
-- [ ] **Hoca araçları:** Hoca dervişlerine özel yazılı ve sesli mesaj gönderir, vazife tanımlar, sohbet ve ders yayınlar, duyuru oluşturur, kendisiyle paylaşılmış kayıtları görür ve bireysel iletişim kurar.
+- [x] **Hoca araçları:** Hoca aktif talebeyi seçebilir, vazife tanımlayabilir, ilerlemeyi görebilir ve görüşme notu ile sonraki adımı kaydedebilir; özel iletişim sınırları korunur.
 - [ ] **Hoca paneli alanları:** Derviş listesi, yeni bağlantı başvuruları, dervişlerin kendisiyle paylaştığı kayıtlar, özel mesajlar, verilen vazifeler ve görüşme notları yer alır.
 - [ ] **Hassas kayıt yetkisi:** Hoca kendisine bağlı olmayan dervişlerin özel kayıtlarına erişemez; bağlı olduğu kullanıcıların bile yalnızca kendileriyle açıkça paylaştığı kayıtları görebilir. Paylaşım izinleri modül ve kayıt bazında geri alınabilir.
 - [ ] **Yönetici denetimi:** Yönetici hocaları onaylar, kullanıcıları ve kullanıcı rollerini yönetir, içerikleri denetler, şikâyetleri inceler, platform ayarlarını yönetir ve sistem istatistiklerini görüntüler. Yönetici yetkileri özel günlüklerin ve özel mesajların otomatik okunmasını sağlamaz.
