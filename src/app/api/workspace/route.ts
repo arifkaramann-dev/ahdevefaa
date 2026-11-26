@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { databaseRole, verifiedUser } from '@/lib/server/auth';
+import { verifiedUser } from '@/lib/server/auth';
 import { apiError, json } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
 import type { WorkspaceData } from '@/lib/types';
@@ -15,8 +15,6 @@ export async function GET(request: NextRequest) {
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
   if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
-  const role = await databaseRole(client, user.id);
-  if (!['dervish', 'teacher', 'admin'].includes(role)) return apiError('Kişisel odaya erişim yetkiniz yok.', 403);
 
   const results = await Promise.all([
     client.from('mood_entries').select('id,user_id,mood,note,recorded_at').eq('user_id', user.id).order('recorded_at', { ascending: false }),

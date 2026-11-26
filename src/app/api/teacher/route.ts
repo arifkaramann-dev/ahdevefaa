@@ -15,9 +15,10 @@ const completeSchema = z.object({ action: z.literal('complete_note'), id: z.stri
 const deleteSchema = z.object({ action: z.literal('delete_note'), id: z.string().uuid() }).strict();
 const applySchema = z.object({ action: z.literal('apply'), teacher_id: z.string().uuid(), message: z.string().trim().max(1000).default('') }).strict();
 const applyAsTeacherSchema = z.object({ action: z.literal('apply_as_teacher'), bio: z.string().trim().min(1).max(2000) }).strict();
+const decideApplicationSchema = z.object({ action: z.literal('decide_application'), application_id: z.string().uuid(), approve: z.boolean() }).strict();
 const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), due_date: dateKey.nullable().default(null) };
 const createAssignmentSchema = z.object({ action: z.literal('create_assignment'), ...assignmentFields }).strict();
-const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), ...Object.fromEntries(Object.entries(assignmentFields).map(([key, value]) => [key, (value as z.ZodTypeAny).optional()])) }).strict();
+const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), title: assignmentFields.title.optional(), description: assignmentFields.description.optional(), target: assignmentFields.target.optional(), due_date: assignmentFields.due_date.optional() }).strict();
 const logAssignmentSchema = z.object({ action: z.literal('log_assignment'), assignment_id: z.string().uuid(), date: dateKey, amount: z.number().int().min(0).max(1000000) }).strict();
 const checkinSchema = z.object({ action: z.literal('create_checkin'), student_id: z.string().uuid(), meeting_date: dateKey, summary: z.string().trim().max(5000).default(''), next_step: z.string().trim().max(2000).default('') }).strict();
 
@@ -26,16 +27,19 @@ export async function GET() {
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
   if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
-  const [teachers, applications, students, teacherProfile, teacherRequest] = await Promise.all([
+  const [teachers, applications, incomingApplications, students, teacherProfile, teacherRequest] = await Promise.all([
     client.from('teachers').select('id,display_name,bio').eq('approved', true),
     client.from('teacher_applications').select('id,status,message,created_at').eq('student_id', user.id).order('created_at', { ascending: false }),
+    client.from('teacher_applications').select('id,student_id,teacher_id,status,message,created_at,decided_at').eq('teacher_id', user.id).eq('status', 'pending').order('created_at', { ascending: false }),
     client.from('teacher_students').select('student_id,active').eq('teacher_id', user.id).eq('active', true),
     client.from('teachers').select('id,approved').eq('id', user.id).maybeSingle(),
     client.from('teacher_requests').select('id,bio,status').eq('user_id', user.id).maybeSingle(),
   ]);
-  if (teachers.error || applications.error || students.error || teacherProfile.error || teacherRequest.error) return apiError('Hoca verileri yüklenemedi.', 503);
+  if (teachers.error || applications.error || incomingApplications.error || students.error || teacherProfile.error || teacherRequest.error) return apiError('Hoca verileri yüklenemedi.', 503);
   const studentIds = (students.data ?? []).map((student) => student.student_id);
-  const profiles = studentIds.length ? await client.from('profiles').select('id,full_name,username,avatar_path').in('id', studentIds) : { data: [], error: null };
+  const incomingStudentIds = (incomingApplications.data ?? []).map((application) => application.student_id);
+  const profileIds = [...new Set([...studentIds, ...incomingStudentIds])];
+  const profiles = profileIds.length ? await client.from('profiles').select('id,full_name,username,avatar_path').in('id', profileIds) : { data: [], error: null };
   const notes = teacherProfile.data?.approved ? await client.from('teacher_student_notes').select('id,teacher_id,student_id,title,body,category,reminder_date,is_completed,is_pinned,created_at,updated_at,completed_at').eq('teacher_id', user.id).order('is_completed', { ascending: true }).order('reminder_date', { ascending: true, nullsFirst: false }) : { data: [], error: null };
   const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
   const assignments = await assignmentQuery;
@@ -43,7 +47,7 @@ export async function GET() {
   const assignmentLogs = assignmentIds.length ? await client.from('assignment_logs').select('id,user_id,assignment_id,date,amount,created_at,updated_at').in('assignment_id', assignmentIds).order('date', { ascending: false }) : { data: [], error: null };
   const checkins = teacherProfile.data?.approved && studentIds.length ? await client.from('teacher_checkins').select('id,teacher_id,student_id,meeting_date,summary,next_step,created_at,updated_at').eq('teacher_id', user.id).order('meeting_date', { ascending: false }).limit(100) : { data: [], error: null };
   if (profiles.error || notes.error || assignments.error || assignmentLogs.error || checkins.error) return apiError(notes.error?.code === 'PGRST205' ? 'Talebe notları henüz kurulmamış. Supabase SQL Editor’da 20261125010000_teacher_student_notes.sql migration dosyasını çalıştırın.' : assignments.error?.code === 'PGRST205' || checkins.error?.code === 'PGRST205' ? 'Rehberlik modülü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Talebe verileri yüklenemedi.', 503);
-  return json({ teacherRequest: teacherRequest.data ?? null, teachers: teachers.data ?? [], applications: applications.data ?? [], students: students.data ?? [], studentProfiles: profiles.data ?? [], notes: notes.data ?? [], assignments: assignments.data ?? [], assignmentLogs: assignmentLogs.data ?? [], checkins: checkins.data ?? [], isTeacher: Boolean(teacherProfile.data?.approved) });
+  return json({ teacherRequest: teacherRequest.data ?? null, teachers: teachers.data ?? [], applications: applications.data ?? [], incomingApplications: incomingApplications.data ?? [], students: students.data ?? [], studentProfiles: profiles.data ?? [], notes: notes.data ?? [], assignments: assignments.data ?? [], assignmentLogs: assignmentLogs.data ?? [], checkins: checkins.data ?? [], isTeacher: Boolean(teacherProfile.data?.approved) });
 }
 
 export async function POST(request: NextRequest) {
@@ -51,7 +55,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   const body = await readJsonMutation(request, 20_000);
   if (!body.ok) return body.response;
-  const parsed = z.discriminatedUnion('action', [applySchema, applyAsTeacherSchema, createSchema, updateSchema, completeSchema, deleteSchema, createAssignmentSchema, updateAssignmentSchema, logAssignmentSchema, checkinSchema]).safeParse(body.body);
+  const parsed = z.discriminatedUnion('action', [applySchema, applyAsTeacherSchema, decideApplicationSchema, createSchema, updateSchema, completeSchema, deleteSchema, createAssignmentSchema, updateAssignmentSchema, logAssignmentSchema, checkinSchema]).safeParse(body.body);
   if (!parsed.success) return apiError('Hoca işlemi veya alanları geçersiz.', 400);
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
@@ -67,6 +71,11 @@ export async function POST(request: NextRequest) {
     if (result.error) return apiError('Başvuru gönderilemedi.', 400);
     return json({ application: result.data }, 201);
   }
+  if (parsed.data.action === 'decide_application') {
+    const result = await client.rpc('decide_teacher_application', { _application_id: parsed.data.application_id, _approve: parsed.data.approve });
+    if (result.error) return apiError(result.error.message?.includes('already decided') ? 'Bu başvuru daha önce sonuçlandırılmış.' : 'Başvuru kararı kaydedilemedi.', 400);
+    return json({ application: result.data });
+  }
   if (parsed.data.action === 'create_note') {
     const { action: _action, ...data } = parsed.data;
     const result = await client.from('teacher_student_notes').insert({ ...data, teacher_id: user.id }).select().single();
@@ -77,6 +86,8 @@ export async function POST(request: NextRequest) {
     const { action: _action, ...data } = parsed.data;
     const teacher = await client.from('teachers').select('id').eq('id', user.id).eq('approved', true).maybeSingle();
     if (teacher.error || !teacher.data) return apiError('Onaylı hoca yetkisi gerekiyor.', 403);
+    const connection = await client.from('teacher_students').select('id').eq('teacher_id', user.id).eq('student_id', data.student_id).eq('active', true).maybeSingle();
+    if (connection.error || !connection.data) return apiError('Bu talebe ile aktif bir bağlantınız yok.', 403);
     const result = await client.from('assignments').insert({ ...data, teacher_id: user.id }).select().single();
     if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Rehberlik modülü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Vazife oluşturulamadı.', 400);
     await client.from('notifications').insert({ user_id: data.student_id, kind: 'assignment', title: 'Yeni vazife', body: 'Hocanız size yeni bir vazife bıraktı.' });
@@ -84,12 +95,18 @@ export async function POST(request: NextRequest) {
   }
   if (parsed.data.action === 'update_assignment') {
     const { action: _action, id, ...data } = parsed.data;
+    const existing = await client.from('assignments').select('id,student_id').eq('id', id).eq('teacher_id', user.id).maybeSingle();
+    if (existing.error || !existing.data) return apiError('Vazife bulunamadı.', 404);
+    const connection = await client.from('teacher_students').select('id').eq('teacher_id', user.id).eq('student_id', existing.data.student_id).eq('active', true).maybeSingle();
+    if (connection.error || !connection.data) return apiError('Bu talebe ile aktif bir bağlantınız yok.', 403);
     const result = await client.from('assignments').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id).eq('teacher_id', user.id).select().maybeSingle();
     if (result.error) return apiError('Vazife güncellenemedi.', 400);
     if (!result.data) return apiError('Vazife bulunamadı.', 404);
     return json({ assignment: result.data });
   }
   if (parsed.data.action === 'log_assignment') {
+    const assignment = await client.from('assignments').select('id,student_id').eq('id', parsed.data.assignment_id).maybeSingle();
+    if (assignment.error || !assignment.data || assignment.data.student_id !== user.id) return apiError('Bu vazifenin ilerlemesini yalnızca talebe kaydedebilir.', 403);
     const result = await client.from('assignment_logs').upsert({ user_id: user.id, assignment_id: parsed.data.assignment_id, date: parsed.data.date, amount: parsed.data.amount, updated_at: new Date().toISOString() }, { onConflict: 'user_id,assignment_id,date' }).select().single();
     if (result.error) return apiError('Vazife ilerlemesi saklanamadı.', 400);
     return json({ log: result.data });

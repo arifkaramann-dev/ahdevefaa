@@ -104,6 +104,8 @@ export async function POST(request: NextRequest) {
   }
   if (parsed.data.action === 'start') {
     const { action: _action, ...data } = parsed.data;
+    const routine = await client.from('routines').select('id').eq('id', data.routine_id).eq('user_id', user.id).maybeSingle();
+    if (routine.error || !routine.data) return apiError('Bu rutin size ait değil.', 403);
     const result = await client.from('routine_starts').insert({ ...data, user_id: user.id }).select().single();
     if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Başlama kaydı saklanamadı.', 503);
     return json({ start: result.data }, 201);

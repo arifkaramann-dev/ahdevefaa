@@ -13,6 +13,8 @@ function isCredentialError(error: { code?: string; message?: string } | null): b
   return text.includes('invalid api key') || text.includes('invalid jwt') || text.includes('jwt') && text.includes('expired') || error?.code === 'PGRST301';
 }
 
+const requiredTables = ['profiles', 'roles', 'teachers', 'routines', 'routine_logs', 'daily_plans', 'routine_starts', 'teacher_requests', 'teacher_applications', 'teacher_students', 'assignments'];
+
 export async function GET(request: NextRequest) {
   const limited = rateLimit(request, 'session', 120, 60_000);
   if (limited) return limited;
@@ -35,11 +37,12 @@ export async function GET(request: NextRequest) {
   try {
     const verified = await verifiedUser(client);
     user = verified;
-    const probe = await client.from('teachers').select('id').limit(1);
-    if (isCredentialError(probe.error)) {
+    const probes = await Promise.all(requiredTables.map((table) => client.from(table).select('*', { count: 'exact', head: true })));
+    const credentialProbe = probes.find((probe) => isCredentialError(probe.error));
+    if (credentialProbe) {
       return json({ configured: false, user: null, profile: null, role: 'member', schemaReady: false, error: 'Supabase anahtarı bu proje için kabul edilmedi. Dashboard > Project Settings > API bölümünden aynı projeye ait publishable/anon anahtarını kopyalayın.' });
     }
-    schemaReady = !probe.error;
+    schemaReady = probes.every((probe) => !probe.error);
     if (verified && schemaReady) {
       const [profileResult, roleResult] = await Promise.all([
         client.from('profiles').select('id,full_name,username,bio,avatar_path,notification_preferences').eq('id', verified.id).maybeSingle(),

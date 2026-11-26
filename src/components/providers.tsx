@@ -45,7 +45,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     try {
       const next: SessionState = await apiRequest('/api/session', 'GET');
       if (version !== requestVersion.current) return;
-      if (next.user && next.schemaReady && next.role !== 'member') {
+      if (next.user && next.schemaReady) {
         const workspace: WorkspaceData = await apiRequest('/api/workspace', 'GET');
         if (version !== requestVersion.current) return;
         setData(workspace);
