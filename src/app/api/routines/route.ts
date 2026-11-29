@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tarih geçersiz.');
+function addDays(date: string, amount: number) { const value = new Date(`${date}T12:00:00Z`); value.setUTCDate(value.getUTCDate() + amount); return value.toISOString().slice(0, 10); }
 const frequency = z.enum(['once', 'daily', 'weekdays', 'weekly', 'monthly']);
 const color = z.enum(['forest', 'gold', 'stone', 'plum', 'blue']);
 const anchorPrayer = z.enum(['none', 'Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']);
@@ -36,7 +37,7 @@ const toggleSchema = z.object({ action: z.literal('toggle'), routine_id: z.strin
 const startDaySchema = z.object({ action: z.literal('start_day'), date: dateKey, energy, capacity: z.number().int().min(1).max(3), note: z.string().trim().max(500).default('') }).strict();
 const prayerSchema = z.object({ action: z.literal('prayer'), date: dateKey, prayer: z.enum(['Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']), completed: z.boolean() }).strict();
 const startSchema = z.object({ action: z.literal('start'), routine_id: z.string().uuid(), date: dateKey, step: z.string().trim().max(500).default('') }).strict();
-const reviewSchema = z.object({ action: z.literal('review'), date: dateKey, worked: z.string().trim().max(2000).default(''), friction: z.string().trim().max(2000).default(''), next_adjustment: z.string().trim().max(2000).default('') }).strict();
+const reviewSchema = z.object({ action: z.literal('review'), date: dateKey, week_start: dateKey, week_end: dateKey, worked: z.string().trim().max(2000).default(''), friction: z.string().trim().max(2000).default('') , next_adjustment: z.string().trim().max(2000).default('') }).strict();
 
 async function auth() {
   const client = await createSupabaseServerClient();
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
     client.from('daily_plans').select('id,user_id,date,energy,capacity,note,started_at,updated_at').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
     (() => { let query = client.from('prayer_entries').select('id,user_id,date,prayer,completed').eq('user_id', user.id); if (start && dateKey.safeParse(start).success) query = query.gte('date', start); if (end && dateKey.safeParse(end).success) query = query.lte('date', end); return query; })(),
     client.from('routine_starts').select('id,user_id,routine_id,date,started_at,step').eq('user_id', user.id).order('started_at', { ascending: false }).limit(300),
-    client.from('daily_plan_reviews').select('id,user_id,date,worked,friction,next_adjustment,created_at,updated_at').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
+    client.from('daily_plan_reviews').select('id,user_id,date,week_start,week_end,worked,friction,next_adjustment,created_at,updated_at').eq('user_id', user.id).order('week_start', { ascending: false }).limit(60),
   ]);
   if (routines.error || routineLogs.error || dailyPlans.error || prayers.error || starts.error || reviews.error) {
     if (routinesSchemaError(routines.error) || routinesSchemaError(routineLogs.error)) return apiError('Rutin modülü henüz kurulmamış. Supabase SQL Editor’da 20261123010000_routines.sql migration dosyasını çalıştırın.', 503);
@@ -112,7 +113,8 @@ export async function POST(request: NextRequest) {
   }
   if (parsed.data.action === 'review') {
     const { action: _action, ...data } = parsed.data;
-    const result = await client.from('daily_plan_reviews').upsert({ ...data, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id,date' }).select().single();
+    if (data.week_end < data.week_start || addDays(data.week_start, 6) !== data.week_end) return apiError('Hafta aralığı geçersiz.', 400);
+    const result = await client.from('daily_plan_reviews').upsert({ ...data, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id,week_start' }).select().single();
     if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Değerlendirme saklanamadı.', 503);
     return json({ review: result.data });
   }
