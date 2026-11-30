@@ -63,7 +63,8 @@ function AccessMessage({ session }: { session: SessionState }) {
 export function PersonalPage({ section }: { section: PersonalSection }) {
   const { session, data, loading, mutate } = useWorkspace();
   const active = copy[section];
-  const blocked = !session.user || !session.schemaReady || session.role === 'member';
+  const hasActiveTeacherConnection = Boolean(data?.connection?.active);
+  const blocked = !session.user || !session.schemaReady || (session.role === 'member' && !hasActiveTeacherConnection);
   return (
     <section className="personal-room">
       <header className="personal-page-head">

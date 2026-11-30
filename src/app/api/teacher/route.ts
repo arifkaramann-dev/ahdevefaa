@@ -22,6 +22,13 @@ const updateAssignmentSchema = z.object({ action: z.literal('update_assignment')
 const logAssignmentSchema = z.object({ action: z.literal('log_assignment'), assignment_id: z.string().uuid(), date: dateKey, amount: z.number().int().min(0).max(1000000) }).strict();
 const checkinSchema = z.object({ action: z.literal('create_checkin'), student_id: z.string().uuid(), meeting_date: dateKey, summary: z.string().trim().max(5000).default(''), next_step: z.string().trim().max(2000).default('') }).strict();
 
+function schemaMessage(error: { code?: string; message?: string } | null | undefined, fallback: string) {
+  if (!error) return fallback;
+  if (error.code === '42501') return 'Bu işlem için yetkiniz bulunmuyor. Hoca bağlantınızın ve yönetici rolünüzün onayını kontrol edin.';
+  if (error.code === 'PGRST205' || error.code === '42P01') return 'Hoca modülü henüz kurulmamış. Supabase migration dosyalarını sırayla uygulayın.';
+  return fallback;
+}
+
 export async function GET() {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
@@ -35,18 +42,22 @@ export async function GET() {
     client.from('teachers').select('id,approved').eq('id', user.id).maybeSingle(),
     client.from('teacher_requests').select('id,bio,status').eq('user_id', user.id).maybeSingle(),
   ]);
-  if (teachers.error || applications.error || incomingApplications.error || students.error || teacherProfile.error || teacherRequest.error) return apiError('Hoca verileri yüklenemedi.', 503);
+  if (teachers.error || applications.error || incomingApplications.error || students.error || teacherProfile.error || teacherRequest.error) {
+    const error = teachers.error || applications.error || incomingApplications.error || students.error || teacherProfile.error || teacherRequest.error;
+    return apiError(schemaMessage(error, 'Hoca başvuruları ve bağlantılar yüklenemedi. Supabase migration ve yetkilerini kontrol edin.'), error?.code === '42501' ? 403 : 503);
+  }
   const studentIds = (students.data ?? []).map((student) => student.student_id);
   const incomingStudentIds = (incomingApplications.data ?? []).map((application) => application.student_id);
   const profileIds = [...new Set([...studentIds, ...incomingStudentIds])];
-  const profiles = profileIds.length ? await client.from('profiles').select('id,full_name,username,avatar_path').in('id', profileIds) : { data: [], error: null };
+  const profiles = profileIds.length ? await client.rpc('public_profiles', { _ids: profileIds }) : { data: [], error: null };
   const notes = teacherProfile.data?.approved ? await client.from('teacher_student_notes').select('id,teacher_id,student_id,title,body,category,reminder_date,is_completed,is_pinned,created_at,updated_at,completed_at').eq('teacher_id', user.id).order('is_completed', { ascending: true }).order('reminder_date', { ascending: true, nullsFirst: false }) : { data: [], error: null };
   const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
   const assignments = await assignmentQuery;
   const assignmentIds = (assignments.data ?? []).map((assignment) => assignment.id);
   const assignmentLogs = assignmentIds.length ? await client.from('assignment_logs').select('id,user_id,assignment_id,date,amount,created_at,updated_at').in('assignment_id', assignmentIds).order('date', { ascending: false }) : { data: [], error: null };
   const checkins = teacherProfile.data?.approved && studentIds.length ? await client.from('teacher_checkins').select('id,teacher_id,student_id,meeting_date,summary,next_step,created_at,updated_at').eq('teacher_id', user.id).order('meeting_date', { ascending: false }).limit(100) : { data: [], error: null };
-  if (profiles.error || notes.error || assignments.error || assignmentLogs.error || checkins.error) return apiError(notes.error?.code === 'PGRST205' ? 'Talebe notları henüz kurulmamış. Supabase SQL Editor’da 20261125010000_teacher_student_notes.sql migration dosyasını çalıştırın.' : assignments.error?.code === 'PGRST205' || checkins.error?.code === 'PGRST205' ? 'Rehberlik modülü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Talebe verileri yüklenemedi.', 503);
+  // Notes, assignments and check-ins enrich the panel but are optional. Their
+  // absence must not hide the directory, applications or active connections.
   return json({ teacherRequest: teacherRequest.data ?? null, teachers: teachers.data ?? [], applications: applications.data ?? [], incomingApplications: incomingApplications.data ?? [], students: students.data ?? [], studentProfiles: profiles.data ?? [], notes: notes.data ?? [], assignments: assignments.data ?? [], assignmentLogs: assignmentLogs.data ?? [], checkins: checkins.data ?? [], isTeacher: Boolean(teacherProfile.data?.approved) });
 }
 
@@ -63,12 +74,12 @@ export async function POST(request: NextRequest) {
   if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
   if (parsed.data.action === 'apply_as_teacher') {
     const result = await client.rpc('apply_as_teacher', { _bio: parsed.data.bio });
-    if (result.error) return apiError('Hoca başvurusu gönderilemedi.', 400);
+    if (result.error) return apiError(schemaMessage(result.error, result.error.code === '23505' ? 'Zaten bekleyen bir hoca başvurunuz var.' : 'Hoca başvurusu gönderilemedi.'), result.error.code === '42501' ? 403 : result.error.code === 'PGRST202' ? 503 : 400);
     return json({ teacherRequest: result.data }, 201);
   }
   if (parsed.data.action === 'apply') {
     const result = await client.rpc('apply_teacher', { _teacher_id: parsed.data.teacher_id, _message: parsed.data.message });
-    if (result.error) return apiError('Başvuru gönderilemedi.', 400);
+    if (result.error) return apiError(schemaMessage(result.error, result.error.code === '23505' ? 'Bu hocaya zaten bekleyen bir başvurunuz var.' : 'Başvuru gönderilemedi.'), result.error.code === '42501' ? 403 : result.error.code === 'PGRST202' ? 503 : 400);
     return json({ application: result.data }, 201);
   }
   if (parsed.data.action === 'decide_application') {

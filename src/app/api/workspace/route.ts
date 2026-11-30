@@ -31,8 +31,11 @@ export async function GET(request: NextRequest) {
     client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date').eq('student_id', user.id).order('created_at', { ascending: false }),
     client.from('assignment_logs').select('id,user_id,assignment_id,date,amount').eq('user_id', user.id).order('date', { ascending: false }),
   ]);
-  if (results.some((result) => result.error)) return apiError('Kişisel veriler yüklenemedi. Veritabanı şemasını ve bağlantıyı kontrol edin.', 503);
   const [moods, prayers, worships, wirds, wirdLogs, dreams, reflections, questions, teachers, connection, permissions, assignments, assignmentLogs] = results;
+  const permissionError = results.find((result) => result.error?.code === '42501');
+  if (permissionError) return apiError('Kişisel veriler için veritabanı yetkileri hazır değil. Supabase RLS ve grant ayarlarını kontrol edin.', 503);
+  // Collections are independent modules. A missing optional migration must
+  // not hide the approved-teacher directory or the active connection.
   const workspace: WorkspaceData = {
     moods: moods.data ?? [], prayers: prayers.data ?? [], worships: worships.data ?? [], wirds: wirds.data ?? [],
     wirdLogs: wirdLogs.data ?? [], dreams: dreams.data ?? [], reflections: reflections.data ?? [], questions: questions.data ?? [],
