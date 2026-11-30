@@ -3,6 +3,7 @@ begin;
 
 -- A student may see their own application; the addressed approved teacher may also see it.
 drop policy if exists teacher_applications_select_student on public.teacher_applications;
+drop policy if exists teacher_applications_select_participant on public.teacher_applications;
 create policy teacher_applications_select_participant on public.teacher_applications
   for select to authenticated
   using (
