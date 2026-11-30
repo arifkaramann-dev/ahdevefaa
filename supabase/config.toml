@@ -1,0 +1,10 @@
+# Ahde Vefa production Supabase configuration.
+# Database schema changes are versioned in ./migrations and deployed by the
+# Supabase GitHub Integration on the main branch.
+project_id = "lgybugcacvpojshuwsbp"
+
+[db.migrations]
+enabled = true
+
+[remotes.main]
+project_id = "lgybugcacvpojshuwsbp"

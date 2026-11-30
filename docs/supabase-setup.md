@@ -1,6 +1,6 @@
 # Supabase kurulumu (Aşama 1–2)
 
-Bu uygulama Supabase Auth, PostgreSQL ve private Storage kullanır. Bu belge bağlantı ve yapılandırma adımlarını tarif eder; migration'ı uygulamaz. Önce SQL dosyasını inceleyin, projenizin yedeğini ve hedef Supabase ortamını doğrulayın, sonra yalnızca Supabase Dashboard > SQL Editor üzerinden bilinçli olarak çalıştırın.
+Bu uygulama Supabase Auth, PostgreSQL ve private Storage kullanır. Migrationlar repository içindeki `supabase/migrations/` klasöründe sürümlenir ve `supabase/config.toml` ile Supabase GitHub Integration üzerinden `main` dalından otomatik uygulanır. SQL Editor yalnızca canlı migration geçmişiyle gerçek şemanın ilk kez hizalandığını kontrol etmek için kullanılır; yeni migrationları elle kopyalayıp çalıştırmayın.
 
 ## Gerekli sunucu ortamı
 
@@ -10,7 +10,7 @@ Uygulama öncelikle `AHDE_SUPABASE_URL` ve `AHDE_SUPABASE_PUBLISHABLE_KEY` değe
 
 ## Migration ve hesap rolleri
 
-Migration: [`supabase/migrations/20261122000000_initial_schema.sql`](../supabase/migrations/20261122000000_initial_schema.sql). Dosya 30 uygulama tablosunu (özel `reflection_questions` tablosu dâhil), indeks/FK'leri, signup profil/normal-üye trigger'ını, RLS politikalarını, private avatar/ek bucket'larını ve isteğe bağlı kendi hesabını silme RPC'sini hazırlar. Silme helper'ı parola hash doğrulaması için pgcrypto gerektirir; hash doğrulanamazsa işlem başarısız olur. SQL'i canlı veritabanına otomatik ya da bu görev kapsamında uygulamayın. Migration sonrasında Table Editor/SQL Editor'da RLS, grants, Auth trigger'ı ve Storage bucket/policy sonuçlarını kontrol edin.
+İlk migration [`supabase/migrations/20261122000000_initial_schema.sql`](../supabase/migrations/20261122000000_initial_schema.sql) ile başlar; sonraki dosyalar timestamp sırasıyla otomatik uygulanır. Dosyalar uygulama tablolarını, indeks/FK'leri, signup profil/normal-üye trigger'ını, RLS politikalarını, private bucket'ları ve RPC'leri hazırlar. Daha önce SQL Editor'dan uygulanmış bir migration için şema zaten mevcutsa SQL'i yeniden çalıştırmayın; yalnızca Supabase migration geçmişini doğru durumla eşleştirin. Migration geçmişini düzeltmek SQL çalıştırmaz ve tablo/veri silmez.
 
 Signup trigger'ı sadece `member` atar; `user_metadata` içindeki rol değerleri okunmaz. Öğretmen ve yönetici terfisi uygulama API'sinde yoktur. Yalnızca yetkili Supabase proje/veritabanı sahibi bunu SQL Editor'da, kimliği ayrıca doğruladıktan sonra yapabilir. Öğretmen için örnek (UUID'yi ve görünen adı güvenilir bir süreçle doğrulayın):
 
