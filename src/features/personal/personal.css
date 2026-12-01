@@ -332,3 +332,21 @@
 @media (prefers-reduced-motion: reduce) {
   .personal-room *, .personal-room *::before, .personal-room *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Teacher-issued guidance types and calm progress view. */
+.personal-assignment-card .personal-soft-badge,
+.teacher-assignment .personal-soft-badge { display: inline-flex; margin-bottom: .45rem; }
+.teacher-practice-summary { margin-top: 1.25rem; padding: 1.1rem; border: 1px solid var(--personal-line); border-radius: 18px; background: #f6f7f1; }
+.teacher-practice-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.teacher-practice-heading h3 { margin: .15rem 0 0; }
+.teacher-prayer-today { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin: 1rem 0; }
+.teacher-prayer-today span { display: flex; align-items: center; gap: .35rem; padding: .55rem .6rem; border-radius: 10px; background: rgba(130, 120, 100, .08); color: #6f6a61; font-size: .85rem; }
+.teacher-prayer-today span.is-complete { background: rgba(69, 112, 77, .13); color: #273229; }
+.teacher-practice-metrics { display: flex; flex-wrap: wrap; gap: .7rem 1.25rem; padding: .8rem 0; border-top: 1px solid var(--personal-line); border-bottom: 1px solid var(--personal-line); }
+.teacher-practice-metrics span { color: #273229; }
+.teacher-practice-metrics small { color: #6f6a61; }
+.teacher-wird-followup { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+.teacher-wird-followup strong { width: 100%; }
+.teacher-wird-followup span { padding: .35rem .55rem; border-radius: 999px; background: rgba(184, 145, 67, .13); font-size: .82rem; }
+.teacher-practice-note { margin: .9rem 0 0; color: #6f6a61; font-size: .78rem; line-height: 1.5; }
+@media (max-width: 650px) { .teacher-prayer-today { grid-template-columns: repeat(2, 1fr); } .teacher-practice-heading { flex-direction: column; } }

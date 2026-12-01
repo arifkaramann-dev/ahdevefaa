@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     client.from('teachers').select('id,display_name,bio,approved').eq('approved', true).order('display_name', { ascending: true }),
     client.from('teacher_students').select('id,teacher_id,student_id,active').eq('student_id', user.id).eq('active', true).limit(1).maybeSingle(),
     client.from('privacy_permissions').select('id,owner_id,teacher_id,module,record_id').eq('owner_id', user.id).order('created_at', { ascending: false }),
-    client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date').eq('student_id', user.id).order('created_at', { ascending: false }),
+    client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,assignment_type').eq('student_id', user.id).order('created_at', { ascending: false }),
     client.from('assignment_logs').select('id,user_id,assignment_id,date,amount').eq('user_id', user.id).order('date', { ascending: false }),
   ]);
   const [moods, prayers, worships, wirds, wirdLogs, dreams, reflections, questions, teachers, connection, permissions, assignments, assignmentLogs] = results;

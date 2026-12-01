@@ -16,9 +16,10 @@ const deleteSchema = z.object({ action: z.literal('delete_note'), id: z.string()
 const applySchema = z.object({ action: z.literal('apply'), teacher_id: z.string().uuid(), message: z.string().trim().max(1000).default('') }).strict();
 const applyAsTeacherSchema = z.object({ action: z.literal('apply_as_teacher'), bio: z.string().trim().min(1).max(2000) }).strict();
 const decideApplicationSchema = z.object({ action: z.literal('decide_application'), application_id: z.string().uuid(), approve: z.boolean() }).strict();
-const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), due_date: dateKey.nullable().default(null) };
+const assignmentType = z.enum(['general', 'wird', 'nafile', 'lesson']);
+const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), due_date: dateKey.nullable().default(null), assignment_type: assignmentType.default('general') };
 const createAssignmentSchema = z.object({ action: z.literal('create_assignment'), ...assignmentFields }).strict();
-const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), title: assignmentFields.title.optional(), description: assignmentFields.description.optional(), target: assignmentFields.target.optional(), due_date: assignmentFields.due_date.optional() }).strict();
+const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), title: assignmentFields.title.optional(), description: assignmentFields.description.optional(), target: assignmentFields.target.optional(), due_date: assignmentFields.due_date.optional(), assignment_type: assignmentType.optional() }).strict();
 const logAssignmentSchema = z.object({ action: z.literal('log_assignment'), assignment_id: z.string().uuid(), date: dateKey, amount: z.number().int().min(0).max(1000000) }).strict();
 const checkinSchema = z.object({ action: z.literal('create_checkin'), student_id: z.string().uuid(), meeting_date: dateKey, summary: z.string().trim().max(5000).default(''), next_step: z.string().trim().max(2000).default('') }).strict();
 
@@ -51,14 +52,21 @@ export async function GET() {
   const profileIds = [...new Set([...studentIds, ...incomingStudentIds])];
   const profiles = profileIds.length ? await client.rpc('public_profiles', { _ids: profileIds }) : { data: [], error: null };
   const notes = teacherProfile.data?.approved ? await client.from('teacher_student_notes').select('id,teacher_id,student_id,title,body,category,reminder_date,is_completed,is_pinned,created_at,updated_at,completed_at').eq('teacher_id', user.id).order('is_completed', { ascending: true }).order('reminder_date', { ascending: true, nullsFirst: false }) : { data: [], error: null };
-  const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
+  const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,assignment_type,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
   const assignments = await assignmentQuery;
   const assignmentIds = (assignments.data ?? []).map((assignment) => assignment.id);
   const assignmentLogs = assignmentIds.length ? await client.from('assignment_logs').select('id,user_id,assignment_id,date,amount,created_at,updated_at').in('assignment_id', assignmentIds).order('date', { ascending: false }) : { data: [], error: null };
   const checkins = teacherProfile.data?.approved && studentIds.length ? await client.from('teacher_checkins').select('id,teacher_id,student_id,meeting_date,summary,next_step,created_at,updated_at').eq('teacher_id', user.id).order('meeting_date', { ascending: false }).limit(100) : { data: [], error: null };
+  const progress = studentIds.length ? await Promise.all([
+    client.from('prayer_entries').select('id,user_id,date,prayer,completed').in('user_id', studentIds).order('date', { ascending: false }).limit(1000),
+    client.from('worship_entries').select('id,user_id,date,name,category,amount,note').in('user_id', studentIds).order('date', { ascending: false }).limit(1000),
+    client.from('wirds').select('id,user_id,name,target,start_date,end_date,description,frequency').in('user_id', studentIds).order('start_date', { ascending: false }).limit(500),
+    client.from('wird_logs').select('id,user_id,wird_id,date,amount').in('user_id', studentIds).order('date', { ascending: false }).limit(1000),
+  ]) : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+  const [studentPrayers, studentWorships, studentWirds, studentWirdLogs] = progress;
   // Notes, assignments and check-ins enrich the panel but are optional. Their
   // absence must not hide the directory, applications or active connections.
-  return json({ teacherRequest: teacherRequest.data ?? null, teachers: teachers.data ?? [], applications: applications.data ?? [], incomingApplications: incomingApplications.data ?? [], students: students.data ?? [], studentProfiles: profiles.data ?? [], notes: notes.data ?? [], assignments: assignments.data ?? [], assignmentLogs: assignmentLogs.data ?? [], checkins: checkins.data ?? [], isTeacher: Boolean(teacherProfile.data?.approved) });
+  return json({ teacherRequest: teacherRequest.data ?? null, teachers: teachers.data ?? [], applications: applications.data ?? [], incomingApplications: incomingApplications.data ?? [], students: students.data ?? [], studentProfiles: profiles.data ?? [], notes: notes.data ?? [], assignments: assignments.data ?? [], assignmentLogs: assignmentLogs.data ?? [], checkins: checkins.data ?? [], studentPrayers: studentPrayers.error ? [] : studentPrayers.data ?? [], studentWorships: studentWorships.error ? [] : studentWorships.data ?? [], studentWirds: studentWirds.error ? [] : studentWirds.data ?? [], studentWirdLogs: studentWirdLogs.error ? [] : studentWirdLogs.data ?? [], isTeacher: Boolean(teacherProfile.data?.approved) });
 }
 
 export async function POST(request: NextRequest) {

@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     client.from('teacher_students').select('id,teacher_id,student_id,active,created_at').eq('student_id', user.id),
     client.from('teacher_applications').select('id,student_id,teacher_id,status,message,created_at').eq('student_id', user.id),
     client.from('teacher_requests').select('id,user_id,bio,status,created_at,decided_at').eq('user_id', user.id).maybeSingle(),
-    client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,created_at,updated_at').eq('student_id', user.id),
+    client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,assignment_type,created_at,updated_at').eq('student_id', user.id),
   ]);
   if (results.some((result) => result.error)) return apiError('Veri dışa aktarılamadı; veritabanı şemasını ve bağlantıyı kontrol edin.', 503);
   const [profile, role, moods, prayers, worships, wirds, wirdLogs, dreams, reflections, questions, permissions, assignmentLogs, routines, routineLogs, dailyPlans, routineStarts, dailyPlanReviews, connections, applications, teacherRequest, assignments] = results;

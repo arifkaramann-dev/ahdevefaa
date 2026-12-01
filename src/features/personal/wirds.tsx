@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { BookHeart, CalendarDays, ChevronLeft, ChevronRight, CirclePlus, Pencil, Plus, Target, Trash2 } from 'lucide-react';
-import type { Assignment, AssignmentLog, Wird, WirdLog, WorkspaceData } from '@/lib/types';
+import type { Assignment, AssignmentLog, AssignmentType, Wird, WirdLog, WorkspaceData } from '@/lib/types';
 import { EmptyState, PersonalDialog, type Mutate, PeriodSelect } from './shared';
 import { addDays, bucketKey, countActivePeriods, dateFromKey, formatBucket, formatDate, inRange, localDateKey, periodBounds, type Period } from './utils';
 
@@ -11,6 +11,7 @@ const frequencies: { value: Wird['frequency']; label: string; short: string }[] 
   { value: 'weekly', label: 'Her hafta', short: 'haftalık' },
   { value: 'monthly', label: 'Her ay', short: 'aylık' },
 ];
+const assignmentTypeLabels: Record<AssignmentType, string> = { general: 'Genel vazife', wird: 'Vird görevi', nafile: 'Nafile namaz', lesson: 'Ders' };
 
 export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; mutateAction: Mutate }) {
   const mutate = mutateAction;
@@ -80,7 +81,7 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
       <p className="personal-helper-copy">Bu alanda sadece size verilen vazifelerin miktar kaydını tutabilirsiniz. Vazife tanımı veya hedefi bu ekrandan değiştirilmez.</p>
       {data.assignments.length ? <div className="personal-assignment-list">{data.assignments.map((assignment) => {
         const log = selectedAssignmentLogs.find((item) => item.assignment_id === assignment.id);
-        return <article key={assignment.id} className="personal-assignment-card"><div><h3>{assignment.title}</h3>{assignment.description && <p>{assignment.description}</p>}<span className="personal-muted">{assignment.target ? `Hedef: ${assignment.target}` : 'Hedef belirtilmemiş'}{assignment.due_date ? ` · Son tarih: ${formatDate(assignment.due_date)}` : ''}</span></div><div className="personal-assignment-actions"><span className="personal-assignment-amount">{log?.amount ?? '—'}</span><button type="button" className="button secondary" onClick={() => setAssignmentDialog({ assignment, log })}>{log ? 'Kaydı düzenle' : 'Miktar kaydet'}</button>{log && <div className="personal-record-actions"><button type="button" className="button ghost personal-icon-button" aria-label={`${assignment.title} kaydını sil`} onClick={() => void removeAssignmentLog(log)}><Trash2 size={15} /></button></div>}</div></article>;
+        return <article key={assignment.id} className="personal-assignment-card"><div><span className="personal-soft-badge">{assignmentTypeLabels[assignment.assignment_type] ?? 'Genel vazife'}</span><h3>{assignment.title}</h3>{assignment.description && <p>{assignment.description}</p>}<span className="personal-muted">{assignment.target ? `Hedef: ${assignment.target}` : 'Hedef belirtilmemiş'}{assignment.due_date ? ` · Son tarih: ${formatDate(assignment.due_date)}` : ''}</span></div><div className="personal-assignment-actions"><span className="personal-assignment-amount">{log?.amount ?? '—'}</span><button type="button" className="button secondary" onClick={() => setAssignmentDialog({ assignment, log })}>{log ? 'Kaydı düzenle' : 'Miktar kaydet'}</button>{log && <div className="personal-record-actions"><button type="button" className="button ghost personal-icon-button" aria-label={`${assignment.title} kaydını sil`} onClick={() => void removeAssignmentLog(log)}><Trash2 size={15} /></button></div>}</div></article>;
       })}</div> : <EmptyState title="Henüz bir vazife paylaşılmamış">Hocanızın verdiği vazifeler burada kişisel vird listenizden ayrı görünür.</EmptyState>}
     </section>
 
