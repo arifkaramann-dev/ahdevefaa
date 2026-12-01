@@ -378,3 +378,55 @@ input[type=checkbox] { accent-color: var(--forest); width: 16px; height: 16px; }
 }
 /* Keep the mobile drawer compact and easy to scan. */
 @media (max-width:760px) { .sidebar { padding-bottom:18px; } .sidebar .brand { margin-bottom:30px; } .sidebar .nav-link { padding-top:9px; padding-bottom:9px; margin:2px 0; } }
+/* Hoca çalışma alanı: sakin bir kontrol paneli, net öncelik sırası. */
+.teacher-shell { max-width: 1180px; }
+.teacher-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; padding: 1rem 0 1.8rem; border-bottom: 1px solid #e2dfd3; }
+.teacher-hero h1 { max-width: 760px; margin: .25rem 0 .8rem; color: var(--ink); font-family: var(--serif); font-size: clamp(2.7rem, 6vw, 5.1rem); font-weight: 500; letter-spacing: -.035em; line-height: .98; }
+.teacher-hero p { max-width: 660px; margin: 0; color: #69736b; font-size: 1.06rem; line-height: 1.65; }
+.teacher-hero-mark { display: grid; flex: 0 0 118px; width: 118px; height: 118px; place-items: center; gap: .35rem; padding: 1rem; border: 1px solid rgba(183,154,97,.6); border-radius: 60px 60px 12px 12px; color: #79643d; background: #fbf8ee; text-align: center; }
+.teacher-hero-mark svg { color: #8d7545; }
+.teacher-hero-mark span { font-family: var(--serif); font-size: 1.05rem; line-height: 1.05; }
+.teacher-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin: 1.2rem 0; }
+.teacher-kpi { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: .65rem; padding: .9rem 1rem; border: 1px solid #e2dfd3; border-radius: .9rem; color: #657065; background: #fffefa; }
+.teacher-kpi svg { grid-row: span 2; color: #8d7545; }
+.teacher-kpi strong { color: var(--ink); font-size: 1.45rem; line-height: 1; }
+.teacher-kpi span { color: #7b837a; font-size: .78rem; }
+.teacher-kpi-alert { border-color: #e4d2a9; background: #fcf7e9; }
+.teacher-shell > .schema-alert { margin: 1rem 0; }
+.teacher-shell .card { border-color: #e2dfd3; box-shadow: 0 12px 34px rgba(38,47,39,.045); }
+.teacher-shell .teacher-applications-inbox { margin-top: .35rem; }
+.teacher-shell .teacher-notes-card { margin-top: .85rem; }
+.teacher-shell .teacher-guidance-card { border-color: #d9dfd5; background: #f8faf5; }
+.teacher-shell .student-strip { padding-bottom: .35rem; border-bottom: 1px solid #ebe8df; }
+.teacher-shell .student-chip { transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease; }
+.teacher-shell .student-chip:hover { transform: translateY(-1px); }
+.teacher-shell .teacher-note-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.teacher-shell .teacher-note { height: 100%; }
+.teacher-shell .teacher-entry-card, .teacher-shell .teacher-student-entry { border-color: #e2dfd3; box-shadow: 0 12px 34px rgba(38,47,39,.045); }
+.teacher-shell .teacher-directory { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.teacher-shell .teacher-directory .roadmap-row { padding: 1rem; border: 1px solid #e5e1d6; border-radius: .8rem; background: #fffefa; }
+.teacher-shell .teacher-directory .roadmap-row h3 { margin-top: 0; }
+.personal-connection-bar { display: flex; align-items: center; gap: .7rem; margin: -.15rem 0 1.1rem; padding: .75rem .9rem; border: 1px solid #d8e1d7; border-radius: .8rem; color: #304b3a; background: #f1f6f0; }
+.personal-connection-dot { flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; background: #5d8b67; box-shadow: 0 0 0 4px #dcebdd; }
+.personal-connection-bar div { display: grid; gap: .1rem; flex: 1; min-width: 0; }
+.personal-connection-bar strong { font-size: .9rem; }
+.personal-connection-bar div span { color: #667267; font-size: .8rem; }
+.personal-connection-bar a { color: #3c6148; font-size: .82rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .teacher-hero { align-items: flex-start; gap: 1rem; }
+  .teacher-hero h1 { font-size: clamp(2.5rem, 12vw, 4rem); }
+  .teacher-hero p { font-size: .96rem; }
+  .teacher-hero-mark { flex-basis: 82px; width: 82px; height: 92px; border-radius: 44px 44px 9px 9px; padding: .55rem; }
+  .teacher-hero-mark span { font-size: .82rem; }
+  .teacher-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-shell .teacher-note-list, .teacher-shell .teacher-directory { grid-template-columns: minmax(0, 1fr); }
+  .personal-connection-bar { align-items: flex-start; flex-wrap: wrap; }
+  .personal-connection-bar a { margin-left: 1.6rem; }
+}
+@media (max-width: 420px) {
+  .teacher-hero-mark { display: none; }
+  .teacher-kpis { gap: .5rem; }
+  .teacher-kpi { padding: .75rem .65rem; column-gap: .45rem; }
+  .teacher-kpi strong { font-size: 1.2rem; }
+  .teacher-kpi span { font-size: .7rem; }
+}

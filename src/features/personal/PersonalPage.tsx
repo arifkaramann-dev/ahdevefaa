@@ -76,6 +76,7 @@ export function PersonalPage({ section }: { section: PersonalSection }) {
           <Icon size={18} aria-hidden="true" /><span><strong>{label}</strong><small>{short}</small></span>
         </Link>)}
       </nav>
+      {!loading && session.user && !blocked && <div className="personal-connection-bar"><span className="personal-connection-dot" /><div><strong>Hoca bağlantın aktif.</strong><span>Paylaşım izinlerini her defterin içinden sen yönetirsin.</span></div><Link href="/teacher">Bağlantıyı yönet</Link></div>}
       {loading ? <LoadingRoom /> : blocked ? <AccessMessage session={session} /> : <AuthorizedSection section={section} data={data} mutate={mutate} />}
     </section>
   );
