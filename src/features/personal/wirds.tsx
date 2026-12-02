@@ -78,7 +78,7 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
     </section>
 
     <section className="card personal-panel personal-assignment-panel" aria-labelledby="personal-assignment-heading">
-      <div className="personal-section-heading"><div><p className="eyebrow">Kişisel virdlerden ayrı</p><h2 className="section-title" id="personal-assignment-heading">Hocanızın vazifeleri</h2></div><span className="personal-soft-badge">Aşama 3 · görev düzenleme hocanızda</span></div>
+      <div className="personal-section-heading"><div><p className="eyebrow">Hocanızdan gelenler</p><h2 className="section-title" id="personal-assignment-heading">Vazifelerim</h2></div><span className="personal-soft-badge">Tanım hocanızda · kayıt sizde</span></div>
       <p className="personal-helper-copy">Bu alanda sadece size verilen vazifelerin miktar kaydını tutabilirsiniz. Vazife tanımı veya hedefi bu ekrandan değiştirilmez.</p>
       {activeAssignments.length ? <div className="personal-assignment-list">{activeAssignments.map((assignment) => {
         const log = selectedAssignmentLogs.find((item) => item.assignment_id === assignment.id);

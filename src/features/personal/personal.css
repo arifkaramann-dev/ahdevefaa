@@ -363,3 +363,6 @@
   .personal-assignment-card { align-items: flex-start; flex-direction: column; }
   .personal-assignment-actions { width: 100%; justify-content: space-between; }
 }
+
+/* Link tabanlı birincil eylemler, kişisel oda içindeki genel link rengini devralmamalı. */
+.personal-room a.button:not(.secondary):not(.ghost) { color: #faf9f3; }

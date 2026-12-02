@@ -76,3 +76,14 @@
 - [ ] **Kullanıcı hakları:** Hesap silme ve veri dışa aktarma akışları desteklenir.
 - [ ] **Moderasyon:** Şikâyet ve engelleme mekanizması bulunur.
 - [ ] **Ürün yaklaşımı:** Proje sıradan bir sosyal medya uygulaması değildir. “Yanlışlıktan değil, yalnızlıktan. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” ilkesi ürün diline ve işlevlerine yansır; suçlayıcı veya rekabetçi ibadet karşılaştırmaları kullanılmaz.
+
+
+## Arayüz yenileme turu — Aralık 2026
+
+- [x] Rutinlerim üst alanında “Bugünün akışı” ve bir sonraki küçük adım hiyerarşisini güçlendir.
+- [x] Namaz durakları, günlük plan, takvim ve seçili gün kartını mobilde yatay taşma olmadan düzenle.
+- [x] Kişisel vird ve hocadan gelen vazife kartlarını aynı görsel dilde; gerçek miktar kaydını belirgin eylem olarak sun.
+- [x] Hoca panelinde talebe seçimini, vazife verme akışını, ilerlemeyi ve takip notlarını daha net katmanlara ayır.
+- [x] Ortak navigasyon, kart, buton, form, hata ve mobil alt menü stillerini standardize et.
+- [x] TypeScript, production build, diff, HTTP ve masaüstü/mobil görsel kontrollerini tamamla. `/`, `/routines`, `/wirds` ve `/teacher` 200 döndü; `/api/health` Supabase şeması eksik olduğu için 503 döndü.
+- [ ] Son değişiklikleri GitHub `main` dalına gönder.
