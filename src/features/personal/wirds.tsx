@@ -25,6 +25,7 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
   const report = { start: reportBounds.start, end: reportBounds.end > today ? today : reportBounds.end };
   const selectedLogs = data.wirdLogs.filter((log) => log.date === selectedDate);
   const selectedAssignmentLogs = data.assignmentLogs.filter((log) => log.date === selectedDate);
+  const activeAssignments = data.assignments.filter((assignment) => assignment.start_date <= selectedDate && (!assignment.due_date || assignment.due_date >= selectedDate));
   const reportWirds = useMemo(() => data.wirds.map((wird) => {
     const includesFrequency = reportPeriod === 'day' ? wird.frequency === 'daily' : reportPeriod === 'week' ? wird.frequency !== 'monthly' : true;
     const cycles = countActivePeriods(wird.frequency, wird.start_date, wird.end_date, report.start, report.end);
@@ -79,15 +80,16 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
     <section className="card personal-panel personal-assignment-panel" aria-labelledby="personal-assignment-heading">
       <div className="personal-section-heading"><div><p className="eyebrow">Kişisel virdlerden ayrı</p><h2 className="section-title" id="personal-assignment-heading">Hocanızın vazifeleri</h2></div><span className="personal-soft-badge">Aşama 3 · görev düzenleme hocanızda</span></div>
       <p className="personal-helper-copy">Bu alanda sadece size verilen vazifelerin miktar kaydını tutabilirsiniz. Vazife tanımı veya hedefi bu ekrandan değiştirilmez.</p>
-      {data.assignments.length ? <div className="personal-assignment-list">{data.assignments.map((assignment) => {
+      {activeAssignments.length ? <div className="personal-assignment-list">{activeAssignments.map((assignment) => {
         const log = selectedAssignmentLogs.find((item) => item.assignment_id === assignment.id);
-        return <article key={assignment.id} className="personal-assignment-card"><div><span className="personal-soft-badge">{assignmentTypeLabels[assignment.assignment_type] ?? 'Genel vazife'}</span><h3>{assignment.title}</h3>{assignment.description && <p>{assignment.description}</p>}<span className="personal-muted">{assignment.target ? `Hedef: ${assignment.target}` : 'Hedef belirtilmemiş'}{assignment.due_date ? ` · Son tarih: ${formatDate(assignment.due_date)}` : ''}</span></div><div className="personal-assignment-actions"><span className="personal-assignment-amount">{log?.amount ?? '—'}</span><button type="button" className="button secondary" onClick={() => setAssignmentDialog({ assignment, log })}>{log ? 'Kaydı düzenle' : 'Miktar kaydet'}</button>{log && <div className="personal-record-actions"><button type="button" className="button ghost personal-icon-button" aria-label={`${assignment.title} kaydını sil`} onClick={() => void removeAssignmentLog(log)}><Trash2 size={15} /></button></div>}</div></article>;
+        const totalAmount = data.assignmentLogs.filter((item) => item.assignment_id === assignment.id).reduce((sum, item) => sum + item.amount, 0);
+        return <article key={assignment.id} className="personal-assignment-card"><div><span className="personal-soft-badge">{assignmentTypeLabels[assignment.assignment_type] ?? 'Genel vazife'}</span><h3>{assignment.title}</h3>{assignment.description && <p>{assignment.description}</p>}<span className="personal-muted">Bugünkü hedef: {assignment.target} {assignment.unit}{assignment.total_target ? ` · Toplam: ${Math.min(totalAmount, assignment.total_target)} / ${assignment.total_target} ${assignment.unit}` : ''}{assignment.due_date ? ` · Son tarih: ${formatDate(assignment.due_date)}` : ' · süresiz'}</span></div><div className="personal-assignment-actions"><span className="personal-assignment-amount">{log?.amount ?? '—'} <small>{assignment.unit}</small></span><button type="button" className="button secondary" onClick={() => setAssignmentDialog({ assignment, log })}>{log ? 'Bugünkü kaydı düzenle' : 'Bugünkü miktarı kaydet'}</button>{log && <div className="personal-record-actions"><button type="button" className="button ghost personal-icon-button" aria-label={`${assignment.title} kaydını sil`} onClick={() => void removeAssignmentLog(log)}><Trash2 size={15} /></button></div>}</div></article>;
       })}</div> : <EmptyState title="Henüz bir vazife paylaşılmamış">Hocanızın verdiği vazifeler burada kişisel vird listenizden ayrı görünür.</EmptyState>}
     </section>
 
     {wirdDialog && <WirdDialog key={`${wirdDialog.mode}-${wirdDialog.wird?.id ?? 'new'}`} mode={wirdDialog.mode} wird={wirdDialog.wird} mutate={mutate} onClose={() => setWirdDialog(null)} />}
     {logDialog && <AmountDialog key={`${logDialog.wird.id}-${logDialog.log?.id ?? selectedDate}`} title={`${logDialog.wird.name} · miktar kaydı`} date={logDialog.log?.date ?? selectedDate} amount={logDialog.log?.amount} mutate={mutate} collection="wird_logs" data={{ wird_id: logDialog.wird.id }} entryId={logDialog.log?.id} onClose={() => setLogDialog(null)} />}
-    {assignmentDialog && <AmountDialog key={`${assignmentDialog.assignment.id}-${assignmentDialog.log?.id ?? selectedDate}`} title={`${assignmentDialog.assignment.title} · miktar kaydı`} date={assignmentDialog.log?.date ?? selectedDate} amount={assignmentDialog.log?.amount} mutate={mutate} collection="assignment_logs" data={{ assignment_id: assignmentDialog.assignment.id }} entryId={assignmentDialog.log?.id} onClose={() => setAssignmentDialog(null)} />}
+    {assignmentDialog && <AmountDialog key={`${assignmentDialog.assignment.id}-${assignmentDialog.log?.id ?? selectedDate}`} title={`${assignmentDialog.assignment.title} · ${assignmentDialog.assignment.unit}`} date={assignmentDialog.log?.date ?? selectedDate} amount={assignmentDialog.log?.amount} mutate={mutate} collection="assignment_logs" data={{ assignment_id: assignmentDialog.assignment.id }} entryId={assignmentDialog.log?.id} onClose={() => setAssignmentDialog(null)} />}
   </div>;
 }
 
@@ -147,7 +149,7 @@ function AmountDialog({ title, date: initialDate, amount: initialAmount, mutate,
   return <PersonalDialog title={title} description="Gerçekleşen miktarı ekleyin. İbadet kaydı tutamadığınız bir gün için ayrıca açıklama vermeniz gerekmez." onCloseAction={onClose}>
     <form className="personal-form" onSubmit={(event) => void save(event)}>
       <label className="field"><span>Tarih</span><input className="input" type="date" value={date} max={localDateKey()} onChange={(event) => setDate(event.target.value)} required /></label>
-      <label className="field"><span>Tamamlanan miktar</span><input className="input" type="number" min={1} max={1000000} step={1} value={amount} onChange={(event) => setAmount(event.target.value)} required /></label>
+      <label className="field"><span>Bugün tamamlanan miktar</span><input className="input" type="number" min={0} max={1000000} step={1} value={amount} onChange={(event) => setAmount(event.target.value)} required /></label>
       {error && <p className="personal-form-error" role="alert">{error}</p>}
       <div className="personal-form-actions"><button type="button" className="button ghost" onClick={onClose}>Vazgeç</button><button type="submit" className="button" disabled={saving}>{saving ? 'Kaydediliyor…' : entryId ? 'Değişiklikleri kaydet' : 'Miktarı sakla'}</button></div>
     </form>

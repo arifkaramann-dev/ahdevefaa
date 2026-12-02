@@ -350,3 +350,16 @@
 .teacher-wird-followup span { padding: .35rem .55rem; border-radius: 999px; background: rgba(184, 145, 67, .13); font-size: .82rem; }
 .teacher-practice-note { margin: .9rem 0 0; color: #6f6a61; font-size: .78rem; line-height: 1.5; }
 @media (max-width: 650px) { .teacher-prayer-today { grid-template-columns: repeat(2, 1fr); } .teacher-practice-heading { flex-direction: column; } }
+
+.teacher-assignment-builder { align-items: end; }
+.teacher-assignment-builder select, .teacher-assignment-builder input { min-height: 44px; min-width: 0; padding: .62rem .7rem; border: 1px solid #d8d4c9; border-radius: .55rem; color: #202821; background: #fffefa; }
+.teacher-assignment-builder .teacher-date-field { display: grid; gap: .35rem; color: #59645b; font-size: .8rem; font-weight: 650; }
+.teacher-assignment-builder .teacher-date-field input { display: block; }
+.teacher-assignment small { display: block; margin-top: .35rem; color: #73776f; line-height: 1.45; }
+.personal-assignment-amount small { color: var(--personal-stone); font-size: .75rem; }
+@media (max-width: 700px) {
+  .teacher-assignment-builder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-assignment-builder input, .teacher-assignment-builder select, .teacher-assignment-builder .teacher-date-field, .teacher-assignment-builder button { width: 100%; }
+  .personal-assignment-card { align-items: flex-start; flex-direction: column; }
+  .personal-assignment-actions { width: 100%; justify-content: space-between; }
+}

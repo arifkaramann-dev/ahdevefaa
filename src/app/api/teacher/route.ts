@@ -17,9 +17,10 @@ const applySchema = z.object({ action: z.literal('apply'), teacher_id: z.string(
 const applyAsTeacherSchema = z.object({ action: z.literal('apply_as_teacher'), bio: z.string().trim().min(1).max(2000) }).strict();
 const decideApplicationSchema = z.object({ action: z.literal('decide_application'), application_id: z.string().uuid(), approve: z.boolean() }).strict();
 const assignmentType = z.enum(['general', 'wird', 'nafile', 'lesson']);
-const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), due_date: dateKey.nullable().default(null), assignment_type: assignmentType.default('general') };
+const assignmentCadence = z.enum(['daily', 'once']);
+const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), total_target: z.number().int().min(1).max(1000000).nullable().default(null), start_date: dateKey.default(new Date().toISOString().slice(0, 10)), due_date: dateKey.nullable().default(null), cadence: assignmentCadence.default('daily'), unit: z.string().trim().min(1).max(40).default('adet'), assignment_type: assignmentType.default('general') };
 const createAssignmentSchema = z.object({ action: z.literal('create_assignment'), ...assignmentFields }).strict();
-const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), title: assignmentFields.title.optional(), description: assignmentFields.description.optional(), target: assignmentFields.target.optional(), due_date: assignmentFields.due_date.optional(), assignment_type: assignmentType.optional() }).strict();
+const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), title: assignmentFields.title.optional(), description: assignmentFields.description.optional(), target: assignmentFields.target.optional(), total_target: assignmentFields.total_target.optional(), start_date: assignmentFields.start_date.optional(), due_date: assignmentFields.due_date.optional(), cadence: assignmentCadence.optional(), unit: assignmentFields.unit.optional(), assignment_type: assignmentType.optional() }).strict();
 const logAssignmentSchema = z.object({ action: z.literal('log_assignment'), assignment_id: z.string().uuid(), date: dateKey, amount: z.number().int().min(0).max(1000000) }).strict();
 const checkinSchema = z.object({ action: z.literal('create_checkin'), student_id: z.string().uuid(), meeting_date: dateKey, summary: z.string().trim().max(5000).default(''), next_step: z.string().trim().max(2000).default('') }).strict();
 
@@ -52,7 +53,7 @@ export async function GET() {
   const profileIds = [...new Set([...studentIds, ...incomingStudentIds])];
   const profiles = profileIds.length ? await client.rpc('public_profiles', { _ids: profileIds }) : { data: [], error: null };
   const notes = teacherProfile.data?.approved ? await client.from('teacher_student_notes').select('id,teacher_id,student_id,title,body,category,reminder_date,is_completed,is_pinned,created_at,updated_at,completed_at').eq('teacher_id', user.id).order('is_completed', { ascending: true }).order('reminder_date', { ascending: true, nullsFirst: false }) : { data: [], error: null };
-  const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,due_date,assignment_type,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
+  const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,total_target,start_date,due_date,cadence,unit,assignment_type,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
   const assignments = await assignmentQuery;
   const assignmentIds = (assignments.data ?? []).map((assignment) => assignment.id);
   const assignmentLogs = assignmentIds.length ? await client.from('assignment_logs').select('id,user_id,assignment_id,date,amount,created_at,updated_at').in('assignment_id', assignmentIds).order('date', { ascending: false }) : { data: [], error: null };
