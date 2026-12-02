@@ -28,6 +28,7 @@ function schemaMessage(error: { code?: string; message?: string } | null | undef
   if (!error) return fallback;
   if (error.code === '42501') return 'Bu işlem için yetkiniz bulunmuyor. Hoca bağlantınızın ve yönetici rolünüzün onayını kontrol edin.';
   if (error.code === 'PGRST205' || error.code === '42P01') return 'Hoca modülü henüz kurulmamış. Supabase migration dosyalarını sırayla uygulayın.';
+  if (error.code === 'PGRST204' || error.code === '42703' || error.code === '23514') return 'Yeni görev alanları veritabanında hazır değil. GitHub migration otomasyonunun tamamlanmasını bekleyin.';
   return fallback;
 }
 
@@ -109,7 +110,7 @@ export async function POST(request: NextRequest) {
     const connection = await client.from('teacher_students').select('id').eq('teacher_id', user.id).eq('student_id', data.student_id).eq('active', true).maybeSingle();
     if (connection.error || !connection.data) return apiError('Bu talebe ile aktif bir bağlantınız yok.', 403);
     const result = await client.from('assignments').insert({ ...data, teacher_id: user.id }).select().single();
-    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Rehberlik modülü henüz kurulmamış. Supabase SQL Editor’da 20261126010000_guidance_core.sql migration dosyasını çalıştırın.' : 'Vazife oluşturulamadı.', 400);
+    if (result.error) return apiError(schemaMessage(result.error, 'Vazife oluşturulamadı.'), result.error.code === '42501' ? 403 : 400);
     await client.from('notifications').insert({ user_id: data.student_id, kind: 'assignment', title: 'Yeni vazife', body: 'Hocanız size yeni bir vazife bıraktı.' });
     return json({ assignment: result.data }, 201);
   }

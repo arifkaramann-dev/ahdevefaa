@@ -430,3 +430,13 @@ input[type=checkbox] { accent-color: var(--forest); width: 16px; height: 16px; }
   .teacher-kpi strong { font-size: 1.2rem; }
   .teacher-kpi span { font-size: .7rem; }
 }
+
+.teacher-assignment-launcher { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:18px 0; padding:16px 18px; border:1px solid #d9dfd5; border-radius:14px; background:#f4f7f0; }
+.teacher-assignment-launcher > div { display:grid; gap:4px; }
+.teacher-assignment-launcher span { color:#687369; font-size:.9rem; }
+.teacher-assignment-dialog { width:min(100%,680px); }
+.teacher-assignment-dialog .teacher-dialog-heading { align-items:flex-start; }
+.teacher-assignment-dialog .teacher-dialog-heading h2 { margin-bottom:8px; }
+.teacher-assignment-dialog-form select, .teacher-assignment-dialog-form input, .teacher-assignment-dialog-form textarea { width:100%; min-height:44px; padding:10px 12px; border:1px solid #d8d4c9; border-radius:10px; color:#202821; background:#fffefa; }
+.teacher-assignment-dialog-form textarea { min-height:100px; resize:vertical; line-height:1.5; }
+@media (max-width:620px) { .teacher-assignment-launcher { align-items:stretch; flex-direction:column; } .teacher-assignment-launcher .button { width:100%; } }
