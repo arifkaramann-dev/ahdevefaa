@@ -13,7 +13,10 @@ function isCredentialError(error: { code?: string; message?: string } | null): b
   return text.includes('invalid api key') || text.includes('invalid jwt') || text.includes('jwt') && text.includes('expired') || error?.code === 'PGRST301';
 }
 
-const requiredTables = ['profiles', 'roles', 'teachers', 'routines', 'routine_logs', 'daily_plans', 'routine_starts', 'teacher_requests', 'teacher_applications', 'teacher_students', 'assignments'];
+// Oturum açılışında yalnızca kimlik ve profil için gereken çekirdek tabloları
+// doğrula. Özellik tablolarını burada tek tek bekletmek, ilk ekranı gereksiz
+// yere yavaşlatıyordu; her özellik kendi API'sinde eksik migration'ı bildirir.
+const requiredTables = ['profiles', 'roles'];
 
 export async function GET(request: NextRequest) {
   const limited = rateLimit(request, 'session', 120, 60_000);
@@ -37,7 +40,10 @@ export async function GET(request: NextRequest) {
   try {
     const verified = await verifiedUser(client);
     user = verified;
-    const probes = await Promise.all(requiredTables.map((table) => client.from(table).select('*', { count: 'exact', head: true })));
+    // Şema kontrolünde kayıt sayısına ihtiyacımız yok. Exact count büyük
+    // tablolarda gereksiz sorgu maliyeti oluşturup ilk ekranı yavaşlatıyor.
+    // Sadece tablonun erişilebilir olup olmadığını kontrol etmek yeterli.
+    const probes = await Promise.all(requiredTables.map((table) => client.from(table).select('id', { head: true })));
     const credentialProbe = probes.find((probe) => isCredentialError(probe.error));
     if (credentialProbe) {
       return json({ configured: false, user: null, profile: null, role: 'member', schemaReady: false, error: 'Supabase anahtarı bu proje için kabul edilmedi. Dashboard > Project Settings > API bölümünden aynı projeye ait publishable/anon anahtarını kopyalayın.' });
