@@ -1,22 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { BookHeart, CalendarDays, ClipboardCheck, CloudMoon, HeartHandshake, LockKeyhole } from 'lucide-react';
+import { BookHeart, BookOpen, CalendarDays, ClipboardCheck, CloudMoon, GraduationCap, HeartHandshake, LockKeyhole } from 'lucide-react';
 import { useWorkspace } from '@/components/providers';
 import type { SessionState, WorkspaceData } from '@/lib/types';
 import { JourneySection } from './journey';
 import { WirdsSection } from './wirds';
 import { DreamsSection } from './dreams';
 import { ReflectionsSection } from './reflections';
+import { StudySection } from './study';
 import './personal.css';
 
-export type PersonalSection = 'journey' | 'wirds' | 'dreams' | 'reflections';
+export type PersonalSection = 'journey' | 'wirds' | 'dreams' | 'reflections' | 'books' | 'lessons';
 
 const sections: { id: PersonalSection; href: string; label: string; short: string; icon: typeof CalendarDays }[] = [
   { id: 'journey', href: '/journey', label: 'Yolculuğum', short: 'Hâl ve ibadet', icon: CalendarDays },
   { id: 'wirds', href: '/wirds', label: 'Virdlerim', short: 'Vird defteri', icon: BookHeart },
   { id: 'dreams', href: '/dreams', label: 'Rüyalarım', short: 'Özel rüya defteri', icon: CloudMoon },
   { id: 'reflections', href: '/reflections', label: 'Muhasebem', short: 'Günlük tefekkür', icon: ClipboardCheck },
+  { id: 'books', href: '/books', label: 'Kitaplığım', short: 'Okuma ve düşünceler', icon: BookOpen },
+  { id: 'lessons', href: '/lessons', label: 'Derslerim', short: 'Todo ve ilerleme', icon: GraduationCap },
 ];
 
 const copy: Record<PersonalSection, { eyebrow: string; title: string; subtitle: string }> = {
@@ -24,6 +27,8 @@ const copy: Record<PersonalSection, { eyebrow: string; title: string; subtitle: 
   wirds: { eyebrow: 'Kişisel oda · Virdlerim', title: 'Vird defteriniz', subtitle: 'Kendi hedeflerinizi ve hocanızdan gelen vazifeleri ayrı ayrı takip edin.' },
   dreams: { eyebrow: 'Kişisel oda · Rüyalarım', title: 'Rüya defteriniz', subtitle: 'Hatırladıklarınızı yalnızca kendiniz için saklayın; paylaşım kararını siz verin.' },
   reflections: { eyebrow: 'Kişisel oda · Muhasebem', title: 'Kendinize ayırdığınız vakit', subtitle: 'Gününüzü hazır sorularla ya da kendi merakınızla sakince gözden geçirin.' },
+  books: { eyebrow: 'Kişisel çalışma · Kitaplığım', title: 'Okudukların sende kalsın.', subtitle: 'Okuma listen, bitirdiklerin ve kitapların sende bıraktığı düşünceler tek yerde.' },
+  lessons: { eyebrow: 'Kişisel çalışma · Derslerim', title: 'İlim de küçük adımlarla büyür.', subtitle: 'Kur’an, tecvid ve sûre çalışmalarını yapılabilir adımlara böl.' },
 };
 
 function LoadingRoom() {
@@ -86,5 +91,7 @@ function AuthorizedSection({ section, data, mutate }: { section: PersonalSection
   if (section === 'journey') return <JourneySection data={data} mutateAction={mutate} />;
   if (section === 'wirds') return <WirdsSection data={data} mutateAction={mutate} />;
   if (section === 'dreams') return <DreamsSection data={data} mutateAction={mutate} />;
+  if (section === 'books') return <StudySection mode="books" />;
+  if (section === 'lessons') return <StudySection mode="lessons" />;
   return <ReflectionsSection data={data} mutateAction={mutate} />;
 }
