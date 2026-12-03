@@ -136,8 +136,10 @@ export async function POST(request: NextRequest) {
   if (parsed.data.action === 'log_assignment') {
     const assignment = await client.from('assignments').select('id,student_id').eq('id', parsed.data.assignment_id).maybeSingle();
     if (assignment.error || !assignment.data || assignment.data.student_id !== user.id) return apiError('Bu vazifenin ilerlemesini yalnızca talebe kaydedebilir.', 403);
-    const result = await client.from('assignment_logs').upsert({ user_id: user.id, assignment_id: parsed.data.assignment_id, date: parsed.data.date, amount: parsed.data.amount, updated_at: new Date().toISOString() }, { onConflict: 'user_id,assignment_id,date' }).select().single();
-    if (result.error) return apiError('Vazife ilerlemesi saklanamadı.', 400);
+    // updated_at is writable on update but is intentionally not part of the
+    // INSERT grant on assignment_logs; let PostgreSQL apply its default.
+    const result = await client.from('assignment_logs').upsert({ user_id: user.id, assignment_id: parsed.data.assignment_id, date: parsed.data.date, amount: parsed.data.amount }, { onConflict: 'user_id,assignment_id,date' }).select().single();
+    if (result.error) return apiError(schemaMessage(result.error, 'Vazife ilerlemesi saklanamadı.'), result.error.code === '42501' ? 403 : 400);
     return json({ log: result.data });
   }
   if (parsed.data.action === 'create_checkin') {

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { BookHeart, CalendarDays, ChevronLeft, ChevronRight, CirclePlus, Pencil, Plus, Target, Trash2 } from 'lucide-react';
-import type { Assignment, AssignmentLog, AssignmentType, Wird, WirdLog, WorkspaceData } from '@/lib/types';
+import type { Wird, WirdLog, WorkspaceData } from '@/lib/types';
 import { EmptyState, PersonalDialog, type Mutate, PeriodSelect } from './shared';
 import { addDays, bucketKey, countActivePeriods, dateFromKey, formatBucket, formatDate, inRange, localDateKey, periodBounds, type Period } from './utils';
 
@@ -11,21 +11,16 @@ const frequencies: { value: Wird['frequency']; label: string; short: string }[] 
   { value: 'weekly', label: 'Her hafta', short: 'haftalık' },
   { value: 'monthly', label: 'Her ay', short: 'aylık' },
 ];
-const assignmentTypeLabels: Record<AssignmentType, string> = { general: 'Genel vazife', wird: 'Vird görevi', nafile: 'Nafile namaz', lesson: 'Ders' };
-
 export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; mutateAction: Mutate }) {
   const mutate = mutateAction;
   const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [reportPeriod, setReportPeriod] = useState<Period>('week');
   const [wirdDialog, setWirdDialog] = useState<{ mode: 'create' | 'edit'; wird?: Wird } | null>(null);
   const [logDialog, setLogDialog] = useState<{ wird: Wird; log?: WirdLog } | null>(null);
-  const [assignmentDialog, setAssignmentDialog] = useState<{ assignment: Assignment; log?: AssignmentLog } | null>(null);
   const today = localDateKey();
   const reportBounds = periodBounds(selectedDate, reportPeriod);
   const report = { start: reportBounds.start, end: reportBounds.end > today ? today : reportBounds.end };
   const selectedLogs = data.wirdLogs.filter((log) => log.date === selectedDate);
-  const selectedAssignmentLogs = data.assignmentLogs.filter((log) => log.date === selectedDate);
-  const activeAssignments = data.assignments.filter((assignment) => assignment.start_date <= selectedDate && (!assignment.due_date || assignment.due_date >= selectedDate));
   const reportWirds = useMemo(() => data.wirds.map((wird) => {
     const includesFrequency = reportPeriod === 'day' ? wird.frequency === 'daily' : reportPeriod === 'week' ? wird.frequency !== 'monthly' : true;
     const cycles = countActivePeriods(wird.frequency, wird.start_date, wird.end_date, report.start, report.end);
@@ -45,11 +40,6 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
     if (!window.confirm('Bu vird miktar kaydını silmek istiyor musunuz?')) return;
     await mutate('wird_logs', 'DELETE', {}, log.id);
   };
-  const removeAssignmentLog = async (log: AssignmentLog) => {
-    if (!window.confirm('Bu vazife miktar kaydını silmek istiyor musunuz?')) return;
-    await mutate('assignment_logs', 'DELETE', {}, log.id);
-  };
-
   return <div className="personal-content-stack">
     <section className="personal-intro-strip"><span className="personal-intro-icon"><BookHeart size={19} aria-hidden="true" /></span><p>Vird hedefleri bir kıyas değil, kişisel bir niyettir. Bir günü kaçırmak kaydı ya da yolculuğunuzu eksiltmez.</p></section>
 
@@ -78,18 +68,13 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
     </section>
 
     <section className="card personal-panel personal-assignment-panel" aria-labelledby="personal-assignment-heading">
-      <div className="personal-section-heading"><div><p className="eyebrow">Hocanızdan gelenler</p><h2 className="section-title" id="personal-assignment-heading">Vazifelerim</h2></div><span className="personal-soft-badge">Tanım hocanızda · kayıt sizde</span></div>
-      <p className="personal-helper-copy">Bu alanda sadece size verilen vazifelerin miktar kaydını tutabilirsiniz. Vazife tanımı veya hedefi bu ekrandan değiştirilmez.</p>
-      {activeAssignments.length ? <div className="personal-assignment-list">{activeAssignments.map((assignment) => {
-        const log = selectedAssignmentLogs.find((item) => item.assignment_id === assignment.id);
-        const totalAmount = data.assignmentLogs.filter((item) => item.assignment_id === assignment.id).reduce((sum, item) => sum + item.amount, 0);
-        return <article key={assignment.id} className="personal-assignment-card"><div><span className="personal-soft-badge">{assignmentTypeLabels[assignment.assignment_type] ?? 'Genel vazife'}</span><h3>{assignment.title}</h3>{assignment.description && <p>{assignment.description}</p>}<span className="personal-muted">Bugünkü hedef: {assignment.target} {assignment.unit}{assignment.total_target ? ` · Toplam: ${Math.min(totalAmount, assignment.total_target)} / ${assignment.total_target} ${assignment.unit}` : ''}{assignment.due_date ? ` · Son tarih: ${formatDate(assignment.due_date)}` : ' · süresiz'}</span></div><div className="personal-assignment-actions"><span className="personal-assignment-amount">{log?.amount ?? '—'} <small>{assignment.unit}</small></span><button type="button" className="button secondary" onClick={() => setAssignmentDialog({ assignment, log })}>{log ? 'Bugünkü kaydı düzenle' : 'Bugünkü miktarı kaydet'}</button>{log && <div className="personal-record-actions"><button type="button" className="button ghost personal-icon-button" aria-label={`${assignment.title} kaydını sil`} onClick={() => void removeAssignmentLog(log)}><Trash2 size={15} /></button></div>}</div></article>;
-      })}</div> : <EmptyState title="Henüz bir vazife paylaşılmamış">Hocanızın verdiği vazifeler burada kişisel vird listenizden ayrı görünür.</EmptyState>}
+      <div className="personal-section-heading"><div><p className="eyebrow">Hocanızdan gelenler</p><h2 className="section-title" id="personal-assignment-heading">Vazifeler günlük planında</h2></div></div>
+      <p className="personal-helper-copy">Hocanızın verdiği vazifeler ve gerçek yaptığın miktar artık Rutinlerim ekranındaki beş vakit panosunda tek yerde yönetiliyor. Vird defteri burada yalnızca sana ait virdler için ayrıldı.</p>
+      <a className="button secondary" href="/routines">Rutinlerim’e git</a>
     </section>
 
     {wirdDialog && <WirdDialog key={`${wirdDialog.mode}-${wirdDialog.wird?.id ?? 'new'}`} mode={wirdDialog.mode} wird={wirdDialog.wird} mutate={mutate} onClose={() => setWirdDialog(null)} />}
     {logDialog && <AmountDialog key={`${logDialog.wird.id}-${logDialog.log?.id ?? selectedDate}`} title={`${logDialog.wird.name} · miktar kaydı`} date={logDialog.log?.date ?? selectedDate} amount={logDialog.log?.amount} mutate={mutate} collection="wird_logs" data={{ wird_id: logDialog.wird.id }} entryId={logDialog.log?.id} onClose={() => setLogDialog(null)} />}
-    {assignmentDialog && <AmountDialog key={`${assignmentDialog.assignment.id}-${assignmentDialog.log?.id ?? selectedDate}`} title={`${assignmentDialog.assignment.title} · ${assignmentDialog.assignment.unit}`} date={assignmentDialog.log?.date ?? selectedDate} amount={assignmentDialog.log?.amount} mutate={mutate} collection="assignment_logs" data={{ assignment_id: assignmentDialog.assignment.id }} entryId={assignmentDialog.log?.id} onClose={() => setAssignmentDialog(null)} />}
   </div>;
 }
 
