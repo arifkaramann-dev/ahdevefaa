@@ -1,0 +1,33 @@
+'use client';
+
+import { BookOpen, CalendarDays, CheckSquare, GraduationCap } from 'lucide-react';
+import { useState } from 'react';
+import { useWorkspace } from '@/components/providers';
+import { RoutinesPage } from '@/features/routines';
+import { JourneySection } from './journey';
+import { StudySection } from './study';
+import './personal.css';
+
+type Area = 'today' | 'records' | 'books' | 'lessons';
+const areas: Array<{ id: Area; label: string; hint: string; icon: typeof CalendarDays }> = [
+  { id: 'today', label: 'Bugün', hint: 'Vakitler ve görevler', icon: CheckSquare },
+  { id: 'records', label: 'Kayıtlarım', hint: 'Hâl ve ibadet', icon: CalendarDays },
+  { id: 'books', label: 'Kitaplığım', hint: 'Okuma ve düşünceler', icon: BookOpen },
+  { id: 'lessons', label: 'Derslerim', hint: 'Todo ve ilerleme', icon: GraduationCap },
+];
+
+export function UnifiedJourneyPage() {
+  const [area, setArea] = useState<Area>('today');
+  const { session, data, mutate } = useWorkspace();
+  const canShowRecords = Boolean(session.user && session.schemaReady && (session.role !== 'member' || data.connection?.active));
+  return <section className="unified-journey">
+    <header className="unified-journey-header"><div><p className="eyebrow">Kişisel yolculuk</p><h1>Yolculuğum</h1><p>Bugünün işlerini, ilmini ve gönlünden geçen kayıtları aynı yerde taşı.</p></div><span className="unified-journey-motto">Yanlışlıktan değil,<br /><em>yalnızlıktan.</em></span></header>
+    <nav className="unified-journey-tabs" aria-label="Yolculuğum bölümleri">{areas.map(({ id, label, hint, icon: Icon }) => <button type="button" key={id} className={area === id ? 'active' : ''} onClick={() => setArea(id)}><Icon size={18} /><span><strong>{label}</strong><small>{hint}</small></span></button>)}</nav>
+    <div className="unified-journey-content">
+      {area === 'today' && <RoutinesPage />}
+      {area === 'records' && (canShowRecords ? <JourneySection data={data} mutateAction={mutate} /> : <section className="card unified-access-note"><h2>Kayıtların için güvenli başlangıç</h2><p>Hâl ve ibadet kayıtları, hesabın ve kişisel alanın hazır olduğunda burada görünür.</p></section>)}
+      {area === 'books' && <StudySection mode="books" />}
+      {area === 'lessons' && <StudySection mode="lessons" />}
+    </div>
+  </section>;
+}

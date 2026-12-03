@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { BookOpen, CalendarDays, CheckSquare, ChevronRight, Feather, HeartHandshake, Home, Library, LockKeyhole, Mail, Menu, MessageCircle, Moon, ShieldCheck, Sprout, UserRound, X } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronRight, Feather, HeartHandshake, Home, Library, LockKeyhole, Mail, Menu, MessageCircle, Moon, ShieldCheck, Sprout, UserRound, X } from 'lucide-react';
 import { useWorkspace } from '@/components/providers';
 import { NotificationsButton } from '@/features/messaging';
 
@@ -11,7 +11,6 @@ export const NAVIGATION = [
   { href: '/dergah', title: 'Dergâh', icon: Home },
   { href: '/conversations', title: 'Sohbetler', icon: MessageCircle },
   { href: '/journey', title: 'Yolculuğum', icon: Sprout },
-  { href: '/routines', title: 'Rutinlerim', icon: CheckSquare },
   { href: '/community', title: 'Kardeşlik', icon: HeartHandshake },
   { href: '/teacher', title: 'Hocam', icon: UserRound },
 ];
@@ -48,6 +47,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main id="main-content" className="page-container">{children}</main>
       <footer className="app-footer"><span>Ahde Vefa · Gönülden gönüle bir yol</span><div><Link href="/privacy">Mahremiyet</Link><Link href="/roadmap">Geliştirme aşamaları</Link></div></footer>
     </div>
-    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[2], NAVIGATION[3], NAVIGATION[5]].map(({ href, title, icon: Icon }) => <Link key={href} href={href} className={path === href ? 'active' : ''} aria-current={path === href ? 'page' : undefined}><Icon size={21} strokeWidth={1.7} /><span>{title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Diğer</span></button></nav>
+    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[2], NAVIGATION[4], NAVIGATION[3]].map(({ href, title, icon: Icon }) => <Link key={href} href={href} className={path === href ? 'active' : ''} aria-current={path === href ? 'page' : undefined}><Icon size={21} strokeWidth={1.7} /><span>{title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Diğer</span></button></nav>
   </div>;
 }
