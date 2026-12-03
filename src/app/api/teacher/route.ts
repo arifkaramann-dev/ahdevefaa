@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
     if (!assignment.data || assignment.data.student_id !== user.id) return apiError('Bu vazifenin ilerlemesini yalnızca vazifenin bağlı olduğu talebe kaydedebilir.', 403);
     // updated_at is writable on update but is intentionally not part of the
     // INSERT grant on assignment_logs; let PostgreSQL apply its default.
-    const result = await client.from('assignment_logs').upsert({ user_id: user.id, assignment_id: parsed.data.assignment_id, date: parsed.data.date, amount: parsed.data.amount }, { onConflict: 'user_id,assignment_id,date' }).select().single();
+    const result = await client.rpc('log_assignment_progress', { _assignment_id: parsed.data.assignment_id, _date: parsed.data.date, _amount: parsed.data.amount });
     if (result.error) return apiError(schemaMessage(result.error, 'Vazife ilerlemesi saklanamadı.'), result.error.code === '42501' ? 403 : 400);
     return json({ log: result.data });
   }
