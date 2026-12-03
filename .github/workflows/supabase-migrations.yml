@@ -44,7 +44,7 @@ jobs:
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo 'SUPABASE_ACCESS_TOKEN secret is missing.'; exit 1; }
 
       - name: Link the production project
-        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
 
       - name: Apply pending migrations
         run: supabase db push --linked --yes
