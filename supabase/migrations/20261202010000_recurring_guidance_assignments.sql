@@ -7,6 +7,14 @@ alter table public.assignments
   add column if not exists unit text not null default 'adet',
   add column if not exists total_target integer;
 
+-- Existing assignments predate start_date. For old rows whose due_date is
+-- already in the past, keep the due date and backfill start_date to that same
+-- day so the new date-window constraint can be added without deleting data.
+update public.assignments
+set start_date = due_date
+where due_date is not null
+  and due_date < start_date;
+
 do $$
 begin
   if not exists (select 1 from pg_constraint where conrelid = 'public.assignments'::regclass and conname = 'assignments_cadence_check') then
