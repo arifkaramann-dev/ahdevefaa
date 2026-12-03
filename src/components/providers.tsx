@@ -35,6 +35,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestVersion = useRef(0);
+  const lastRefreshAt = useRef(0);
   const notify = useCallback((message: string) => {
     setToast(message);
     if (timer.current) clearTimeout(timer.current);
@@ -42,27 +43,42 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   const refresh = useCallback(async () => {
     const version = ++requestVersion.current;
+    lastRefreshAt.current = Date.now();
     try {
       const next: SessionState = await apiRequest('/api/session', 'GET');
       if (version !== requestVersion.current) return;
+      // The shell should not wait for every personal collection to load.
+      // Render navigation and the route as soon as the session is known;
+      // workspace data is filled in immediately afterwards in the background.
+      setSession(next);
+      setLoading(false);
       if (next.user && next.schemaReady) {
-        const workspace: WorkspaceData = await apiRequest('/api/workspace', 'GET');
-        if (version !== requestVersion.current) return;
-        setData(workspace);
+        try {
+          const workspace: WorkspaceData = await apiRequest('/api/workspace', 'GET');
+          if (version !== requestVersion.current) return;
+          setData(workspace);
+        } catch (error) {
+          if (version !== requestVersion.current) return;
+          notify(error instanceof Error ? error.message : 'Kişisel veriler yüklenemedi.');
+        }
       } else {
         setData(EMPTY_WORKSPACE);
       }
-      setSession(next);
     } catch (error) {
       if (version !== requestVersion.current) return;
       setSession(INITIAL_SESSION);
       setData(EMPTY_WORKSPACE);
       notify(error instanceof Error ? error.message : 'Bağlantı kurulamadı.');
-    } finally { if (version === requestVersion.current) setLoading(false); }
+      setLoading(false);
+    }
   }, [notify]);
   useEffect(() => {
     void refresh();
-    const onFocus = () => { void refresh(); };
+    const onFocus = () => {
+      // Returning to the tab should refresh stale data, not trigger a request
+      // on every focus event caused by menus, dialogs, or mobile keyboards.
+      if (Date.now() - lastRefreshAt.current > 30_000) void refresh();
+    };
     window.addEventListener('focus', onFocus);
     return () => { window.removeEventListener('focus', onFocus); if (timer.current) clearTimeout(timer.current); };
   }, [refresh]);
