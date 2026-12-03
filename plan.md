@@ -95,3 +95,7 @@ Kod parçaları ortak API/veritabanı sözleşmesiyle çakışmayan dosyalarda p
 ## Arayüz yenileme turu — Aralık 2026
 
 Bu turda mevcut veri/API sözleşmeleri korunarak `Rutinlerim`, kişisel vird/vazife alanı ve Hoca çalışma alanı daha sakin, taranabilir ve mobil öncelikli hale getirilir. “Bugünün omurgası” gibi kullanıcı tarafından beğenilmeyen ifadeler “Bugünün akışı” ile değiştirilir. Ana hareket sakin editorial pastoral arayüzdür: orman yeşili yön ve güveni, sıcak krem sükûneti, sınırlı bakır-altın vurgu önemli eylemleri taşır. Her ekranda birincil eylem görünür, görev kartları küçük sonraki adımı ve mahremiyet durumunu öne çıkarır. Mevcut RLS, hoca–derviş bağlantısı ve kayıt sahipliği değiştirilmez.
+
+## Vakit panosu ve serbest düzenleme — Aralık 2026
+
+Rutinlerim ekranı takvim ağırlıklı görünümden günlük görev panosuna evrilecektir. Gün beş namaz aralığına bölünür: Sabah–Öğle, Öğle–İkindi, İkindi–Akşam, Akşam–Yatsı ve Yatsı–Sabah. Görevler varsayılan olarak otomatik vakit önerisiyle yerleşir; kullanıcı her görevi istediği vakte, saate veya tarihe taşıyabilir, erteleyebilir, tamamlanmış durumu geri alabilir ve düzenleyebilir. Açık görevler ile tamamlananlar aynı vakit içinde ayrıştırılır. Kişisel rutinler mevcut `anchor_prayer` alanıyla geriye dönük uyumlu gruplanır; hoca vazifeleri aynı görünümde ayrı kaynak etiketi ve miktar ilerlemesiyle gösterilir. Takvim/istatistik alanları korunur ancak ana odak pano olur.

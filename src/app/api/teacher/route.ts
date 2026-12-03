@@ -18,9 +18,12 @@ const applyAsTeacherSchema = z.object({ action: z.literal('apply_as_teacher'), b
 const decideApplicationSchema = z.object({ action: z.literal('decide_application'), application_id: z.string().uuid(), approve: z.boolean() }).strict();
 const assignmentType = z.enum(['general', 'wird', 'nafile', 'lesson']);
 const assignmentCadence = z.enum(['daily', 'once']);
-const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), total_target: z.number().int().min(1).max(1000000).nullable().default(null), start_date: dateKey.default(new Date().toISOString().slice(0, 10)), due_date: dateKey.nullable().default(null), cadence: assignmentCadence.default('daily'), unit: z.string().trim().min(1).max(40).default('adet'), assignment_type: assignmentType.default('general') };
+const prayerSlot = z.enum(['none', 'Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']);
+const scheduledTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null);
+const assignmentFields = { student_id: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().trim().max(5000).default(''), target: z.number().int().min(1).max(1000000).default(1), total_target: z.number().int().min(1).max(1000000).nullable().default(null), start_date: dateKey.default(new Date().toISOString().slice(0, 10)), due_date: dateKey.nullable().default(null), cadence: assignmentCadence.default('daily'), unit: z.string().trim().min(1).max(40).default('adet'), assignment_type: assignmentType.default('general'), prayer_slot: prayerSlot.default('none'), scheduled_time: scheduledTime };
 const createAssignmentSchema = z.object({ action: z.literal('create_assignment'), ...assignmentFields }).strict();
-const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), title: assignmentFields.title.optional(), description: assignmentFields.description.optional(), target: assignmentFields.target.optional(), total_target: assignmentFields.total_target.optional(), start_date: assignmentFields.start_date.optional(), due_date: assignmentFields.due_date.optional(), cadence: assignmentCadence.optional(), unit: assignmentFields.unit.optional(), assignment_type: assignmentType.optional() }).strict();
+const updateAssignmentSchema = z.object({ action: z.literal('update_assignment'), id: z.string().uuid(), title: assignmentFields.title.optional(), description: assignmentFields.description.optional(), target: assignmentFields.target.optional(), total_target: assignmentFields.total_target.optional(), start_date: assignmentFields.start_date.optional(), due_date: assignmentFields.due_date.optional(), cadence: assignmentCadence.optional(), unit: assignmentFields.unit.optional(), assignment_type: assignmentType.optional(), prayer_slot: prayerSlot.optional(), scheduled_time: scheduledTime.optional() }).strict();
+const moveAssignmentSchema = z.object({ action: z.literal('move_assignment'), assignment_id: z.string().uuid(), prayer_slot: prayerSlot, scheduled_time: scheduledTime }).strict();
 const logAssignmentSchema = z.object({ action: z.literal('log_assignment'), assignment_id: z.string().uuid(), date: dateKey, amount: z.number().int().min(0).max(1000000) }).strict();
 const checkinSchema = z.object({ action: z.literal('create_checkin'), student_id: z.string().uuid(), meeting_date: dateKey, summary: z.string().trim().max(5000).default(''), next_step: z.string().trim().max(2000).default('') }).strict();
 
@@ -54,7 +57,7 @@ export async function GET() {
   const profileIds = [...new Set([...studentIds, ...incomingStudentIds])];
   const profiles = profileIds.length ? await client.rpc('public_profiles', { _ids: profileIds }) : { data: [], error: null };
   const notes = teacherProfile.data?.approved ? await client.from('teacher_student_notes').select('id,teacher_id,student_id,title,body,category,reminder_date,is_completed,is_pinned,created_at,updated_at,completed_at').eq('teacher_id', user.id).order('is_completed', { ascending: true }).order('reminder_date', { ascending: true, nullsFirst: false }) : { data: [], error: null };
-  const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,total_target,start_date,due_date,cadence,unit,assignment_type,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
+  const assignmentQuery = client.from('assignments').select('id,teacher_id,student_id,title,description,target,total_target,start_date,due_date,cadence,unit,assignment_type,prayer_slot,scheduled_time,created_at,updated_at').or(`student_id.eq.${user.id},teacher_id.eq.${user.id}`).order('created_at', { ascending: false });
   const assignments = await assignmentQuery;
   const assignmentIds = (assignments.data ?? []).map((assignment) => assignment.id);
   const assignmentLogs = assignmentIds.length ? await client.from('assignment_logs').select('id,user_id,assignment_id,date,amount,created_at,updated_at').in('assignment_id', assignmentIds).order('date', { ascending: false }) : { data: [], error: null };
@@ -76,7 +79,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   const body = await readJsonMutation(request, 20_000);
   if (!body.ok) return body.response;
-  const parsed = z.discriminatedUnion('action', [applySchema, applyAsTeacherSchema, decideApplicationSchema, createSchema, updateSchema, completeSchema, deleteSchema, createAssignmentSchema, updateAssignmentSchema, logAssignmentSchema, checkinSchema]).safeParse(body.body);
+  const parsed = z.discriminatedUnion('action', [applySchema, applyAsTeacherSchema, decideApplicationSchema, createSchema, updateSchema, completeSchema, deleteSchema, createAssignmentSchema, updateAssignmentSchema, moveAssignmentSchema, logAssignmentSchema, checkinSchema]).safeParse(body.body);
   if (!parsed.success) return apiError('Hoca işlemi veya alanları geçersiz.', 400);
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
@@ -123,6 +126,11 @@ export async function POST(request: NextRequest) {
     const result = await client.from('assignments').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id).eq('teacher_id', user.id).select().maybeSingle();
     if (result.error) return apiError('Vazife güncellenemedi.', 400);
     if (!result.data) return apiError('Vazife bulunamadı.', 404);
+    return json({ assignment: result.data });
+  }
+  if (parsed.data.action === 'move_assignment') {
+    const result = await client.rpc('move_assignment_schedule', { _assignment_id: parsed.data.assignment_id, _prayer_slot: parsed.data.prayer_slot, _scheduled_time: parsed.data.scheduled_time });
+    if (result.error) return apiError(schemaMessage(result.error, 'Vazifenin vakti değiştirilemedi.'), result.error.code === '42501' ? 403 : 400);
     return json({ assignment: result.data });
   }
   if (parsed.data.action === 'log_assignment') {

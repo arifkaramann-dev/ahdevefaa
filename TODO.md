@@ -87,3 +87,11 @@
 - [x] Ortak navigasyon, kart, buton, form, hata ve mobil alt menü stillerini standardize et.
 - [x] TypeScript, production build, diff, HTTP ve masaüstü/mobil görsel kontrollerini tamamla. `/`, `/routines`, `/wirds` ve `/teacher` 200 döndü; `/api/health` Supabase şeması eksik olduğu için 503 döndü.
 - [ ] Son değişiklikleri GitHub `main` dalına gönder.
+
+## Vakit panosu — yeni kullanıcı kararı
+
+- [ ] **Beş vakit görev panosu:** Rutinlerim ana deneyiminde gün Sabah–Öğle, Öğle–İkindi, İkindi–Akşam, Akşam–Yatsı ve Yatsı–Sabah bölümlerine ayrılır; kişisel rutinler ve hoca vazifeleri ilgili bölümde birlikte görünür.
+- [ ] **Açık/tamamlanan ayrımı:** Her görevde belirgin tik bulunur; açık görevler üstte, tamamlananlar ayrı ve daraltılabilir alanda görünür; kullanıcı tamamlanan görevi yeniden açabilir.
+- [ ] **Kullanıcı kontrolü:** Varsayılan otomatik yerleşime rağmen kullanıcı görevi istediği vakte, saate veya tarihe taşıyabilir, erteleyebilir ve görev detayını düzenleyebilir. Otomasyon kullanıcı düzenlemesini kilitlemez.
+- [ ] **Miktarlı vazife:** Hoca vazifelerinde hedef/yapılan miktarı günlük panoda görünür; derviş gerçek yaptığı miktarı kaydedebilir.
+- [ ] **Mobil öncelik:** Vakit bölümleri mobilde kaydırılabilir ve mevcut vakit öne alınır; pano tek elle anlaşılır kalır.

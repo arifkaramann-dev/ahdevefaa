@@ -13,6 +13,7 @@ function addDays(date: string, amount: number) { const value = new Date(`${date}
 const frequency = z.enum(['once', 'daily', 'weekdays', 'weekly', 'monthly']);
 const color = z.enum(['forest', 'gold', 'stone', 'plum', 'blue']);
 const anchorPrayer = z.enum(['none', 'Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']);
+const scheduledTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null);
 const energy = z.enum(['low', 'gentle', 'steady', 'good']);
 const routineFields = {
   title: z.string().trim().min(1).max(160),
@@ -28,6 +29,7 @@ const routineFields = {
   minimum_step: z.string().trim().max(500).default(''),
   ideal_step: z.string().trim().max(500).default(''),
   anchor_prayer: anchorPrayer.default('none'),
+  scheduled_time: scheduledTime,
   priority: z.number().int().min(1).max(3).default(2),
 };
 const createSchema = z.object({ action: z.literal('create'), ...routineFields }).strict();
@@ -62,7 +64,7 @@ export async function GET(request: NextRequest) {
   if (start && dateKey.safeParse(start).success) logs = logs.gte('date', start);
   if (end && dateKey.safeParse(end).success) logs = logs.lte('date', end);
   const [routines, routineLogs, dailyPlans, prayers, starts, reviews] = await Promise.all([
-    client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,next_action,minimum_step,ideal_step,anchor_prayer,priority,created_at,updated_at').eq('user_id', user.id).eq('is_archived', false).order('priority', { ascending: true }).order('created_at', { ascending: false }),
+    client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,next_action,minimum_step,ideal_step,anchor_prayer,scheduled_time,priority,created_at,updated_at').eq('user_id', user.id).eq('is_archived', false).order('priority', { ascending: true }).order('created_at', { ascending: false }),
     logs,
     client.from('daily_plans').select('id,user_id,date,energy,capacity,note,started_at,updated_at').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
     (() => { let query = client.from('prayer_entries').select('id,user_id,date,prayer,completed').eq('user_id', user.id); if (start && dateKey.safeParse(start).success) query = query.gte('date', start); if (end && dateKey.safeParse(end).success) query = query.lte('date', end); return query; })(),
