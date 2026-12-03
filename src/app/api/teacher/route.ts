@@ -135,7 +135,8 @@ export async function POST(request: NextRequest) {
   }
   if (parsed.data.action === 'log_assignment') {
     const assignment = await client.from('assignments').select('id,student_id').eq('id', parsed.data.assignment_id).maybeSingle();
-    if (assignment.error || !assignment.data || assignment.data.student_id !== user.id) return apiError('Bu vazifenin ilerlemesini yalnızca talebe kaydedebilir.', 403);
+    if (assignment.error) return apiError(schemaMessage(assignment.error, 'Vazife doğrulanamadı.'), assignment.error.code === '42501' ? 403 : 400);
+    if (!assignment.data || assignment.data.student_id !== user.id) return apiError('Bu vazifenin ilerlemesini yalnızca vazifenin bağlı olduğu talebe kaydedebilir.', 403);
     // updated_at is writable on update but is intentionally not part of the
     // INSERT grant on assignment_logs; let PostgreSQL apply its default.
     const result = await client.from('assignment_logs').upsert({ user_id: user.id, assignment_id: parsed.data.assignment_id, date: parsed.data.date, amount: parsed.data.amount }, { onConflict: 'user_id,assignment_id,date' }).select().single();
