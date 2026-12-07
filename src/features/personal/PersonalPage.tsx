@@ -66,7 +66,7 @@ function AccessMessage({ session }: { session: SessionState }) {
 }
 
 export function PersonalPage({ section }: { section: PersonalSection }) {
-  const { session, data, loading, mutate } = useWorkspace();
+  const { session, data, dataError, loading, refresh, mutate } = useWorkspace();
   const active = copy[section];
   const hasActiveTeacherConnection = Boolean(data?.connection?.active);
   const blocked = !session.user || !session.schemaReady || (session.role === 'member' && !hasActiveTeacherConnection);
@@ -82,7 +82,7 @@ export function PersonalPage({ section }: { section: PersonalSection }) {
         </Link>)}
       </nav>
       {!loading && session.user && !blocked && <div className="personal-connection-bar"><span className="personal-connection-dot" /><div><strong>Hoca bağlantın aktif.</strong><span>Paylaşım izinlerini her defterin içinden sen yönetirsin.</span></div><Link href="/teacher">Bağlantıyı yönet</Link></div>}
-      {loading ? <LoadingRoom /> : blocked ? <AccessMessage session={session} /> : <AuthorizedSection section={section} data={data} mutate={mutate} />}
+      {loading ? <LoadingRoom /> : dataError ? <section className="personal-gate card" aria-labelledby="personal-data-error-title"><span className="personal-gate-mark"><LockKeyhole size={22} aria-hidden="true" /></span><p className="eyebrow">Veri bağlantısı</p><h2 id="personal-data-error-title">Kişisel kayıtlar yüklenemedi</h2><p>{dataError}</p><button type="button" className="button" onClick={() => void refresh()}>Yeniden dene</button></section> : blocked ? <AccessMessage session={session} /> : <AuthorizedSection section={section} data={data} mutate={mutate} />}
     </section>
   );
 }

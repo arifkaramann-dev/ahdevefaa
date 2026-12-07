@@ -32,8 +32,10 @@ export async function GET(request: NextRequest) {
     client.from('assignment_logs').select('id,user_id,assignment_id,date,amount').eq('user_id', user.id).order('date', { ascending: false }),
   ]);
   const [moods, prayers, worships, wirds, wirdLogs, dreams, reflections, questions, teachers, connection, permissions, assignments, assignmentLogs] = results;
-  const permissionError = results.find((result) => result.error?.code === '42501');
-  if (permissionError) return apiError('Kişisel veriler için veritabanı yetkileri hazır değil. Supabase RLS ve grant ayarlarını kontrol edin.', 503);
+  const failedResult = results.find((result) => result.error);
+  if (failedResult?.error?.code === '42501') return apiError('Kişisel veriler için veritabanı yetkileri hazır değil. Supabase RLS ve grant ayarlarını kontrol edin.', 503);
+  if (failedResult?.error?.code === 'PGRST205' || failedResult?.error?.code === '42P01') return apiError('Kişisel kayıt migration’ları henüz tamamlanmamış. Supabase migration otomasyonunun bitmesini bekleyin.', 503);
+  if (failedResult?.error) return apiError('Kişisel veriler yüklenemedi. Lütfen yeniden deneyin.', 503);
   // Collections are independent modules. A missing optional migration must
   // not hide the approved-teacher directory or the active connection.
   const workspace: WorkspaceData = {

@@ -7,6 +7,7 @@ import { EMPTY_WORKSPACE } from '@/lib/types';
 type WorkspaceContext = {
   session: SessionState;
   data: WorkspaceData;
+  dataError: string;
   loading: boolean;
   refresh: () => Promise<void>;
   mutate: (collection: Collection, method: 'POST' | 'PATCH' | 'DELETE', data: Record<string, unknown>, id?: string) => Promise<boolean>;
@@ -31,6 +32,7 @@ export async function apiRequest(url: string, method: string, data?: unknown) {
 export function Providers({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<SessionState>(INITIAL_SESSION);
   const [data, setData] = useState<WorkspaceData>(EMPTY_WORKSPACE);
+  const [dataError, setDataError] = useState('');
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,6 +54,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       // workspace data is filled in immediately afterwards in the background.
       setSession(next);
       setLoading(false);
+      setDataError('');
       if (next.user && next.schemaReady) {
         try {
           const workspace: WorkspaceData = await apiRequest('/api/workspace', 'GET');
@@ -59,15 +62,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
           setData(workspace);
         } catch (error) {
           if (version !== requestVersion.current) return;
-          notify(error instanceof Error ? error.message : 'Kişisel veriler yüklenemedi.');
+          const message = error instanceof Error ? error.message : 'Kişisel veriler yüklenemedi.';
+          setDataError(message);
+          notify(message);
         }
       } else {
         setData(EMPTY_WORKSPACE);
+        setDataError(next.error ?? 'Kişisel veri alanı henüz hazır değil.');
       }
     } catch (error) {
       if (version !== requestVersion.current) return;
       setSession(INITIAL_SESSION);
       setData(EMPTY_WORKSPACE);
+      setDataError('Bağlantı kurulamadı. Lütfen yeniden deneyin.');
       notify(error instanceof Error ? error.message : 'Bağlantı kurulamadı.');
       setLoading(false);
     }
@@ -93,7 +100,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       return false;
     }
   }, [notify, refresh]);
-  return <Context.Provider value={{ session, data, loading, refresh, mutate, notify }}>
+  return <Context.Provider value={{ session, data, dataError, loading, refresh, mutate, notify }}>
     {children}
     {toast && <div className="toast" role="status"><span>{toast}</span><button aria-label="Bildirimi kapat" onClick={() => setToast('')}>×</button></div>}
   </Context.Provider>;

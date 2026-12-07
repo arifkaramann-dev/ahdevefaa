@@ -80,7 +80,7 @@ export function PrivacyPermissionToggle({
   connection,
   mutateAction,
 }: {
-  module: 'dreams' | 'mood_entries' | 'self_reflections';
+    module: 'dreams' | 'mood_entries' | 'self_reflections' | 'prayer_entries' | 'worship_entries' | 'wirds';
   label: string;
   permissions: Permission[];
   connection: Connection | null;

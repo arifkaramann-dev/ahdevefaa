@@ -18,7 +18,7 @@ const shapes = {
   dreams: z.object({ title: shortText(200), narrative: shortText(20_000), date, waking_feeling: optionalText(500), dream_feeling: optionalText(500), personal_notes: optionalText(8000) }).strict(),
   self_reflections: z.object({ date, answers: answerMap, note: optionalText(8000) }).strict(),
   reflection_questions: z.object({ question: shortText(500) }).strict(),
-  privacy_permissions: z.object({ teacher_id: uuid, module: z.enum(['dreams', 'mood_entries', 'self_reflections']), record_id: uuid.nullable() }).strict(),
+  privacy_permissions: z.object({ teacher_id: uuid, module: z.enum(['dreams', 'mood_entries', 'self_reflections', 'prayer_entries', 'worship_entries', 'wirds']), record_id: uuid.nullable() }).strict(),
   assignment_logs: z.object({ assignment_id: uuid, date, amount: z.number().int().min(0).max(1_000_000) }).strict(),
 };
 

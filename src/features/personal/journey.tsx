@@ -93,12 +93,14 @@ export function JourneySection({ data, mutateAction }: { data: WorkspaceData; mu
               <span className="personal-prayer-check">{completed ? <Check size={18} aria-hidden="true" /> : <i aria-hidden="true" />}</span><span><strong>{prayer}</strong><small>{completed ? 'Tamamlandı' : 'Durum eklemek için dokunun'}</small></span>
             </button>;
           })}</div>
+          <PrivacyPermissionToggle module="prayer_entries" label="Namaz kayıtları" permissions={data.permissions} connection={data.connection} mutateAction={mutate} />
         </section>
 
         <section className="card personal-panel" aria-labelledby="personal-worship-heading">
           <div className="personal-section-heading"><div><p className="eyebrow">Kendi listeniz</p><h2 className="section-title" id="personal-worship-heading">Diğer ibadetler</h2></div><button type="button" className="button secondary" onClick={() => setWorshipDialog({ mode: 'create' })}><Plus size={16} aria-hidden="true" /> İbadet ekle</button></div>
           <div className="personal-filter-row"><label className="field"><span>Kategori</span><select className="input" value={worshipCategory} onChange={(event) => setWorshipCategory(event.target.value as typeof worshipCategory)}><option value="all">Tümü</option>{worshipCategories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><span className="personal-muted">{formatDate(selectedDate)} · {selectedWorships.length} kayıt</span></div>
           {selectedWorships.length ? <div className="personal-record-list">{selectedWorships.map((entry) => <article key={entry.id} className="personal-list-record"><span className="personal-list-record-mark personal-marker-worship" /><div className="personal-record-main"><strong>{entry.name}</strong><p>{entry.amount} tekrar · {worshipCategories.find((item) => item.value === entry.category)?.label}{entry.note ? ` · ${entry.note}` : ''}</p></div><div className="personal-record-actions"><button type="button" className="button ghost personal-icon-button" aria-label={`${entry.name} kaydını düzenle`} onClick={() => setWorshipDialog({ mode: 'edit', entry })}><Pencil size={15} /></button><button type="button" className="button ghost personal-icon-button" aria-label={`${entry.name} kaydını sil`} onClick={() => void deleteWorship(entry)}><Trash2 size={15} /></button></div></article>)}</div> : <EmptyState title="Bu gün için ibadet kaydı yok"><button type="button" className="personal-inline-action" onClick={() => setWorshipDialog({ mode: 'create' })}>İlk ibadet kaydınızı ekleyin</button> veya başka bir güne dönün.</EmptyState>}
+          <PrivacyPermissionToggle module="worship_entries" label="İbadet kayıtları" permissions={data.permissions} connection={data.connection} mutateAction={mutate} />
         </section>
       </div>
       <aside className="personal-side-column">

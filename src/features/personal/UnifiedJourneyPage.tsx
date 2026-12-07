@@ -18,14 +18,14 @@ const areas: Array<{ id: Area; label: string; hint: string; icon: typeof Calenda
 
 export function UnifiedJourneyPage() {
   const [area, setArea] = useState<Area>('today');
-  const { session, data, mutate } = useWorkspace();
+  const { session, data, dataError, refresh, mutate } = useWorkspace();
   const canShowRecords = Boolean(session.user && session.schemaReady && (session.role !== 'member' || data.connection?.active));
   return <section className="unified-journey">
     <header className="unified-journey-header"><div><p className="eyebrow">Kişisel yolculuk</p><h1>Yolculuğum</h1><p>Bugünün işlerini, ilmini ve gönlünden geçen kayıtları aynı yerde taşı.</p></div><span className="unified-journey-motto">Yanlışlıktan değil,<br /><em>yalnızlıktan.</em></span></header>
     <nav className="unified-journey-tabs" aria-label="Yolculuğum bölümleri">{areas.map(({ id, label, hint, icon: Icon }) => <button type="button" key={id} className={area === id ? 'active' : ''} onClick={() => setArea(id)}><Icon size={18} /><span><strong>{label}</strong><small>{hint}</small></span></button>)}</nav>
     <div className="unified-journey-content">
       {area === 'today' && <RoutinesPage />}
-      {area === 'records' && (canShowRecords ? <JourneySection data={data} mutateAction={mutate} /> : <section className="card unified-access-note"><h2>Kayıtların için güvenli başlangıç</h2><p>Hâl ve ibadet kayıtları, hesabın ve kişisel alanın hazır olduğunda burada görünür.</p></section>)}
+      {area === 'records' && (dataError ? <section className="card unified-access-note"><h2>Kayıtların yüklenemedi</h2><p>{dataError}</p><button type="button" className="button" onClick={() => void refresh()}>Yeniden dene</button></section> : canShowRecords ? <JourneySection data={data} mutateAction={mutate} /> : <section className="card unified-access-note"><h2>Kayıtların için güvenli başlangıç</h2><p>Hâl ve ibadet kayıtları, hesabın ve kişisel alanın hazır olduğunda burada görünür.</p></section>)}
       {area === 'books' && <StudySection mode="books" />}
       {area === 'lessons' && <StudySection mode="lessons" />}
     </div>

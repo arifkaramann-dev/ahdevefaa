@@ -14,12 +14,12 @@ const patchSchema = z.object({ collection: z.string().max(40), id: recordIdSchem
 const deleteSchema = z.object({ collection: z.string().max(40), id: recordIdSchema }).strict();
 const ownerColumn = (collection: string) => collection === 'privacy_permissions' ? 'owner_id' : 'user_id';
 
-async function checkPermissionTarget(client: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, ownerId: string, value: { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections'; record_id: string | null }) {
+async function checkPermissionTarget(client: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, ownerId: string, value: { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections' | 'prayer_entries' | 'worship_entries' | 'wirds'; record_id: string | null }) {
   const connection = await client.from('teacher_students').select('id').eq('student_id', ownerId).eq('teacher_id', value.teacher_id).eq('active', true).maybeSingle();
   if (connection.error) return { ok: false as const, status: 503, message: 'Paylaşım izni doğrulanamadı.' };
   if (!connection.data) return { ok: false as const, status: 403, message: 'Yalnızca aktif hocanızla paylaşım yapabilirsiniz.' };
   if (value.record_id) {
-    const table = value.module === 'dreams' ? 'dreams' : value.module === 'mood_entries' ? 'mood_entries' : 'self_reflections';
+    const table = value.module === 'dreams' ? 'dreams' : value.module === 'mood_entries' ? 'mood_entries' : value.module === 'self_reflections' ? 'self_reflections' : value.module;
     const row = await client.from(table).select('id').eq('id', value.record_id).eq('user_id', ownerId).maybeSingle();
     if (row.error) return { ok: false as const, status: 503, message: 'Paylaşılacak kayıt doğrulanamadı.' };
     if (!row.data) return { ok: false as const, status: 404, message: 'Paylaşılacak kayıt bulunamadı.' };
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
   const user = await verifiedUser(client);
   if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
   if (shape.data.collection === 'privacy_permissions') {
-    const check = await checkPermissionTarget(client, user.id, data.data as { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections'; record_id: string | null });
+    const check = await checkPermissionTarget(client, user.id, data.data as { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections' | 'prayer_entries' | 'worship_entries' | 'wirds'; record_id: string | null });
     if (!check.ok) return apiError(check.message, check.status);
   }
 
@@ -80,7 +80,7 @@ export async function PATCH(request: NextRequest) {
     const existing = await client.from('privacy_permissions').select('teacher_id,module,record_id').eq('id', shape.data.id).eq('owner_id', user.id).maybeSingle();
     if (existing.error) return apiError('Paylaşım izni yüklenemedi.', 503);
     if (!existing.data) return apiError('Kayıt bulunamadı.', 404);
-    const permission = { ...existing.data, ...data.data } as { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections'; record_id: string | null };
+    const permission = { ...existing.data, ...data.data } as { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections' | 'prayer_entries' | 'worship_entries' | 'wirds'; record_id: string | null };
     const check = await checkPermissionTarget(client, user.id, permission);
     if (!check.ok) return apiError(check.message, check.status);
   }

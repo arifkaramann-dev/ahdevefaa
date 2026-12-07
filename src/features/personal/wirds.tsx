@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { BookHeart, CalendarDays, ChevronLeft, ChevronRight, CirclePlus, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import type { Wird, WirdLog, WorkspaceData } from '@/lib/types';
-import { EmptyState, PersonalDialog, type Mutate, PeriodSelect } from './shared';
+import { EmptyState, PersonalDialog, PrivacyPermissionToggle, type Mutate, PeriodSelect } from './shared';
 import { addDays, bucketKey, countActivePeriods, dateFromKey, formatBucket, formatDate, inRange, localDateKey, periodBounds, type Period } from './utils';
 
 const frequencies: { value: Wird['frequency']; label: string; short: string }[] = [
@@ -55,6 +55,7 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
           <div className="personal-wird-progress"><div><span>{formatDate(selectedDate, { day: 'numeric', month: 'long' })} kaydı</span><strong>{log?.amount ?? '—'} <small>/ {wird.target}</small></strong></div><div className="personal-record-actions"><button type="button" className="button secondary" onClick={() => setLogDialog({ wird, log })}>{log ? 'Miktarı düzenle' : 'Miktar kaydet'}</button>{log && <button type="button" className="button ghost personal-icon-button" aria-label={`${wird.name} virdinin ${formatDate(selectedDate)} miktar kaydını sil`} onClick={() => void removeWirdLog(log)}><Trash2 size={15} /></button>}</div></div>
         </article>;
       })}</div> : <EmptyState title="Kendi vird listenizi oluşturun" icon={<BookHeart size={20} aria-hidden="true" />}>Adını, tekrar hedefinizi ve başlangıç tarihinizi belirleyin. Hedefleriniz yalnızca size aittir.<div className="personal-empty-actions"><button type="button" className="button" onClick={() => setWirdDialog({ mode: 'create' })}>İlk virdi ekle</button></div></EmptyState>}
+      <PrivacyPermissionToggle module="wirds" label="Vird kayıtları" permissions={data.permissions} connection={data.connection} mutateAction={mutate} />
     </section>
 
     <section className="card personal-panel" aria-labelledby="personal-wird-report-heading">
