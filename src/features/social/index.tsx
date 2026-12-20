@@ -35,7 +35,7 @@ function relativeTime(value: string) {
   return new Date(value).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export function SocialPage({ area }: { area: 'dergah' | 'community' }) {
+export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'community'; embedded?: boolean }) {
   const { session, loading, notify, confirm, prompt } = useWorkspace();
   const [view, setView] = useState<'feed' | 'saved'>('feed');
   const [feed, setFeed] = useState<Feed>({ posts: [], comments: [], signedIn: false });
@@ -113,10 +113,12 @@ export function SocialPage({ area }: { area: 'dergah' | 'community' }) {
 
   if (loading) return <div className="card">Akış hazırlanıyor…</div>;
   const signedIn = Boolean(session.user);
-  return <section className="readable-page">
-    <div className="eyebrow">{area === 'community' ? 'BİRBİRİMİZİN YANINDA' : 'GÖNÜLDEN GÖNÜLE'}</div>
-    <h1>{area === 'community' ? 'Kardeşlik' : 'Dergâh akışı'}</h1>
-    <p>{area === 'community' ? 'Dertleşmek, destek olmak ve dua istemek için sakin bir alan. Dilerseniz adınızı göstermeden paylaşabilirsiniz.' : 'Herkese açık sözler, kıssalar ve tefekkürler.'}</p>
+  return <section className={embedded ? undefined : 'readable-page'}>
+    {!embedded && <>
+      <div className="eyebrow">{area === 'community' ? 'BİRBİRİMİZİN YANINDA' : 'GÖNÜLDEN GÖNÜLE'}</div>
+      <h1>{area === 'community' ? 'Kardeşlik' : 'Dergâh akışı'}</h1>
+      <p>{area === 'community' ? 'Dertleşmek, destek olmak ve dua istemek için sakin bir alan. Dilerseniz adınızı göstermeden paylaşabilirsiniz.' : 'Herkese açık sözler, kıssalar ve tefekkürler.'}</p>
+    </>}
     {!signedIn && <div className="schema-alert">Okumak için giriş zorunlu değil; paylaşmak ve yorum yazmak için <Link href="/login">giriş yapın</Link>.</div>}
     {error && <div className="form-error" role="alert">{error}</div>}
 

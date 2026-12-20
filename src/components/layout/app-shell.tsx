@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
-import { BookOpen, CalendarDays, ChevronRight, Feather, GraduationCap, HeartHandshake, Home, Library, LockKeyhole, Mail, Menu, MessageCircle, Moon, ShieldCheck, Sprout, UserRound, X } from 'lucide-react';
-import { useWorkspace } from '@/components/providers';
+import { useEffect, useState } from 'react';
+import { BookOpen, CalendarDays, ChevronRight, Feather, GraduationCap, HeartHandshake, Home, Library, LockKeyhole, Menu, MessageCircle, Moon, ShieldCheck, Sprout, UserRound, X } from 'lucide-react';
+import { apiRequest, useWorkspace } from '@/components/providers';
 import { NotificationsButton } from '@/features/messaging';
 
 export const NAVIGATION = [
@@ -13,7 +13,6 @@ export const NAVIGATION = [
   { href: '/mektep', title: 'Mektep', icon: GraduationCap },
   { href: '/journey', title: 'Yolculuğum', icon: Sprout },
   { href: '/community', title: 'Kardeşlik', icon: HeartHandshake },
-  { href: '/messages', title: 'Mesajlar', icon: Mail },
   { href: '/teacher', title: 'Hocam', icon: UserRound },
 ];
 const ROLES = { member: 'Üye', dervish: 'Derviş', teacher: 'Hoca', admin: 'Yönetici' };
@@ -21,8 +20,19 @@ const ROLES = { member: 'Üye', dervish: 'Derviş', teacher: 'Hoca', admin: 'Yö
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { session } = useWorkspace();
+  const isActive = (href: string) => path === href || (href === '/community' && path === '/messages');
   const [menuOpen, setMenuOpen] = useState(false);
-  const current = NAVIGATION.find(n => n.href === path)?.title || (path === '/login' ? 'Giriş yap' : path === '/register' ? 'Aramıza katıl' : path === '/admin' ? 'Yönetim' : path === '/notifications' ? 'Bildirimlerim' : 'Ahde Vefa');
+  const signedInId = session.user?.id;
+  // "Çevrim içi" means anywhere in the app, not only on the Kardeşlik page.
+  useEffect(() => {
+    if (!signedInId) return;
+    const ping = () => { if (document.visibilityState === 'visible') apiRequest('/api/presence', 'POST', { action: 'ping' }).catch(() => undefined); };
+    ping();
+    const timer = window.setInterval(ping, 120_000);
+    document.addEventListener('visibilitychange', ping);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', ping); };
+  }, [signedInId]);
+  const current = (path === '/messages' ? 'Kardeşlik' : NAVIGATION.find(n => n.href === path)?.title) || (path === '/login' ? 'Giriş yap' : path === '/register' ? 'Aramıza katıl' : path === '/admin' ? 'Yönetim' : path === '/notifications' ? 'Bildirimlerim' : 'Ahde Vefa');
   const date = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">İçeriğe geç</a>
@@ -33,8 +43,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div><strong>Ahde Vefa</strong><span>DİJİTAL DERGÂH</span></div>
       </Link>
       <button className="close-menu icon-button" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat"><X size={21} /></button>
-      <nav className="main-navigation" aria-label="Ana menü">{NAVIGATION.map(({ href, title, icon: Icon }) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`nav-link ${path === href ? 'active' : ''}`} aria-current={path === href ? 'page' : undefined}>
-        <Icon size={19} strokeWidth={1.6} /><span>{title}</span>{path === href && <span className="nav-active-dot" />}
+      <nav className="main-navigation" aria-label="Ana menü">{NAVIGATION.map(({ href, title, icon: Icon }) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`nav-link ${isActive(href) ? 'active' : ''}`} aria-current={isActive(href) ? 'page' : undefined}>
+        <Icon size={19} strokeWidth={1.6} /><span>{title}</span>{isActive(href) && <span className="nav-active-dot" />}
       </Link>)}{session.user && session.role === 'admin' && <Link href="/admin" onClick={() => setMenuOpen(false)} className={`nav-link ${path === '/admin' ? 'active' : ''}`} aria-current={path === '/admin' ? 'page' : undefined}><ShieldCheck size={19} strokeWidth={1.6} /><span>Yönetim</span></Link>}</nav>
       <div className="sidebar-bottom">
         <div className="sidebar-thought"><span className="small-gold-line" /><p>Birbirimizin yükünü<br />hafifletmek için buradayız.</p><span>Yanlışlıktan değil, yalnızlıktan.</span></div>
@@ -49,6 +59,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main id="main-content" className="page-container">{children}</main>
       <footer className="app-footer"><span>Ahde Vefa · Gönülden gönüle bir yol</span><div><Link href="/privacy">Mahremiyet</Link><Link href="/roadmap">Geliştirme aşamaları</Link></div></footer>
     </div>
-    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[3], NAVIGATION[4], NAVIGATION[5]].map(({ href, title, icon: Icon }) => <Link key={href} href={href} className={path === href ? 'active' : ''} aria-current={path === href ? 'page' : undefined}><Icon size={21} strokeWidth={1.7} /><span>{title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Diğer</span></button></nav>
+    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[3], NAVIGATION[4]].map(({ href, title, icon: Icon }) => <Link key={href} href={href} className={isActive(href) ? 'active' : ''} aria-current={isActive(href) ? 'page' : undefined}><Icon size={21} strokeWidth={1.7} /><span>{title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Diğer</span></button></nav>
   </div>;
 }
