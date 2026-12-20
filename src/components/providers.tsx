@@ -12,7 +12,16 @@ type WorkspaceContext = {
   refresh: () => Promise<void>;
   mutate: (collection: Collection, method: 'POST' | 'PATCH' | 'DELETE', data: Record<string, unknown>, id?: string) => Promise<boolean>;
   notify: (message: string) => void;
+  /** In-app replacement for window.confirm. Resolves true when confirmed. */
+  confirm: (options: ConfirmOptions | string) => Promise<boolean>;
+  /** In-app replacement for window.prompt. Resolves null when cancelled. */
+  prompt: (options: PromptOptions) => Promise<string | null>;
 };
+type ConfirmOptions = { title?: string; message: string; confirmLabel?: string; danger?: boolean };
+type PromptOptions = { title: string; message?: string; placeholder?: string; confirmLabel?: string; minLength?: number; maxLength?: number };
+type DialogState =
+  | { kind: 'confirm'; options: ConfirmOptions; resolve: (value: boolean) => void }
+  | { kind: 'prompt'; options: PromptOptions; resolve: (value: string | null) => void };
 const INITIAL_SESSION: SessionState = { configured: false, user: null, profile: null, role: 'member', schemaReady: false };
 const Context = createContext<WorkspaceContext | null>(null);
 
@@ -29,12 +38,20 @@ export async function apiRequest(url: string, method: string, data?: unknown) {
   return result;
 }
 
+let globalConfirm: ((options: ConfirmOptions | string) => Promise<boolean>) | null = null;
+/** Promise-based confirm usable outside React context (e.g. in props-driven components). */
+export function confirmDialog(options: ConfirmOptions | string): Promise<boolean> {
+  return globalConfirm ? globalConfirm(options) : Promise.resolve(false);
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<SessionState>(INITIAL_SESSION);
   const [data, setData] = useState<WorkspaceData>(EMPTY_WORKSPACE);
   const [dataError, setDataError] = useState('');
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [dialogText, setDialogText] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestVersion = useRef(0);
   const lastRefreshAt = useRef(0);
@@ -100,8 +117,34 @@ export function Providers({ children }: { children: React.ReactNode }) {
       return false;
     }
   }, [notify, refresh]);
-  return <Context.Provider value={{ session, data, dataError, loading, refresh, mutate, notify }}>
+  const confirm = useCallback((options: ConfirmOptions | string) => new Promise<boolean>((resolve) => {
+    setDialog({ kind: 'confirm', options: typeof options === 'string' ? { message: options } : options, resolve });
+  }), []);
+  const prompt = useCallback((options: PromptOptions) => new Promise<string | null>((resolve) => {
+    setDialogText('');
+    setDialog({ kind: 'prompt', options, resolve });
+  }), []);
+  useEffect(() => { globalConfirm = confirm; return () => { globalConfirm = null; }; }, [confirm]);
+  const closeDialog = (accepted: boolean) => {
+    if (!dialog) return;
+    if (dialog.kind === 'confirm') dialog.resolve(accepted);
+    else dialog.resolve(accepted ? dialogText.trim() : null);
+    setDialog(null);
+  };
+  const promptTooShort = dialog?.kind === 'prompt' && dialogText.trim().length < (dialog.options.minLength ?? 1);
+  return <Context.Provider value={{ session, data, dataError, loading, refresh, mutate, notify, confirm, prompt }}>
     {children}
+    {dialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog(false); }}>
+      <form className="dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" onKeyDown={(event) => { if (event.key === 'Escape') closeDialog(false); }} onSubmit={(event) => { event.preventDefault(); if (!promptTooShort) closeDialog(true); }}>
+        <h2 id="app-dialog-title">{dialog.options.title ?? 'Emin misiniz?'}</h2>
+        {dialog.options.message && <p>{dialog.options.message}</p>}
+        {dialog.kind === 'prompt' && <textarea autoFocus value={dialogText} onChange={(event) => setDialogText(event.target.value)} placeholder={dialog.options.placeholder} maxLength={dialog.options.maxLength ?? 1000} rows={3} />}
+        <div className="dialog-actions">
+          <button type="button" className="button secondary" onClick={() => closeDialog(false)}>Vazgeç</button>
+          <button type="submit" autoFocus={dialog.kind === 'confirm'} disabled={promptTooShort} className={`button${dialog.kind === 'confirm' && dialog.options.danger ? ' danger' : ''}`}>{dialog.options.confirmLabel ?? (dialog.kind === 'confirm' ? 'Onayla' : 'Gönder')}</button>
+        </div>
+      </form>
+    </div>}
     {toast && <div className="toast" role="status"><span>{toast}</span><button aria-label="Bildirimi kapat" onClick={() => setToast('')}>×</button></div>}
   </Context.Provider>;
 }

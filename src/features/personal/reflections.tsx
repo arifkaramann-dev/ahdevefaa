@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/providers';
 import { useMemo, useState } from 'react';
 import { ClipboardCheck, Pencil, Plus, Trash2 } from 'lucide-react';
 import { REFLECTION_QUESTIONS, type Question, type Reflection, type WorkspaceData } from '@/lib/types';
@@ -18,11 +19,11 @@ export function ReflectionsSection({ data, mutateAction }: { data: WorkspaceData
     return [...defaults, ...custom].filter((item) => filter === 'all' || item.source === filter);
   }, [data.questions, filter]);
   const removeReflection = async () => {
-    if (!reflection || !window.confirm(`${formatDate(selectedDate)} tarihli muhasebe kaydınızı silmek istiyor musunuz?`)) return;
+    if (!reflection || !await confirmDialog(`${formatDate(selectedDate)} tarihli muhasebe kaydınızı silmek istiyor musunuz?`)) return;
     await mutate('self_reflections', 'DELETE', {}, reflection.id);
   };
   const removeQuestion = async (question: Question) => {
-    if (!window.confirm(`“${question.question}” sorusunu silmek istiyor musunuz? Mevcut muhasebe yanıtları etkilenmez, ancak soru artık yeni formlarda görünmez.`)) return;
+    if (!await confirmDialog(`“${question.question}” sorusunu silmek istiyor musunuz? Mevcut muhasebe yanıtları etkilenmez, ancak soru artık yeni formlarda görünmez.`)) return;
     await mutate('reflection_questions', 'DELETE', {}, question.id);
   };
 

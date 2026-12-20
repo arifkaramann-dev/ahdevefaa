@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { databaseRole, verifiedUser } from '@/lib/server/auth';
-import { json } from '@/lib/server/http';
+import { isMissingSchemaError, json } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
     if (credentialProbe) {
       return json({ configured: false, user: null, profile: null, role: 'member', schemaReady: false, error: 'Supabase anahtarı bu proje için kabul edilmedi. Dashboard > Project Settings > API bölümünden aynı projeye ait publishable/anon anahtarını kopyalayın.' });
     }
-    schemaReady = probes.every((probe) => !probe.error);
+    schemaReady = probes.every((probe) => !isMissingSchemaError(probe.error));
     if (verified && schemaReady) {
       const [profileResult, roleResult] = await Promise.all([
         client.from('profiles').select('id,full_name,username,bio,avatar_path,notification_preferences').eq('id', verified.id).maybeSingle(),

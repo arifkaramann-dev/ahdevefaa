@@ -55,3 +55,12 @@ export function requireMutationHeader(request: NextRequest): Response | null {
   if (request.headers.get('x-ahde-request') !== '1') return apiError('İstek doğrulanamadı.', 403);
   return null;
 }
+
+/**
+ * True only when PostgREST/PostgreSQL reports that a relation or function does
+ * not exist. Permission errors (42501) mean the object exists but the current
+ * role (for example an anonymous visitor) may not read it.
+ */
+export function isMissingSchemaError(error: { code?: string } | null | undefined): boolean {
+  return error?.code === 'PGRST205' || error?.code === '42P01' || error?.code === 'PGRST202' || error?.code === '42883';
+}

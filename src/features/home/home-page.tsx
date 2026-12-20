@@ -15,7 +15,7 @@ export function HomePage() {
   return <>
     <section className="home-hero">
       <div className="hero-copy"><div className="eyebrow"><span />GÖNÜLDEN GÖNÜLE BİR YOL</div><h1>Yanlışlıktan değil,<br /><em>yalnızlıktan.</em></h1><p>Manevî yolculuğunda yalnız değilsin.<br className="desktop-break" /> Birbirinin yükünü hafifletmeye çalışan<br className="desktop-break" /> yol arkadaşlarının dijital dergâhı.</p><div className="hero-actions"><Link href={personalReady ? '/journey' : session.user ? '/profile' : '/register'} className="button">{personalReady ? 'Yolculuğuma devam et' : 'Bu yola birlikte çıkalım'}<ArrowRight size={17} /></Link><a href="#günün-notu" className="text-link">Biraz soluklan <ArrowDown size={15} /></a></div><div className="hero-footnote"><span className="mini-arch" />Her adım kıymetli. Her hâl insana dair.</div></div>
-      <div className="hero-visual"><img src="/manus-storage/async-images/KjwzROTQULa21QOwa70sEP/image-1.webp" alt="Sıcak ışığın düştüğü, zeytin ağaçlı sakin bir taş avlu. Temsilî görsel." /><div className="hero-image-caption"><span />Bir gönülde yer bulmak.</div><div className="hero-image-number">01 / SÜKÛNET</div></div>
+      <div className="hero-visual"><img src="/hero-courtyard.svg" alt="Sıcak ışığın düştüğü, zeytin ağaçlı sakin bir taş avlu. Temsilî çizim." /><div className="hero-image-caption"><span />Bir gönülde yer bulmak.</div><div className="hero-image-number">01 / SÜKÛNET</div></div>
     </section>
     <section className="home-content" id="günün-notu">
       <div className="home-editorial">

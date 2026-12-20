@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9dcc0"/>
+      <stop offset=".55" stop-color="#d9c39a"/>
+      <stop offset="1" stop-color="#c7a979"/>
+    </linearGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cdb48a"/>
+      <stop offset="1" stop-color="#a98d62"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b79b6e"/>
+      <stop offset="1" stop-color="#8d7550"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".72" cy=".28" r=".5">
+      <stop offset="0" stop-color="#fff4d6" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#fff4d6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff6dc" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#fff6dc" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="420" fill="url(#sky)"/>
+  <rect width="600" height="420" fill="url(#sun)"/>
+  <!-- arcade wall -->
+  <path d="M0 150h600v170H0z" fill="url(#wall)"/>
+  <g fill="#3d3a2c" opacity=".55">
+    <path d="M40 320V215a45 45 0 0 1 90 0v105z"/>
+    <path d="M170 320V215a45 45 0 0 1 90 0v105z"/>
+    <path d="M430 320V215a45 45 0 0 1 90 0v105z"/>
+  </g>
+  <g fill="#f3e4c2" opacity=".35">
+    <path d="M52 320V218a33 33 0 0 1 66 0v102z"/>
+    <path d="M182 320V218a33 33 0 0 1 66 0v102z"/>
+    <path d="M442 320V218a33 33 0 0 1 66 0v102z"/>
+  </g>
+  <path d="M0 150h600v10H0z" fill="#8f7550" opacity=".5"/>
+  <!-- floor -->
+  <path d="M0 320h600v100H0z" fill="url(#floor)"/>
+  <g stroke="#6f5b3d" stroke-opacity=".25" stroke-width="1">
+    <path d="M0 345h600M0 378h600M120 320l-40 100M240 320l-15 100M360 320l15 100M480 320l40 100"/>
+  </g>
+  <!-- light beam -->
+  <path d="M600 40 330 420h200L600 230z" fill="url(#beam)"/>
+  <!-- olive tree -->
+  <g>
+    <path d="M318 330c6-40-4-70 8-105 6-18 2-34-6-48" fill="none" stroke="#5a4a33" stroke-width="12" stroke-linecap="round"/>
+    <path d="M324 250c20-16 40-22 58-38M318 270c-22-10-40-26-52-44" fill="none" stroke="#5a4a33" stroke-width="6" stroke-linecap="round"/>
+    <g fill="#55603f">
+      <ellipse cx="320" cy="160" rx="70" ry="42"/>
+      <ellipse cx="380" cy="200" rx="52" ry="30"/>
+      <ellipse cx="262" cy="212" rx="50" ry="28"/>
+    </g>
+    <g fill="#77805a" opacity=".85">
+      <ellipse cx="300" cy="148" rx="40" ry="20"/>
+      <ellipse cx="392" cy="190" rx="28" ry="14"/>
+      <ellipse cx="250" cy="204" rx="26" ry="13"/>
+    </g>
+    <ellipse cx="320" cy="336" rx="64" ry="9" fill="#5a4a33" opacity=".35"/>
+  </g>
+  <!-- low planter wall -->
+  <path d="M270 330h100v14H270z" fill="#9b8259"/>
+</svg>

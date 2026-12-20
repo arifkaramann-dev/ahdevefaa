@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/providers';
 import { useState } from 'react';
 import { CloudMoon, CirclePlus, LockKeyhole, Pencil, Trash2 } from 'lucide-react';
 import type { Dream, WorkspaceData } from '@/lib/types';
@@ -11,7 +12,7 @@ export function DreamsSection({ data, mutateAction }: { data: WorkspaceData; mut
   const [dialog, setDialog] = useState<{ mode: 'create' | 'edit'; dream?: Dream } | null>(null);
   const sortedDreams = [...data.dreams].sort((a, b) => b.date.localeCompare(a.date));
   const remove = async (dream: Dream) => {
-    if (!window.confirm(`“${dream.title}” kaydını silmek istediğinizden emin misiniz?`)) return;
+    if (!await confirmDialog(`“${dream.title}” kaydını silmek istediğinizden emin misiniz?`)) return;
     await mutate('dreams', 'DELETE', {}, dream.id);
   };
   return <div className="personal-content-stack">
@@ -39,8 +40,8 @@ function DreamShare({ dream, data, mutate }: { dream: Dream; data: WorkspaceData
   const teacherName = data.teachers.find((teacher) => teacher.id === connection?.teacher_id)?.display_name;
   const toggle = async () => {
     if (!connection?.active || pending || moduleShared) return;
-    if (!permission && !window.confirm(`“${dream.title}” rüyasını${teacherName ? ` ${teacherName} ile` : ' hocanızla'} paylaşmak istiyor musunuz? Diğer rüyalarınız özel kalır.`)) return;
-    if (permission && !window.confirm(`“${dream.title}” rüyası için paylaşım iznini kaldırmak istiyor musunuz?`)) return;
+    if (!permission && !await confirmDialog(`“${dream.title}” rüyasını${teacherName ? ` ${teacherName} ile` : ' hocanızla'} paylaşmak istiyor musunuz? Diğer rüyalarınız özel kalır.`)) return;
+    if (permission && !await confirmDialog(`“${dream.title}” rüyası için paylaşım iznini kaldırmak istiyor musunuz?`)) return;
     setPending(true);
     try {
       if (permission) await mutate('privacy_permissions', 'DELETE', {}, permission.id);

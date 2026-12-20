@@ -1,4 +1,87 @@
-import {randomUUID} from 'node:crypto';import {NextRequest} from 'next/server';import {createSupabaseServerClient} from '@/lib/supabase/server';import {verifiedUser} from '@/lib/server/auth';import {apiError,json,requireMutationHeader} from '@/lib/server/http';import {rateLimit} from '@/lib/server/rate-limit';
-export const dynamic='force-dynamic';const MAX=20*1024*1024;const ALLOWED=new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf','audio/mpeg','audio/ogg','audio/wav','audio/webm','video/webm','video/mp4']);function valid(bytes:Uint8Array,mime:string){if(mime==='image/png')return bytes.slice(0,8).every((v,i)=>v===[137,80,78,71,13,10,26,10][i]);if(mime==='image/jpeg')return bytes[0]===255&&bytes[1]===216&&bytes[2]===255;if(mime==='application/pdf')return new TextDecoder().decode(bytes.slice(0,4))==='%PDF';if(mime.startsWith('audio/')||mime.startsWith('video/'))return bytes.length>4;return mime==='image/gif'&&new TextDecoder().decode(bytes.slice(0,3))==='GIF';}
-export async function POST(r:NextRequest){const l=rateLimit(r,'platform-file-upload',10,60000);if(l)return l;const h=requireMutationHeader(r);if(h)return h;const c=await createSupabaseServerClient();if(!c)return apiError('Supabase bağlantısı yapılandırılmamış.',503);const u=await verifiedUser(c);if(!u)return apiError('Oturum açmanız gerekiyor.',401);const f=await r.formData().catch(()=>null);const file=f?.get('file');if(!file||typeof file==='string')return apiError('Dosya gerekli.',400);if(file.size<1||file.size>MAX||!ALLOWED.has(file.type))return apiError('Dosya türü veya boyutu desteklenmiyor.',415);const bytes=new Uint8Array(await file.arrayBuffer());if(!valid(bytes,file.type))return apiError('Dosya içeriği türüyle eşleşmiyor.',415);const ext=file.type.split('/')[1].replace('jpeg','jpg');const path=`${u.id}/${randomUUID()}.${ext}`;const up=await c.storage.from('platform-media').upload(path,bytes,{contentType:file.type,upsert:false,cacheControl:'60'});if(up.error)return apiError('Dosya depolanamadı.',503);const db=await c.from('media_files').insert({owner_id:u.id,path,mime_type:file.type,size_bytes:file.size}).select('id,path,mime_type,size_bytes').single();if(db.error){await c.storage.from('platform-media').remove([path]);return apiError('Dosya kaydı oluşturulamadı.',503)}return json({file:db.data},201)}
-export async function GET(r:NextRequest){const c=await createSupabaseServerClient();if(!c)return apiError('Supabase bağlantısı yapılandırılmamış.',503);const u=await verifiedUser(c);if(!u)return apiError('Oturum açmanız gerekiyor.',401);const path=r.nextUrl.searchParams.get('path')||'';const x=await c.from('media_files').select('path').eq('path',path).maybeSingle();if(x.error||!x.data)return apiError('Dosya bulunamadı.',404);const sign=await c.storage.from('platform-media').createSignedUrl(path,60);if(sign.error||!sign.data?.signedUrl)return apiError('Dosya bağlantısı üretilemedi.',503);return Response.redirect(sign.data.signedUrl,302)}
+import { randomUUID } from 'node:crypto';
+import { NextRequest } from 'next/server';
+import { getSupabaseConfig } from '@/lib/supabase/config';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { verifiedUser } from '@/lib/server/auth';
+import { apiError, json, requireMutationHeader } from '@/lib/server/http';
+import { rateLimit } from '@/lib/server/rate-limit';
+
+export const dynamic = 'force-dynamic';
+
+const BUCKET = 'platform-media';
+const MAX_SIZE = 20 * 1024 * 1024;
+const EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+  'application/pdf': 'pdf',
+  'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/webm': 'webm', 'audio/mp4': 'm4a',
+  'video/webm': 'webm', 'video/mp4': 'mp4',
+};
+
+function ascii(bytes: Uint8Array, start: number, end: number) {
+  return String.fromCharCode(...bytes.slice(start, end));
+}
+
+/** Checks magic bytes so a renamed file cannot pretend to be another type. */
+function matchesType(bytes: Uint8Array, mime: string): boolean {
+  if (mime === 'image/png') return [137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => bytes[i] === value);
+  if (mime === 'image/jpeg') return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  if (mime === 'image/gif') return ascii(bytes, 0, 3) === 'GIF';
+  if (mime === 'image/webp') return ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP';
+  if (mime === 'application/pdf') return ascii(bytes, 0, 4) === '%PDF';
+  if (mime === 'audio/webm' || mime === 'video/webm') return bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  if (mime === 'audio/ogg') return ascii(bytes, 0, 4) === 'OggS';
+  if (mime === 'audio/wav') return ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WAVE';
+  if (mime === 'audio/mpeg') return ascii(bytes, 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+  if (mime === 'audio/mp4' || mime === 'video/mp4') return ascii(bytes, 4, 8) === 'ftyp';
+  return false;
+}
+
+export async function POST(request: NextRequest) {
+  const limited = rateLimit(request, 'platform-file-upload', 10, 60_000);
+  if (limited) return limited;
+  const csrf = requireMutationHeader(request);
+  if (csrf) return csrf;
+  const length = Number(request.headers.get('content-length'));
+  if (Number.isFinite(length) && length > MAX_SIZE + 65_536) return apiError('Dosya boyutu 20 MB sınırını aşıyor.', 413);
+  const client = await createSupabaseServerClient();
+  if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
+  const user = await verifiedUser(client);
+  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  const form = await request.formData().catch(() => null);
+  const file = form?.get('file');
+  if (!file || typeof file === 'string') return apiError('Dosya gerekli.', 400);
+  // Browsers report recorder output as e.g. "audio/webm;codecs=opus".
+  const mime = file.type.split(';', 1)[0].trim().toLowerCase();
+  const extension = EXTENSIONS[mime];
+  if (file.size < 1 || file.size > MAX_SIZE || !extension) return apiError('Dosya türü veya boyutu desteklenmiyor (PDF, görsel, ses veya video; en fazla 20 MB).', 415);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!matchesType(bytes, mime)) return apiError('Dosya içeriği türüyle eşleşmiyor.', 415);
+  const path = `${user.id}/${randomUUID()}.${extension}`;
+  const upload = await client.storage.from(BUCKET).upload(path, bytes, { contentType: mime, upsert: false, cacheControl: '60' });
+  if (upload.error) return apiError('Dosya depolanamadı.', 503);
+  const record = await client.from('media_files').insert({ owner_id: user.id, path, mime_type: mime, size_bytes: file.size }).select('id,path,mime_type,size_bytes').single();
+  if (record.error) {
+    await client.storage.from(BUCKET).remove([path]);
+    return apiError('Dosya kaydı oluşturulamadı.', 503);
+  }
+  return json({ file: record.data }, 201);
+}
+
+export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, 'platform-file-read', 120, 60_000);
+  if (limited) return limited;
+  const client = await createSupabaseServerClient();
+  if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
+  const user = await verifiedUser(client);
+  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  const path = request.nextUrl.searchParams.get('path') ?? '';
+  if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/.test(path)) return apiError('Dosya yolu geçersiz.', 400);
+  // RLS lets the owner, conversation members and public post readers see the row.
+  const record = await client.from('media_files').select('path').eq('path', path).maybeSingle();
+  if (record.error || !record.data) return apiError('Dosya bulunamadı.', 404);
+  const signed = await client.storage.from(BUCKET).createSignedUrl(path, 60);
+  if (signed.error || !signed.data?.signedUrl) return apiError('Dosya bağlantısı üretilemedi.', 503);
+  const { config } = getSupabaseConfig();
+  if (!config || new URL(signed.data.signedUrl).origin !== new URL(config.url).origin) return apiError('Dosya bağlantısı doğrulanamadı.', 503);
+  return new Response(null, { status: 302, headers: { Location: signed.data.signedUrl, 'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' } });
+}

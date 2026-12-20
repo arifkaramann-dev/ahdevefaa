@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/providers';
 import { useMemo, useState } from 'react';
 import { CalendarClock, Check, ChevronLeft, ChevronRight, CirclePlus, Clock3, Heart, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MOODS, PRAYERS, type MoodEntry, type WorkspaceData, type WorshipEntry } from '@/lib/types';
@@ -49,11 +50,11 @@ export function JourneySection({ data, mutateAction }: { data: WorkspaceData; mu
     } finally { setPendingPrayer(null); }
   };
   const deleteMood = async (entry: MoodEntry) => {
-    if (!window.confirm('Bu hâl kaydını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.')) return;
+    if (!await confirmDialog('Bu hâl kaydını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.')) return;
     await mutate('mood_entries', 'DELETE', {}, entry.id);
   };
   const deleteWorship = async (entry: WorshipEntry) => {
-    if (!window.confirm('Bu ibadet kaydını silmek istediğinize emin misiniz?')) return;
+    if (!await confirmDialog('Bu ibadet kaydını silmek istediğinize emin misiniz?')) return;
     await mutate('worship_entries', 'DELETE', {}, entry.id);
   };
 

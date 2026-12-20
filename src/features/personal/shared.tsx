@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/providers';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Check, LockKeyhole, X } from 'lucide-react';
@@ -96,7 +97,7 @@ export function PrivacyPermissionToggle({
     const message = activePermission
       ? `Hocanızın ${label} bölümüne verdiğiniz erişimi kaldırmak istiyor musunuz?`
       : `${label} bölümündeki mevcut ve gelecekteki kayıtlarınız seçili hocanızla paylaşılacak. Bu izni istediğiniz zaman geri alabilirsiniz. Devam edilsin mi?`;
-    if (!window.confirm(message)) return;
+    if (!await confirmDialog(message)) return;
     setPending(true);
     try {
       if (activePermission) await mutateAction('privacy_permissions', 'DELETE', {}, activePermission.id);

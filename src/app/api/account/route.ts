@@ -22,6 +22,13 @@ export async function DELETE(request: NextRequest) {
   if (!user?.email) return apiError('Oturum açmanız gerekiyor.', 401);
   const reauth = await client.auth.signInWithPassword({ email: user.email, password: parsed.data.password });
   if (reauth.error || reauth.data.user?.id !== user.id) return apiError('Şifre doğrulanamadı.', 401);
+  // Storage objects cannot be removed with SQL, so clear the user's folders
+  // through the Storage API first. Failures here must not block deletion.
+  await Promise.all(['avatars-private', 'personal-attachments', 'platform-media'].map(async (bucket) => {
+    const listed = await client.storage.from(bucket).list(user.id, { limit: 1000 });
+    const paths = (listed.data ?? []).filter((item) => item.id).map((item) => `${user.id}/${item.name}`);
+    if (paths.length) await client.storage.from(bucket).remove(paths);
+  })).catch(() => undefined);
   const deletion = await client.rpc('delete_own_account', { _password: parsed.data.password });
   if (deletion.error || deletion.data !== true) {
     return apiError('Güvenli hesap silme işlemi veritabanında yapılandırılmamış veya tamamlanamadı. Hesap silinmedi.', 503);

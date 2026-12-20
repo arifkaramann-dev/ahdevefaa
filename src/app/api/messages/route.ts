@@ -4,48 +4,98 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { verifiedUser } from '@/lib/server/auth';
 import { apiError, json, readJsonMutation } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
+
 export const dynamic = 'force-dynamic';
 
+const uuid = z.string().uuid();
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('start'), other_user_id: z.string().uuid() }).strict(),
-  z.object({ action: z.literal('send'), conversation_id: z.string().uuid(), body: z.string().trim().min(1).max(10000), kind: z.enum(['text', 'audio', 'file']).default('text') }).strict(),
-  z.object({ action: z.literal('read'), conversation_id: z.string().uuid() }).strict(),
+  z.object({ action: z.literal('start'), other_user_id: uuid }).strict(),
+  z.object({ action: z.literal('send'), conversation_id: uuid, body: z.string().trim().min(1).max(10000) }).strict(),
+  z.object({ action: z.literal('attach'), conversation_id: uuid, path: z.string().min(3).max(300), kind: z.enum(['audio', 'file']), file_name: z.string().trim().max(200).default('') }).strict(),
+  z.object({ action: z.literal('read'), conversation_id: uuid }).strict(),
 ]);
 
-export async function GET() {
-  const c = await createSupabaseServerClient();
-  if (!c) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
-  const u = await verifiedUser(c); if (!u) return apiError('Oturum açmanız gerekiyor.', 401);
-  const members = await c.from('conversation_members').select('conversation_id,user_id,member_role,joined_at').eq('user_id', u.id);
-  if (members.error) return apiError('Konuşmalar yüklenemedi.', 503);
-  const ids = (members.data || []).map((m) => m.conversation_id);
-  if (!ids.length) return json({ messages: [], conversations: [], members: [] });
-  const [conversations, messages] = await Promise.all([
-    c.from('conversations').select('id,created_by,created_at,updated_at').in('id', ids).order('updated_at', { ascending: false }),
-    c.from('messages').select('id,conversation_id,sender_id,body,kind,created_at,read_at').in('conversation_id', ids).order('created_at', { ascending: false }).limit(200),
+type Member = { conversation_id: string; user_id: string };
+type Link = { teacher_id: string; student_id: string };
+
+export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, 'messages-read', 120, 60_000);
+  if (limited) return limited;
+  const client = await createSupabaseServerClient();
+  if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
+  const user = await verifiedUser(client);
+  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  const [members, links] = await Promise.all([
+    client.from('conversation_members').select('conversation_id,user_id'),
+    client.from('teacher_students').select('teacher_id,student_id').eq('active', true).or(`teacher_id.eq.${user.id},student_id.eq.${user.id}`),
+  ]);
+  if (members.error || links.error) return apiError('Konuşmalar yüklenemedi.', 503);
+  const memberRows = (members.data ?? []) as Member[];
+  const conversationIds = [...new Set(memberRows.filter((row) => row.user_id === user.id).map((row) => row.conversation_id))];
+  const linked = new Map(((links.data ?? []) as Link[]).map((link) => link.teacher_id === user.id ? [link.student_id, 'talebe'] : [link.teacher_id, 'hoca']));
+  const otherByConversation = new Map(memberRows.filter((row) => row.user_id !== user.id && conversationIds.includes(row.conversation_id)).map((row) => [row.conversation_id, row.user_id]));
+  const peopleIds = [...new Set([...otherByConversation.values(), ...linked.keys()])];
+
+  const [conversations, messages, profiles] = await Promise.all([
+    conversationIds.length ? client.from('conversations').select('id,updated_at').in('id', conversationIds).order('updated_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
+    conversationIds.length ? client.from('messages').select('id,conversation_id,sender_id,body,kind,created_at,read_at').in('conversation_id', conversationIds).order('created_at', { ascending: false }).limit(500) : Promise.resolve({ data: [], error: null }),
+    peopleIds.length ? client.rpc('public_profiles', { _ids: peopleIds }) : Promise.resolve({ data: [], error: null }),
   ]);
   if (conversations.error || messages.error) return apiError('Mesajlar yüklenemedi.', 503);
-  return json({ messages: messages.data || [], conversations: conversations.data || [], members: members.data || [] });
+  const attachmentMessageIds = (messages.data ?? []).filter((message) => message.kind !== 'text').map((message) => message.id);
+  const attachments = attachmentMessageIds.length
+    ? await client.from('message_attachments').select('message_id,storage_path,mime_type,file_name').in('message_id', attachmentMessageIds)
+    : { data: [] };
+  const names = new Map(((profiles.data ?? []) as Array<{ id: string; full_name: string; username: string }>).map((profile) => [profile.id, profile]));
+  const withPeople = new Set(otherByConversation.values());
+
+  return json({
+    conversations: (conversations.data ?? []).map((conversation) => {
+      const otherId = otherByConversation.get(conversation.id) ?? null;
+      const profile = otherId ? names.get(otherId) : undefined;
+      return {
+        id: conversation.id,
+        updated_at: conversation.updated_at,
+        other: otherId ? { id: otherId, name: profile?.full_name ?? 'Yol arkadaşı', username: profile?.username ?? '', relation: linked.get(otherId) ?? null } : null,
+        // Ended connections keep their history but become read-only.
+        canSend: Boolean(otherId && linked.has(otherId)),
+      };
+    }),
+    messages: messages.data ?? [],
+    attachments: attachments.data ?? [],
+    contacts: [...linked.entries()].filter(([id]) => !withPeople.has(id)).map(([id, relation]) => ({ id, relation, name: names.get(id)?.full_name ?? 'Yol arkadaşı' })),
+  });
 }
 
-export async function POST(r: NextRequest) {
-  const limited = rateLimit(r, 'messages', 30, 60000); if (limited) return limited;
-  const b = await readJsonMutation(r, 16000); if (!b.ok) return b.response;
-  const parsed = schema.safeParse(b.body); if (!parsed.success) return apiError('Mesaj isteği geçersiz.', 400);
-  const c = await createSupabaseServerClient(); if (!c) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
-  const u = await verifiedUser(c); if (!u) return apiError('Oturum açmanız gerekiyor.', 401);
-  const p = parsed.data;
-  if (p.action === 'start') {
-    const x = await c.rpc('create_direct_conversation', { _other: p.other_user_id });
-    if (x.error) return apiError('Bu kişiyle güvenli konuşma başlatılamadı.', 403);
-    return json({ conversation_id: x.data });
+export async function POST(request: NextRequest) {
+  const limited = rateLimit(request, 'messages', 30, 60_000);
+  if (limited) return limited;
+  const body = await readJsonMutation(request, 16_000);
+  if (!body.ok) return body.response;
+  const parsed = schema.safeParse(body.body);
+  if (!parsed.success) return apiError('Mesaj isteği geçersiz.', 400);
+  const client = await createSupabaseServerClient();
+  if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
+  const user = await verifiedUser(client);
+  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  const input = parsed.data;
+  if (input.action === 'start') {
+    const result = await client.rpc('create_direct_conversation', { _other: input.other_user_id });
+    if (result.error) return apiError('Bu kişiyle güvenli konuşma başlatılamadı. Yalnızca aktif hoca/talebe bağlantınızla yazışabilirsiniz.', 403);
+    return json({ conversation_id: result.data });
   }
-  if (p.action === 'send') {
-    const x = await c.rpc('send_direct_message', { _conversation: p.conversation_id, _body: p.body, _kind: p.kind });
-    if (x.error) return apiError('Mesaj gönderilemedi.', 403);
-    return json({ message: x.data }, 201);
+  if (input.action === 'send') {
+    const result = await client.rpc('send_direct_message', { _conversation: input.conversation_id, _body: input.body, _kind: 'text' });
+    if (result.error) return apiError(result.error.message?.includes('connection ended') ? 'Bağlantı sona erdiği için bu konuşmaya yeni mesaj yazılamaz.' : 'Mesaj gönderilemedi.', 403);
+    return json({ message: result.data }, 201);
   }
-  const x = await c.rpc('mark_conversation_read', { _conversation: p.conversation_id });
-  if (x.error) return apiError('Okundu bilgisi güncellenemedi.', 403);
-  return json({ updated: x.data });
+  if (input.action === 'attach') {
+    if (!input.path.startsWith(`${user.id}/`)) return apiError('Dosya size ait değil.', 403);
+    const result = await client.rpc('send_direct_attachment', { _conversation: input.conversation_id, _path: input.path, _kind: input.kind, _file_name: input.file_name });
+    if (result.error) return apiError(result.error.message?.includes('connection ended') ? 'Bağlantı sona erdiği için bu konuşmaya dosya gönderilemez.' : 'Dosya gönderilemedi.', 403);
+    return json({ message: result.data }, 201);
+  }
+  const result = await client.rpc('mark_conversation_read', { _conversation: input.conversation_id });
+  if (result.error) return apiError('Okundu bilgisi güncellenemedi.', 403);
+  return json({ updated: result.data });
 }

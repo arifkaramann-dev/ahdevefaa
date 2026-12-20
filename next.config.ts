@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   output: 'standalone',
-  allowedDevOrigins: ['127.0.0.1', '8328-iegnngv7m09inspz38cxs-9c971288.sg2.manus.computer'],
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: [

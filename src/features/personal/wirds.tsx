@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/providers';
 import { useMemo, useState } from 'react';
 import { BookHeart, CalendarDays, ChevronLeft, ChevronRight, CirclePlus, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import type { Wird, WirdLog, WorkspaceData } from '@/lib/types';
@@ -33,11 +34,11 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
   }), [data.wirdLogs, data.wirds, report.end, report.start, reportPeriod]);
 
   const removeWird = async (wird: Wird) => {
-    if (!window.confirm(`“${wird.name}” virdini silmek istiyor musunuz?`)) return;
+    if (!await confirmDialog(`“${wird.name}” virdini silmek istiyor musunuz?`)) return;
     await mutate('wirds', 'DELETE', {}, wird.id);
   };
   const removeWirdLog = async (log: WirdLog) => {
-    if (!window.confirm('Bu vird miktar kaydını silmek istiyor musunuz?')) return;
+    if (!await confirmDialog('Bu vird miktar kaydını silmek istiyor musunuz?')) return;
     await mutate('wird_logs', 'DELETE', {}, log.id);
   };
   return <div className="personal-content-stack">
