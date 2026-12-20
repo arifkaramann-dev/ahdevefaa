@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, CalendarDays, ChevronRight, Feather, GraduationCap, HeartHandshake, Home, Library, LockKeyhole, Menu, MessageCircle, Moon, ShieldCheck, Sprout, UserRound, X } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { NotificationsButton } from '@/features/messaging';
+import { ThemePicker } from '@/components/theme-picker';
 
 export const NAVIGATION = [
   { href: '/dergah', title: 'Dergâh', icon: Home },
@@ -46,7 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav className="main-navigation" aria-label="Ana menü">{NAVIGATION.map(({ href, title, icon: Icon }) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`nav-link ${isActive(href) ? 'active' : ''}`} aria-current={isActive(href) ? 'page' : undefined}>
         <Icon size={19} strokeWidth={1.6} /><span>{title}</span>{isActive(href) && <span className="nav-active-dot" />}
       </Link>)}{session.user && session.role === 'admin' && <Link href="/admin" onClick={() => setMenuOpen(false)} className={`nav-link ${path === '/admin' ? 'active' : ''}`} aria-current={path === '/admin' ? 'page' : undefined}><ShieldCheck size={19} strokeWidth={1.6} /><span>Yönetim</span></Link>}</nav>
-      <div className="sidebar-bottom">
+      <div className="sidebar-bottom"><ThemePicker compact />
         <div className="sidebar-thought"><span className="small-gold-line" /><p>Birbirimizin yükünü<br />hafifletmek için buradayız.</p><span>Yanlışlıktan değil, yalnızlıktan.</span></div>
         <Link href={session.user ? '/profile' : '/login'} className="sidebar-user"><span className="avatar-initial">{session.profile?.full_name?.charAt(0) || 'V'}</span><div><strong>{session.profile?.full_name || (session.user ? 'Yol arkadaşımız' : 'Bir yol arkadaşlığı')}</strong><small>{session.user ? ROLES[session.role] : 'Giriş yap veya aramıza katıl'}</small></div><ChevronRight size={15} /></Link>
       </div>
@@ -59,6 +60,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main id="main-content" className="page-container">{children}</main>
       <footer className="app-footer"><span>Ahde Vefa · Gönülden gönüle bir yol</span><div><Link href="/privacy">Mahremiyet</Link><Link href="/roadmap">Geliştirme aşamaları</Link></div></footer>
     </div>
-    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[3], NAVIGATION[4]].map(({ href, title, icon: Icon }) => <Link key={href} href={href} className={isActive(href) ? 'active' : ''} aria-current={isActive(href) ? 'page' : undefined}><Icon size={21} strokeWidth={1.7} /><span>{title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Diğer</span></button></nav>
+    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[2], NAVIGATION[3], NAVIGATION[4]].map(({ href, title, icon: Icon }) => <Link key={href} href={href} className={isActive(href) ? 'active' : ''} aria-current={isActive(href) ? 'page' : undefined}><Icon size={21} strokeWidth={1.7} /><span>{title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Diğer</span></button></nav>
   </div>;
 }

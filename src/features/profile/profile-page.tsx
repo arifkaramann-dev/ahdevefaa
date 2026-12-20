@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ArrowRight, Download, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { NotificationPreferences } from '@/features/messaging';
+import { ThemePicker } from '@/components/theme-picker';
 import { BlockedUsers } from '@/features/social';
 
 export function ProfilePage() {
@@ -36,6 +37,7 @@ export function ProfilePage() {
         <button className="button" disabled={busy || !session.schemaReady}>{busy ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}</button>
       </form><form style={{ borderTop: '1px solid var(--border)', marginTop: 25, paddingTop: 24 }} onSubmit={e => { e.preventDefault(); const file = (new FormData(e.currentTarget)).get('file'); if (!(file instanceof File) || !file.size) { notify('Lütfen bir fotoğraf seçin.'); return; } if (file.size > 2 * 1024 * 1024) { notify('Fotoğraf 2 MB’tan küçük olmalı.'); return; } void perform(async () => { const form = new FormData(); form.set('file', file); const res = await fetch('/api/avatar', { method: 'POST', headers: { 'X-Ahde-Request': '1' }, body: form, credentials: 'include' }); const result = await res.json(); if (!res.ok) throw new Error(result.error || 'Fotoğraf yüklenemedi.'); setAvatarVersion(v => v + 1); }, 'Profil fotoğrafınız güncellendi.'); }}><div className="field"><label htmlFor="photo">Profil fotoğrafı <span className="muted">(isteğe bağlı)</span></label><input id="photo" name="file" type="file" accept="image/jpeg,image/png,image/webp" required /><small>JPG, PNG veya WebP · En fazla 2 MB. Özel depolamada tutulur.</small></div><button className="button secondary" disabled={busy || !session.schemaReady}>Fotoğrafı yükle</button></form></section>
       <aside>
+        <section className="card profile-action-card"><h2>Görünüm</h2><p className="muted">Uygulamanın görünümünü seçin. Seçiminiz bu cihazda saklanır.</p><ThemePicker /></section>
         <NotificationPreferences />
         <BlockedUsers />
         <section className="card profile-action-card"><ShieldCheck size={23} strokeWidth={1.3} color="#8c9473" /><h2 style={{ marginTop: 12 }}>Yol arkadaşlığın.</h2><p>{session.role === 'member' ? 'Kayıt olduğunuzda üye olarak başlarsınız. Bir hocanın bağlantınızı onaylamasıyla kişisel derviş odası açılır.' : 'Kişisel odanızdaki kayıtlar size aittir. Hoca paylaşım izinlerini ilgili defterinizden yönetebilirsiniz.'}</p><Link href={session.role === 'member' ? '/teacher' : '/journey'} className="button secondary">{session.role === 'member' ? 'Hoca bağlantısı hakkında' : 'Kişisel odama git'}<ArrowRight size={15} /></Link><p style={{ fontSize: 10, marginTop: 13, marginBottom: 0 }}>Hoca ve yönetici rolleri kendi kendine seçilemez.</p></section>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/components/providers';
 import { AppShell } from '@/components/layout/app-shell';
 import { PwaRegistration } from '@/components/pwa-registration';
+import { THEME_BOOT_SCRIPT } from '@/components/theme-picker';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,5 +15,5 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#173d32' };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="tr"><body><Providers><PwaRegistration /><AppShell>{children}</AppShell></Providers></body></html>;
+  return <html lang="tr" data-theme="dergah" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} /></head><body><Providers><PwaRegistration /><AppShell>{children}</AppShell></Providers></body></html>;
 }
