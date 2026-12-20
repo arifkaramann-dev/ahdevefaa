@@ -5,7 +5,8 @@ import { PersonalPage } from '@/features/personal';
 import { PrivacyPage, RoadmapPage, RulesPage } from '@/features/info/info-pages';
 import { TeacherPage, AdminPage } from '@/features/teacher';
 import { SocialPage } from '@/features/social';
-import { MessagesPage, NotificationsPage } from '@/features/messaging';
+import { NotificationsPage } from '@/features/messaging';
+import { CommunityHub } from '@/features/community';
 import { ContentPage, LettersPage } from '@/features/content';
 import { UnifiedJourneyPage } from '@/features/personal/UnifiedJourneyPage';
 import { MektepPage } from '@/features/mektep';
@@ -30,10 +31,10 @@ export default async function Page({ params }: { params: Promise<{ section: stri
     return <PersonalPage section={section as 'journey' | 'wirds' | 'books' | 'lessons' | 'dreams' | 'reflections'} />;
   }
   if (section === 'dergah') return <SocialPage area="dergah" />;
-  if (section === 'community') return <SocialPage area="community" />;
+  if (section === 'community') return <CommunityHub initialTab="feed" />;
   if (section === 'teacher') return <TeacherPage />;
   if (section === 'admin') return <AdminPage />;
-  if (section === 'messages') return <MessagesPage />;
+  if (section === 'messages') return <CommunityHub initialTab="messages" />;
   if (section === 'notifications') return <NotificationsPage />;
   if (section === 'conversations') return <ContentPage section="lessons" />;
   if (section === 'library') return <ContentPage section="library" />;

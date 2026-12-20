@@ -101,9 +101,14 @@ function AttachmentView({ attachment, own }: { attachment: Attachment | undefine
 type Relation = 'hoca' | 'talebe' | 'arkadas' | 'yoldas';
 const RELATION_LABEL: Record<Relation, string> = { hoca: 'Hocam', talebe: 'Talebem', arkadas: 'Arkadaşım', yoldas: 'Aynı halkadan' };
 
-export function MessagesPage() {
+type MessagesTab = 'messages' | 'friends';
+
+export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange, online }: { embedded?: boolean; tab?: MessagesTab; onTabChange?: (tab: MessagesTab) => void; online?: ReadonlySet<string> }) {
   const { session, notify, confirm, prompt } = useWorkspace();
-  const [tab, setTab] = useState<'messages' | 'friends'>('messages');
+  const [ownTab, setOwnTab] = useState<MessagesTab>('messages');
+  const tab = controlledTab ?? ownTab;
+  const setTab = useCallback((next: MessagesTab) => { setOwnTab(next); onTabChange?.(next); }, [onTabChange]);
+  const isOnline = (id: string) => Boolean(online?.has(id));
   const [inbox, setInbox] = useState<Inbox>({ conversations: [], messages: [], attachments: [], contacts: [] });
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -122,9 +127,10 @@ export function MessagesPage() {
   // Deep links from notifications: /messages?c=<conversation> or ?tab=friends.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('tab') === 'friends') setTab('friends');
+    if (!embedded && params.get('tab') === 'friends') setTab('friends');
     const conversation = params.get('c');
     if (conversation) setActiveId(conversation);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const load = useCallback(async () => {
@@ -243,34 +249,36 @@ export function MessagesPage() {
 
   const totalUnread = inbox.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
   const newContacts = inbox.contacts.filter((contact) => !contact.hasConversation);
-  return <section className="readable-page" style={{ maxWidth: 1080 }}>
-    <div className="eyebrow">YOL ARKADAŞLIĞI</div>
-    <h1>Mesajlarım.</h1>
-    <p>Hocanla, talebelerinle, arkadaşlarınla ve aynı hocanın talebeleriyle yazışabilir; birlikte bir halka kurabilirsin. Mesajlar yalnızca konuşmadaki kişilere görünür.</p>
+  return <section className={embedded ? undefined : 'readable-page'} style={embedded ? undefined : { maxWidth: 1080 }}>
+    {!embedded && <>
+      <div className="eyebrow">YOL ARKADAŞLIĞI</div>
+      <h1>Mesajlarım.</h1>
+      <p>Hocanla, talebelerinle, arkadaşlarınla ve aynı hocanın talebeleriyle yazışabilir; birlikte bir halka kurabilirsin. Mesajlar yalnızca konuşmadaki kişilere görünür.</p>
+    </>}
     {error && <div className="form-error" role="alert">{error}</div>}
-    <div className="chip-row" role="tablist">
+    {!embedded && <div className="chip-row" role="tablist">
       <button type="button" role="tab" className="chip" aria-selected={tab === 'messages'} onClick={() => setTab('messages')}>Konuşmalar{totalUnread ? ` (${totalUnread})` : ''}</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'friends'} onClick={() => setTab('friends')}>Arkadaşlar</button>
-    </div>
+    </div>}
 
-    {tab === 'friends' ? <FriendsPanel onMessage={(id) => void start(id)} /> : <div className={`messages-layout${active ? ' has-active' : ''}`}>
+    {tab === 'friends' ? <FriendsPanel onMessage={(id) => void start(id)} isOnline={isOnline} /> : <div className={`messages-layout${active ? ' has-active' : ''}`}>
       <aside className="conversation-list" aria-label="Konuşmalar">
         {inbox.contacts.length > 0 && <button type="button" className="button secondary small" onClick={() => setGroupDialog('create')}><Users size={14} />Yeni halka kur</button>}
         {inbox.conversations.map((conversation) => <button type="button" key={conversation.id} className={`conversation-item${conversation.id === activeId ? ' is-active' : ''}`} onClick={() => setActiveId(conversation.id)}>
-          <strong>{conversation.kind === 'group' && <Users size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />}{conversation.title}{conversation.unread > 0 && <span className="unread-dot" aria-label={`${conversation.unread} okunmamış`} />}</strong>
+          <strong>{conversation.kind === 'group' && <Users size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />}{conversation.title}{conversation.kind === 'direct' && isOnline(conversation.members[0]?.id ?? '') && <span className="online-dot" role="img" aria-label="çevrim içi" />}{conversation.unread > 0 && <span className="unread-dot" aria-label={`${conversation.unread} okunmamış`} />}</strong>
           <small>{conversation.kind === 'group' ? `${conversation.members.length + 1} kişi` : conversation.relation ? RELATION_LABEL[conversation.relation] : 'Yazışma kapalı'} · {timeLabel(conversation.updated_at)}</small>
         </button>)}
         {newContacts.length > 0 && <>
           <small className="muted" style={{ marginTop: 10 }}>Yeni konuşma başlat</small>
           {newContacts.map((contact) => <button type="button" key={contact.id} className="conversation-item" onClick={() => void start(contact.id)}>
-            <strong>{contact.name}</strong><small>{RELATION_LABEL[contact.relation]} · yazışmaya başla</small>
+            <strong>{contact.name}{isOnline(contact.id) && <span className="online-dot" role="img" aria-label="çevrim içi" />}</strong><small>{RELATION_LABEL[contact.relation]} · yazışmaya başla</small>
           </button>)}
         </>}
         {loaded && !inbox.conversations.length && !inbox.contacts.length && <div className="empty-state">Henüz yazışabileceğin kimse yok. <button type="button" className="text-link" onClick={() => setTab('friends')}>Arkadaş ekle</button> ya da <Link href="/teacher" className="text-link">bir hocaya bağlan</Link>.</div>}
       </aside>
       {active ? <div className="thread">
         <div className="thread-header">
-          <div className="row"><button type="button" className="icon-button mobile-only" aria-label="Konuşmalara dön" onClick={() => setActiveId(null)}><ArrowLeft size={17} /></button><strong>{active.title}</strong></div>
+          <div className="row"><button type="button" className="icon-button mobile-only" aria-label="Konuşmalara dön" onClick={() => setActiveId(null)}><ArrowLeft size={17} /></button><strong>{active.title}</strong>{active.kind === 'direct' && isOnline(active.members[0]?.id ?? '') && <small className="muted">çevrim içi</small>}</div>
           {active.kind === 'group'
             ? <button type="button" className="button secondary small" onClick={() => setShowMembers(!showMembers)}><Users size={14} />{active.members.length + 1} kişi</button>
             : active.relation && <span className="tag">{RELATION_LABEL[active.relation]}</span>}
@@ -352,7 +360,7 @@ function GroupDialog({ mode, contacts, onClose, onSubmit }: { mode: 'create' | '
 type FriendPerson = { id: string; name: string; username: string };
 type FriendsData = { friends: FriendPerson[]; incoming: Array<FriendPerson & { request_id: string }>; outgoing: Array<FriendPerson & { request_id: string }>; results: Array<FriendPerson & { bio: string; status: 'none' | 'incoming' | 'outgoing' | 'accepted' | 'declined' }> };
 
-function FriendsPanel({ onMessage }: { onMessage: (id: string) => void }) {
+function FriendsPanel({ onMessage, isOnline }: { onMessage: (id: string) => void; isOnline: (id: string) => boolean }) {
   const { notify, confirm } = useWorkspace();
   const [data, setData] = useState<FriendsData>({ friends: [], incoming: [], outgoing: [], results: [] });
   const [query, setQuery] = useState('');
@@ -397,7 +405,7 @@ function FriendsPanel({ onMessage }: { onMessage: (id: string) => void }) {
     <section className="card">
       <h2 style={{ fontSize: 24 }}>Arkadaşlarım ({data.friends.length})</h2>
       {data.friends.map((person) => <div className="row spread friend-row" key={person.id}>
-        <span><strong>{person.name}</strong>{person.username && <small className="muted"> @{person.username}</small>}</span>
+        <span><strong>{person.name}</strong>{isOnline(person.id) && <span className="online-dot" role="img" aria-label="çevrim içi" />}{person.username && <small className="muted"> @{person.username}</small>}</span>
         <span className="row" style={{ gap: 6 }}>
           <button className="button secondary small" onClick={() => onMessage(person.id)}><Send size={13} />Mesaj</button>
           <button className="button secondary small danger" aria-label={`${person.name} arkadaşlıktan çıkar`} onClick={async () => { if (await confirm({ title: 'Arkadaşlıktan çıkar', message: `${person.name} arkadaş listenden çıkarılacak. Aranızdaki konuşma yalnızca okunabilir kalır (aynı hocanın talebesiyseniz yazışmaya devam edebilirsiniz).`, confirmLabel: 'Çıkar', danger: true })) void act({ action: 'remove', user_id: person.id }, 'Arkadaşlıktan çıkarıldı.'); }}><UserMinus size={13} /></button>

@@ -272,3 +272,30 @@ describe('mektep', () => {
     expect(await q(S, `select * from public.mektep_answers`)).toHaveLength(0);
   });
 });
+
+describe('presence', () => {
+  const Y = '00000000-0000-0000-0000-0000000000d1';
+  const Z = '00000000-0000-0000-0000-0000000000e1';
+  const online = async (user: string) => (await q(user, `select id from public.online_contacts()`)).map((r) => r.id);
+  it('shows online status only to people one can message', async () => {
+    for (const id of [Y, Z, X]) await q(id, `select public.touch_presence()`);
+    // Y and Z are fellow dervishes of the same teacher; X is a stranger to them.
+    expect(await online(Y)).toContain(Z);
+    expect(await online(Z)).toContain(Y);
+    expect(await online(X)).not.toContain(Y);
+    expect(await online(Y)).not.toContain(X);
+  });
+  it('lets a member hide their status and keeps rows private', async () => {
+    await q(Z, `select public.set_presence_visibility(false)`);
+    expect(await online(Y)).not.toContain(Z);
+    await q(Z, `select public.set_presence_visibility(true)`);
+    expect(await online(Y)).toContain(Z);
+    expect(await q(Y, `select * from public.member_presence`)).toHaveLength(1);
+    await denied(Y, `update public.member_presence set last_seen_at = now()`);
+    await denied(null, `select public.touch_presence()`);
+  });
+  it('drops members not seen for five minutes', async () => {
+    await db.exec(`reset role; update public.member_presence set last_seen_at = now() - interval '10 minutes' where user_id = '${Z}'`);
+    expect(await online(Y)).not.toContain(Z);
+  });
+});
