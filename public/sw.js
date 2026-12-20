@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'ahde-vefa-static-v2';
+const STATIC_CACHE = 'ahde-vefa-static-v3';
 const SAFE_ASSETS = ['/offline.html', '/mark.svg', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(STATIC_CACHE).then(cache => cache.addAll(SAFE_ASSETS)));

@@ -100,10 +100,10 @@ function MektepOverview() {
   const waiting = data.lessons.length - published;
 
   return <section className="readable-page" style={{ maxWidth: 980 }}>
-    <div className="eyebrow"><span />AHDE VEFA MEKTEBİ</div>
+    <div className="eyebrow"><span />BİRLİKTE OKUYALIM</div>
     <h1>Mektep.</h1>
-    <p>{data.subtitle}. Şeriat, tarikat, hakikat, marifet ile imar ve maişet alanlarında beş mektep. Her derste bir anlatım, ayet ve hadis çalışması, bir uygulama ve kendine sorulacak sorular var. Dilediğin dersten başlayabilirsin; önerilen sıra aşağıdaki gibidir.</p>
-    {data.principle && <blockquote className="mektep-principle">{data.principle}</blockquote>}
+    <p>Burada dersler bir kürsüden verilmez; birlikte okunur, birlikte düşünülür, birlikte yaşanmaya çalışılır. {data.subtitle}: şeriat, tarikat, hakikat, marifet ile imar ve maişet alanlarında beş mektep. Her derste bir anlatım, ayet ve hadis çalışması, bir uygulama ve kendine sorulacak sorular var. Dilediğin dersten başlayabilirsin; önerilen sıra aşağıdaki gibidir.</p>
+    <blockquote className="mektep-principle">Maksat öğretmek değil, beraber öğrenmek. Her ders bir sohbetin, bir sorunun, bir uygulamanın başlangıcıdır.</blockquote>
     {!data.schemaReady && <div className="schema-alert">Mektep veritabanı henüz hazır değil; kısa süre içinde açılacak.</div>}
     {data.reviewer && waiting > 0 && <div className="schema-alert"><ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> İnceleyici olarak {waiting} dersi görebiliyorsunuz. Bu dersler onayınız olmadan üyelere açılmaz: dersi açın, yayınlama kontrolünü yapın ve onaylayın.</div>}
     {!data.reviewer && published === 0 && <div className="empty-state" style={{ marginTop: 18 }}>Dersler yayınlanmadan önce alanında yetkin bir hoca tarafından inceleniyor; ayet ve hadis kaynakları tek tek kontrol ediliyor. Onaylanan dersler burada açılacak.</div>}

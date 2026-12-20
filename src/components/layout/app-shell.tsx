@@ -7,10 +7,10 @@ import { ChevronRight, GraduationCap, HeartHandshake, Home, LockKeyhole, Menu, M
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { NotificationsButton } from '@/features/messaging';
 import { ThemePicker } from '@/components/theme-picker';
-import { Semse } from '@/components/brand/semse';
+import { Logo } from '@/components/brand/semse';
 
 export const NAVIGATION = [
-  { href: '/dergah', title: 'Dergâh', icon: Home },
+  { href: '/dergah', title: 'Dergâh akışı', short: 'Akış', icon: Home },
   { href: '/conversations', title: 'Sohbetler', icon: MessageCircle },
   { href: '/mektep', title: 'Mektep', icon: GraduationCap },
   { href: '/journey', title: 'Yolculuğum', icon: Sprout },
@@ -34,17 +34,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     document.addEventListener('visibilitychange', ping);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', ping); };
   }, [signedInId]);
-  const current = (path === '/messages' ? 'Kardeşlik' : NAVIGATION.find(n => n.href === path)?.title) || (path === '/login' ? 'Giriş yap' : path === '/register' ? 'Aramıza katıl' : path === '/admin' ? 'Yönetim' : path === '/notifications' ? 'Bildirimlerim' : path === '/' ? 'Giriş' : path === '/profile' ? 'Profilim' : 'Ahde Vefa');
+  const current = (path === '/messages' ? 'Kardeşlik' : NAVIGATION.find(n => n.href === path)?.title) || (path === '/login' ? 'Giriş yap' : path === '/register' ? 'Aramıza katıl' : path === '/admin' ? 'Yönetim' : path === '/notifications' ? 'Bildirimlerim' : path === '/' ? 'Ana sayfa' : path === '/profile' ? 'Profilim' : 'Ahde Vefa');
   const date = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">İçeriğe geç</a>
     {menuOpen && <button className="sidebar-backdrop" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat" />}
     <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`} aria-label="Ana menü">
       <Link href="/" className="brand" onClick={() => setMenuOpen(false)}>
-        <Semse size={30} />
+        <Logo size={40} />
         <div><strong>Ahde Vefa</strong><span>Dijital dergâh</span></div>
       </Link>
-      <p className="nav-eyebrow">Fihrist</p>
+      <p className="nav-eyebrow">Menü</p>
       <button className="close-menu icon-button" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat"><X size={21} /></button>
       <nav className="main-navigation" aria-label="Ana menü">{NAVIGATION.map(({ href, title, icon: Icon }, index) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`nav-link ${isActive(href) ? 'active' : ''}`} aria-current={isActive(href) ? 'page' : undefined}>
         <span className="nav-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span><Icon size={18} strokeWidth={1.5} /><span>{title}</span>
@@ -62,6 +62,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main id="main-content" className="page-container"><div key={path} className="page-enter">{children}</div></main>
       <footer className="app-footer"><span>Ahde Vefa · Gönülden gönüle bir yol</span><div><Link href="/privacy">Mahremiyet</Link><Link href="/roadmap">Geliştirme aşamaları</Link></div></footer>
     </div>
-    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[2], NAVIGATION[3], NAVIGATION[4]].map(({ href, title, icon: Icon }) => <Link key={href} href={href} className={isActive(href) ? 'active' : ''} aria-current={isActive(href) ? 'page' : undefined}><Icon size={21} strokeWidth={1.7} /><span>{title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Fihrist</span></button></nav>
+    <nav className="bottom-nav" aria-label="Mobil ana menü">{[NAVIGATION[0], NAVIGATION[2], NAVIGATION[3], NAVIGATION[4]].map(item => <Link key={item.href} href={item.href} className={isActive(item.href) ? 'active' : ''} aria-current={isActive(item.href) ? 'page' : undefined}><item.icon size={21} strokeWidth={1.7} /><span>{'short' in item ? item.short : item.title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Menü</span></button></nav>
   </div>;
 }

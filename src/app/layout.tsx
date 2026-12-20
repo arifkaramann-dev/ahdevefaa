@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: { default: 'Ahde Vefa — Dijital Dergâh', template: '%s | Ahde Vefa' },
   description: 'Yanlışlıktan değil, yalnızlıktan. Manevî yolculuğunuzu mahremiyetle sürdürdüğünüz, gönülden gönüle bir dijital dergâh.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/mark.svg', apple: '/icon-192.png' },
+  icons: { icon: '/mark.svg', apple: '/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'Ahde Vefa', statusBarStyle: 'default' },
   robots: { index: false, follow: false },
 };

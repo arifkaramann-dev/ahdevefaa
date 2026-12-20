@@ -30,3 +30,11 @@ export function EntrancePlate() {
     <line x1="0" x2="360" y1="446.5" y2="446.5" stroke="var(--ink)" strokeOpacity=".2" />
   </svg>;
 }
+
+/** Program logo: two pointed arches side by side inside a şemse — companions entering the same dergâh. */
+export function Logo({ size = 34, className = '' }: { size?: number; className?: string }) {
+  return <svg className={`logo ${className}`} width={size} height={size} viewBox="24 24 80 80" aria-hidden="true" fill="none" strokeLinejoin="round">
+    <g stroke="var(--logo-star, #c9a96e)" strokeWidth="3"><rect x="31" y="31" width="66" height="66" /><rect x="31" y="31" width="66" height="66" transform="rotate(45 64 64)" /></g>
+    <g stroke="var(--logo-arch, currentColor)" strokeWidth="3.2" strokeLinecap="round"><path d="M43 85V67c0-8 6-14 9-19 3 5 9 11 9 19v18M67 85V67c0-8 6-14 9-19 3 5 9 11 9 19v18" /><path d="M38 85h52" /></g>
+  </svg>;
+}

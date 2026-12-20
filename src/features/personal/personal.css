@@ -445,3 +445,11 @@
   .unified-journey-tabs button:nth-child(3) { border-left:0; }
   .unified-journey-tabs button:nth-child(n+3) { border-top:1px solid var(--line); }
 }
+.study-room-guest { margin-top:2rem; max-width:720px; }
+.study-room-guest > p { font-size:1.1rem; color:var(--ink-2); margin-bottom:1.25rem; }
+.study-room-guest ul { list-style:none; margin:0 0 1.75rem; padding:0; border-top:1px solid var(--ink); }
+.study-room-guest li { display:grid; grid-template-columns:28px 150px 1fr; align-items:center; gap:10px; padding:14px 0; border-bottom:1px solid var(--line); }
+.study-room-guest li svg { color:var(--accent-ink); }
+.study-room-guest li strong { font-family:var(--heading-font); font-weight:400; font-size:1.35rem; color:var(--heading-color); }
+.study-room-guest li span { color:var(--muted); }
+@media (max-width:560px) { .study-room-guest li { grid-template-columns:28px 1fr; } .study-room-guest li span { grid-column:2; } }

@@ -8,7 +8,7 @@ import { PRAYERS } from '@/lib/types';
 
 const PRINCIPLES = [
   ['Vefa', 'Verilen söze ve kurulan gönül bağına sadakat.'],
-  ['İlim', 'Doğru kaynaktan, acele etmeden öğrenmek.'],
+  ['İlim', 'Doğru kaynaktan, birlikte ve acele etmeden öğrenmek.'],
   ['İrfan', 'Bilgiyi hâle, hâli davranışa dönüştürmek.'],
   ['Edep', 'Söze, kişiye ve yola gösterilen özen.'],
   ['Muhabbet', 'Karşılık beklemeyen, samimi yakınlık.'],
@@ -46,23 +46,32 @@ export function HomePage() {
     <section className="entrance" aria-labelledby="entrance-title">
       <aside className="entrance-margin" aria-label="Bugün">
         <span className="folio-number">01</span>
-        <span className="margin-label">Giriş</span>
+        <span className="margin-label">Hoş geldin</span>
         <p className="margin-date">{gregorian}{hijri && <><br /><span>{hijri}</span></>}</p>
       </aside>
       <div className="entrance-text">
-        <p className="entrance-kicker">{firstName ? `Hoş geldin, ${firstName}.` : 'Ahde Vefa · Dijital dergâh'}</p>
+        <p className="entrance-kicker">{firstName ? `Hoş geldin, ${firstName}.` : 'Ahde Vefa · Gönülden gönüle bir dergâh'}</p>
         <h1 id="entrance-title"><span className="line-quiet">Başımıza ne geldiyse</span><span className="line-strong">yanlışlıkla değil,</span><em>yalnızlıkla geldi.</em></h1>
         <div className="entrance-body">
-          <p>Ahde Vefa; ilim, edep ve muhabbetle yürümek isteyenlerin buluştuğu bir mekteptir. Burada kimse puanlanmaz, kimse yarışmaz. Herkes kendi hâliyle, bir yol arkadaşının yanında ilerler.</p>
+          <p>Ahde Vefa; ilim, edep ve muhabbetle yürümek isteyenlerin buluştuğu bir dergâhtır. Burada kimse kimseye yukarıdan ders vermez; <strong>birlikte öğreniriz.</strong> Kimse puanlanmaz, kimse yarışmaz. Herkes kendi hâliyle, bir yol arkadaşının yanında ilerler.</p>
           <div className="entrance-actions">
             <Link href={primary.href} className="button">{primary.label}<ArrowRight size={17} /></Link>
-            <a href="#bugun" className="text-link">Önce biraz soluklan <ArrowDown size={15} /></a>
+            {session.user ? <a href="#bugun" className="text-link">Önce biraz soluklan <ArrowDown size={15} /></a> : <Link href="/login" className="text-link">Hesabım var, giriş yap</Link>}
           </div>
         </div>
       </div>
       <figure className="entrance-figure"><EntrancePlate /><figcaption>Levha I — Kemer, pencere ve şemse.</figcaption></figure>
     </section>
 
+    {!session.user && <section className="first-steps" aria-labelledby="first-steps-title">
+      <header className="folio"><h2 id="first-steps-title">İlk kez mi geldin?</h2><span className="folio-rule" /></header>
+      <ol className="first-steps-list">
+        <li><span className="step-number">1</span><div><h3>Aramıza katıl</h3><p>Bir e-posta ve şifreyle hesabını aç. Adını istediğin gibi yazabilirsin.</p></div></li>
+        <li><span className="step-number">2</span><div><h3>Kendi defterini tut</h3><p>Hâlini, virdini, rüyalarını ve muhasebeni yaz. Bu kayıtları senden başka kimse göremez.</p></div></li>
+        <li><span className="step-number">3</span><div><h3>Yol arkadaşlarınla buluş</h3><p>Kardeşlik'te arkadaş edin, sohbetlere kulak ver, dilersen bir hocaya bağlan.</p></div></li>
+      </ol>
+      <div className="first-steps-actions"><Link href="/register" className="button">Hesap aç <ArrowRight size={17} /></Link><Link href="/dergah" className="text-link">Önce hesapsız göz at</Link></div>
+    </section>}
     <section className="principles" aria-labelledby="principles-title">
       <header className="folio"><span className="folio-number">02</span><h2 id="principles-title">Sekiz ilke</h2><span className="folio-rule" /></header>
       <ol className="principles-list">{PRINCIPLES.map(([name, text], i) => <li key={name}><span className="principle-number">{roman[i]}</span><strong>{name}</strong><p>{text}</p></li>)}</ol>
@@ -105,7 +114,7 @@ export function HomePage() {
         <nav className="gathering-links" aria-label="Topluluk alanları">
           <Link href="/dergah"><strong>Dergâh</strong><span>Herkese açık paylaşımlar</span></Link>
           <Link href="/conversations"><strong>Sohbetler</strong><span>Hocaların yayınladığı dersler</span></Link>
-          <Link href="/mektep"><strong>Mektep</strong><span>Sırayla ilerlenen temel dersler</span></Link>
+          <Link href="/mektep"><strong>Mektep</strong><span>Birlikte okuduğumuz temel dersler</span></Link>
           <Link href="/events"><strong>Buluşmalar</strong><span>Yüz yüze ve çevrim içi meclisler</span></Link>
           <Link href="/letters"><strong>Mektuplar</strong><span>Geleceğe ya da bir dosta</span></Link>
           <Link href="/community"><strong>Kardeşlik</strong><span>Arkadaşlar, halkalar ve mesajlar</span></Link>

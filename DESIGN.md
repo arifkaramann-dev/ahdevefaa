@@ -2,7 +2,7 @@
 
 > "Başımıza ne geldiyse yanlışlıkla değil, yalnızlıkla geldi."
 
-Ahde Vefa bir sosyal ağ değil, özenle düzenlenmiş bir **dijital mekteptir**. Arayüz bir yazma eserin
+Ahde Vefa bir sosyal ağ değil, **birlikte öğrenmek için buluşulan bir dijital dergâhtır**. Kimse kimseye yukarıdan ders vermez; yol arkadaşları yan yana öğrenir. Arayüz bir yazma eserin
 sayfası, bir avlunun düzeni gibi kurulur: sakin, ölçülü, okunaklı. Süs değil **düzen** konuşur.
 
 ## 1. Görsel kimlik — "Mürekkep ve Taş"
