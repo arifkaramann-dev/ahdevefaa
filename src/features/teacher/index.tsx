@@ -175,7 +175,7 @@ export function AdminPage() {
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'reports' | 'requests' | 'users' | 'dev'>('reports');
+  const [tab, setTab] = useState<'reports' | 'requests' | 'users' | 'notifications' | 'dev'>('reports');
   const [busy, setBusy] = useState(false);
   async function load(search = query) {
     try {
@@ -209,9 +209,11 @@ export function AdminPage() {
       <button type="button" role="tab" className="chip" aria-selected={tab === 'reports'} onClick={() => setTab('reports')}>Şikâyetler ({openReports.length})</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'requests'} onClick={() => setTab('requests')}>Hoca başvuruları ({pendingRequests.length})</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'users'} onClick={() => setTab('users')}>Üyeler</button>
+      <button type="button" role="tab" className="chip" aria-selected={tab === 'notifications'} onClick={() => setTab('notifications')}>Duyuru ve özel günler</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'dev'} onClick={() => setTab('dev')}>Geliştirme</button>
     </div>
     {tab === 'dev' && <DevRequestsPanel />}
+    {tab === 'notifications' && <AnnouncementsPanel />}
 
     {tab === 'reports' && <section className="stack">
       {openReports.map((report) => <article className="card" key={report.id}>
@@ -262,6 +264,88 @@ const DEV_STATUS: Record<DevRequest['status'], { label: string; tone: string }> 
   failed: { label: 'Tamamlanamadı', tone: 'alert' },
   closed: { label: 'Kapatıldı', tone: '' },
 };
+
+type SpecialDay = { id: string; day: string; slot: 'morning' | 'evening'; title: string; message: string; enabled: boolean; sent_at: string | null };
+type SpecialDayDraft = { id: string | null; day: string; slot: 'morning' | 'evening'; title: string; message: string; enabled: boolean };
+
+function AnnouncementsPanel() {
+  const { notify, confirm } = useWorkspace();
+  const [days, setDays] = useState<SpecialDay[]>([]);
+  const [ready, setReady] = useState(true);
+  const [pushEnabled, setPushEnabled] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [draft, setDraft] = useState<SpecialDayDraft | null>(null);
+  async function load() {
+    try {
+      const result = await apiRequest('/api/admin', 'GET') as { special_days?: SpecialDay[]; special_days_ready?: boolean; push_enabled?: boolean };
+      setDays(result.special_days ?? []);
+      setReady(result.special_days_ready !== false);
+      setPushEnabled(result.push_enabled !== false);
+    } catch (error) { notify(error instanceof Error ? error.message : 'Özel günler yüklenemedi.'); }
+  }
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function act(payload: Record<string, unknown>, success: (result: unknown) => string) {
+    setBusy(true);
+    try {
+      const response = await apiRequest('/api/admin', 'POST', payload) as { result?: unknown };
+      notify(success(response.result));
+      await load();
+      return true;
+    } catch (error) { notify(error instanceof Error ? error.message : 'İşlem tamamlanamadı.'); return false; }
+    finally { setBusy(false); }
+  }
+  async function sendBroadcast(event: FormEvent) {
+    event.preventDefault();
+    if (!(await confirm({ title: 'Duyuruyu gönder', message: `“${title.trim()}” duyurusu tüm üyelere bildirim olarak gidecek. Gönderilen duyuru geri alınamaz.`, confirmLabel: 'Herkese gönder' }))) return;
+    if (await act({ action: 'broadcast', title, body }, (count) => `Duyuru ${Number(count) || 0} üyeye gönderildi.`)) { setTitle(''); setBody(''); }
+  }
+  const dateLabel = (day: string) => new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+  return <section className="stack">
+    {!pushEnabled && <div className="card"><p className="muted" style={{ margin: 0 }}>Telefon bildirimleri sunucuda henüz etkin değil; duyurular ve tebrikler şimdilik yalnızca uygulama içindeki zil simgesinde görünür.</p></div>}
+    <form className="card stack" onSubmit={(event) => void sendBroadcast(event)}>
+      <div><h2 style={{ marginTop: 0 }}>Herkese duyuru</h2><p className="muted">Bütün üyelere bildirim gider. “Duyurular” bildirimini kapatmış üyelere gönderilmez.</p></div>
+      <label className="field"><span>Başlık</span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required placeholder="Örneğin: Cuma akşamı sohbetimiz" /></label>
+      <label className="field"><span>Metin</span><textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={500} rows={3} placeholder="Kısa ve sakin bir duyuru metni" /></label>
+      <div><button className="button" disabled={busy || !title.trim()}>Duyuruyu gönder</button></div>
+    </form>
+    <section className="card stack">
+      <div className="row spread">
+        <div><h2 style={{ marginTop: 0 }}>Mübarek gün ve gece tebrikleri</h2><p className="muted">Listelenen günlerde tüm üyelere tebrik bildirimi gider: kandil ve gece tebrikleri saat 16.00’dan, bayram ve gündüz tebrikleri 07.00’dan sonra (Türkiye saati).</p></div>
+        <div className="row">
+          <button type="button" className="button secondary small" disabled={busy || !ready} onClick={() => void act({ action: 'suggestSpecialDays' }, (count) => Number(count) ? `${Number(count)} gün eklendi. Tarihleri Diyanet takvimiyle karşılaştırın.` : 'Eklenecek yeni gün bulunamadı.')}>Önümüzdeki yılın günlerini ekle</button>
+          <button type="button" className="button small" disabled={busy || !ready} onClick={() => setDraft({ id: null, day: new Date().toISOString().slice(0, 10), slot: 'evening', title: '', message: '', enabled: true })}><CirclePlus size={14} /> Yeni gün</button>
+        </div>
+      </div>
+      {!ready && <p className="muted">Bu bölüm için veritabanı güncellemesi henüz uygulanmamış.</p>}
+      {ready && <p className="muted" style={{ fontSize: 13 }}>Önerilen tarihler Ümmü’l-Kurâ hicrî takviminden hesaplanır; Diyanet takvimi bazen bir gün farklıdır. Göndermeden önce tarihleri kontrol edip gerekirse düzenleyin.</p>}
+      {days.map((day) => <article className="roadmap-row" key={day.id} style={{ opacity: day.enabled ? 1 : 0.6 }}>
+        <div style={{ flex: 1 }}>
+          <div className="row"><strong>{day.title}</strong><span className="tag">{day.slot === 'evening' ? 'Akşam · gece' : 'Sabah · gündüz'}</span>{day.sent_at ? <span className="tag gold">Gönderildi</span> : !day.enabled ? <span className="tag">Kapalı</span> : null}</div>
+          <small className="muted">{dateLabel(day.day)}</small>
+          <p style={{ margin: '6px 0 0' }}>{day.message}</p>
+        </div>
+        <div className="row" style={{ gap: 2 }}>
+          <button type="button" className="icon-button" aria-label="Düzenle" disabled={busy} onClick={() => setDraft({ id: day.id, day: day.day, slot: day.slot, title: day.title, message: day.message, enabled: day.enabled })}><Pencil size={14} /></button>
+          <button type="button" className="icon-button" aria-label="Sil" disabled={busy} onClick={async () => { if (await confirm({ title: 'Özel günü sil', message: `“${day.title}” listeden kaldırılacak.`, confirmLabel: 'Sil', danger: true })) void act({ action: 'deleteSpecialDay', id: day.id }, () => 'Silindi.'); }}><Trash2 size={14} /></button>
+        </div>
+      </article>)}
+      {ready && !days.length && <div className="empty-state">Henüz özel gün eklenmedi. “Önümüzdeki yılın günlerini ekle” ile kandil ve bayramları tek seferde ekleyebilirsiniz.</div>}
+    </section>
+    {draft && <div className="dialog-backdrop" role="presentation" onClick={() => !busy && setDraft(null)}>
+      <form className="dialog stack" role="dialog" aria-modal="true" aria-label="Özel gün" onClick={(event) => event.stopPropagation()} onSubmit={async (event) => { event.preventDefault(); if (await act({ action: 'saveSpecialDay', ...draft }, () => 'Kaydedildi.')) setDraft(null); }}>
+        <div className="row spread"><h2 style={{ margin: 0 }}>{draft.id ? 'Özel günü düzenle' : 'Yeni özel gün'}</h2><button type="button" className="icon-button" aria-label="Kapat" onClick={() => setDraft(null)}><X size={16} /></button></div>
+        <label className="field"><span>Ad</span><input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} maxLength={120} required placeholder="Örneğin: Berat Kandili 1448" /></label>
+        <label className="field"><span>Tarih</span><input type="date" value={draft.day} onChange={(event) => setDraft({ ...draft, day: event.target.value })} required /></label>
+        <label className="field"><span>Gönderim zamanı</span><select value={draft.slot} onChange={(event) => setDraft({ ...draft, slot: event.target.value as 'morning' | 'evening' })}><option value="evening">Akşam (kandil, gece) · 16.00’dan sonra</option><option value="morning">Sabah (bayram, gündüz) · 07.00’dan sonra</option></select></label>
+        <label className="field"><span>Tebrik metni</span><textarea value={draft.message} onChange={(event) => setDraft({ ...draft, message: event.target.value })} maxLength={500} rows={4} required /></label>
+        <label className="check-label"><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} /><span>Bu tebrik gönderilsin</span></label>
+        <div className="row"><button className="button" disabled={busy}>Kaydet</button><button type="button" className="button secondary" onClick={() => setDraft(null)}>Vazgeç</button></div>
+      </form>
+    </div>}
+  </section>;
+}
 
 function DevRequestsPanel() {
   const { notify, confirm } = useWorkspace();

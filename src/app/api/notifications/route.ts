@@ -1,9 +1,10 @@
-import { NextRequest } from 'next/server';
+import { after, NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { verifiedUser } from '@/lib/server/auth';
 import { apiError, json, readJsonMutation } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
+import { dispatchPush } from '@/lib/server/push';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,8 @@ async function session() {
 }
 
 export async function GET(request: NextRequest) {
+  // Polling doubles as a sweep for anything a mutation did not push yet.
+  after(() => dispatchPush(20_000));
   const limited = rateLimit(request, 'notifications-read', 120, 60_000);
   if (limited) return limited;
   const auth = await session();

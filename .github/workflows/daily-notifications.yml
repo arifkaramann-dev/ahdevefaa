@@ -1,0 +1,31 @@
+name: Daily notifications
+
+# Sends due blessed-day greetings (and any pending phone notifications).
+# 04:30 UTC = 07:30 Türkiye (bayram, gündüz) · 13:30 UTC = 16:30 Türkiye (kandil, gece).
+on:
+  schedule:
+    - cron: '30 4 * * *'
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger dispatch
+        env:
+          PUSH_DISPATCH_SECRET: ${{ secrets.PUSH_DISPATCH_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://ahdevefaa.onrender.com' }}
+        run: |
+          if [ -z "$PUSH_DISPATCH_SECRET" ]; then echo "PUSH_DISPATCH_SECRET is not set; skipping."; exit 0; fi
+          # The free Render instance may be asleep; retry while it wakes up.
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl -s -o response.txt -w '%{http_code}' -m 90 -X POST "$APP_URL/api/push/dispatch" -H "X-Push-Secret: $PUSH_DISPATCH_SECRET" || true)
+            echo "attempt $attempt: HTTP $status"
+            if [ "$status" = "200" ]; then cat response.txt; exit 0; fi
+            sleep 30
+          done
+          exit 1

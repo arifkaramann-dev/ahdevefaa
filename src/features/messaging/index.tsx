@@ -57,7 +57,8 @@ const PREFERENCE_LABELS: Array<[string, string]> = [
   ['teacher_approval', 'Hoca başvurusu ve bağlantı haberleri'],
   ['comment', 'Paylaşımlarıma gelen yorumlar'],
   ['announcement', 'Duyurular'],
-  ['lesson', 'Yeni sohbet ve dersler'],
+  ['lesson', 'Yeni sohbet ve buluşmalar'],
+  ['special_day', 'Mübarek gün ve gece tebrikleri'],
 ];
 
 export function NotificationPreferences() {
@@ -84,10 +85,100 @@ export function NotificationPreferences() {
   }
   return <section className="card profile-action-card">
     <h2>Bildirim tercihleri</h2>
-    <p className="muted">Hangi durumlarda uygulama içinde haberdar edilmek istediğinizi seçin.</p>
+    <PushDeviceToggle />
+    <p className="muted">Hangi durumlarda haberdar edilmek istediğinizi seçin. Kapattığınız konular ne uygulamada ne telefonda bildirilir.</p>
     {PREFERENCE_LABELS.map(([key, label]) => <label className="check-label" style={{ margin: '10px 0', fontSize: 13 }} key={key}><input type="checkbox" checked={value[key] ?? true} onChange={(e) => setValue({ ...value, [key]: e.target.checked })} /><span>{label}</span></label>)}
     <button className="button secondary" disabled={busy} onClick={() => void save()}>{busy ? 'Kaydediliyor…' : 'Tercihleri kaydet'}</button>
   </section>;
+}
+
+function base64ToUint8(value: string) {
+  const padded = (value + '='.repeat((4 - (value.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(padded);
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+type PushState = 'loading' | 'unsupported' | 'ios-install' | 'server-off' | 'denied' | 'off' | 'on';
+
+/** Turns phone/desktop notifications on or off for this device. */
+export function PushDeviceToggle() {
+  const { notify } = useWorkspace();
+  const [state, setState] = useState<PushState>('loading');
+  const [publicKey, setPublicKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        if (!cancelled) setState(ios && !standalone ? 'ios-install' : 'unsupported');
+        return;
+      }
+      try {
+        const config = await fetch('/api/push', { cache: 'no-store' }).then((response) => response.json()) as { enabled: boolean; publicKey: string };
+        if (cancelled) return;
+        if (!config.enabled) { setState('server-off'); return; }
+        setPublicKey(config.publicKey);
+        if (Notification.permission === 'denied') { setState('denied'); return; }
+        const registration = await navigator.serviceWorker.ready;
+        const existing = await registration.pushManager.getSubscription();
+        if (!cancelled) setState(existing ? 'on' : 'off');
+      } catch {
+        if (!cancelled) setState('unsupported');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  async function enable() {
+    setBusy(true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') { setState(permission === 'denied' ? 'denied' : 'off'); return; }
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToUint8(publicKey) });
+      const json = subscription.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+      await apiRequest('/api/push', 'POST', { action: 'subscribe', endpoint: json.endpoint, keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth } });
+      setState('on');
+      await apiRequest('/api/push', 'POST', { action: 'test' });
+      notify('Bildirimler bu cihazda açıldı. Birkaç saniye içinde bir deneme bildirimi gelecek.');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Bildirimler açılamadı.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function disable() {
+    setBusy(true);
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        await apiRequest('/api/push', 'POST', { action: 'unsubscribe', endpoint: subscription.endpoint }).catch(() => undefined);
+        await subscription.unsubscribe();
+      }
+      setState('off');
+      notify('Bu cihazda telefon bildirimleri kapatıldı.');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Bildirimler kapatılamadı.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const text: Record<PushState, string> = {
+    loading: 'Bu cihazın bildirim durumu kontrol ediliyor…',
+    unsupported: 'Bu tarayıcı telefon bildirimlerini desteklemiyor. Uygulama içindeki zil simgesinden bildirimlerinizi görebilirsiniz.',
+    'ios-install': 'iPhone ve iPad’de bildirim almak için önce Safari’de Paylaş → “Ana Ekrana Ekle” ile Ahde Vefa’yı ana ekrana ekleyin, sonra oradan açıp bu düğmeye dokunun.',
+    'server-off': 'Telefon bildirimleri sunucuda henüz etkinleştirilmedi. Uygulama içi bildirimler çalışıyor.',
+    denied: 'Bu cihazda bildirim izni reddedilmiş. Açmak için tarayıcı veya telefon ayarlarından Ahde Vefa sitesine bildirim izni verin.',
+    off: 'Mesaj, vazife, yeni sohbet ve mübarek gün bildirimleri uygulama kapalıyken de bu cihaza gelsin.',
+    on: 'Bu cihaz bildirim alıyor.',
+  };
+  return <div className="push-device">
+    <div><strong>Bu cihazda telefon bildirimleri</strong><p className="muted">{text[state]}</p></div>
+    {state === 'off' && <button className="button" disabled={busy || !publicKey} onClick={() => void enable()}>{busy ? 'Açılıyor…' : 'Bildirimleri aç'}</button>}
+    {state === 'on' && <button className="button secondary" disabled={busy} onClick={() => void disable()}>{busy ? 'Kapatılıyor…' : 'Bu cihazda kapat'}</button>}
+  </div>;
 }
 
 function AttachmentView({ attachment, own }: { attachment: Attachment | undefined; own: boolean }) {
@@ -436,6 +527,7 @@ export function NotificationsPage() {
   return <section className="readable-page">
     <div className="eyebrow">HABERDAR OLMAK</div>
     <h1>Bildirimlerin.</h1>
+    <PushDeviceToggle />
     <div className="row" style={{ marginBottom: 16 }}>
       <button className="button secondary small" disabled={!unread.length} onClick={() => void update('PATCH', { readAll: true })}>Hepsini okundu işaretle</button>
       {items.some((item) => item.read_at) && <button className="button secondary small" onClick={() => void update('DELETE', { ids: items.filter((item) => item.read_at).map((item) => item.id).slice(0, 100) })}>Okunanları temizle</button>}

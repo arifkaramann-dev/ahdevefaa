@@ -1,9 +1,10 @@
-import { NextRequest } from 'next/server';
+import { after, NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { verifiedUser } from '@/lib/server/auth';
 import { apiError, json, readJsonMutation } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
+import { dispatchPush } from '@/lib/server/push';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,6 +104,7 @@ function rpcError(error: { message?: string } | null, fallback: string) {
 }
 
 export async function POST(request: NextRequest) {
+  after(() => dispatchPush());
   const limited = rateLimit(request, 'messages', 40, 60_000);
   if (limited) return limited;
   const body = await readJsonMutation(request, 16_000);

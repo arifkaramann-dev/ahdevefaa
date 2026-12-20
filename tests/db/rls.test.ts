@@ -272,3 +272,58 @@ describe('mektep', () => {
     expect(await q(S, `select * from public.mektep_answers`)).toHaveLength(0);
   });
 });
+
+describe('phone notifications, announcements and blessed days', () => {
+  const SECRET = 'x'.repeat(48);
+  const ENDPOINT = 'https://push.example.com/send/abc';
+
+  it('keeps device subscriptions private and only reachable with the dispatch secret', async () => {
+    await db.exec(`reset role; insert into private.push_config(id, secret_hash) values (1, encode(sha256(convert_to('${SECRET}', 'UTF8')), 'hex'));`);
+    await q(S, `select public.push_subscribe($1, $2, $3)`, [ENDPOINT, 'p'.repeat(40), 'a'.repeat(16)]);
+    expect(await q(S, `select endpoint from public.push_subscriptions`)).toHaveLength(1);
+    expect(await q(ADMIN, `select endpoint from public.push_subscriptions`)).toHaveLength(0);
+    await denied(null, `select public.push_subscribe($1, $2, $3)`, [ENDPOINT + 'x', 'p'.repeat(40), 'a'.repeat(16)]);
+    await denied(S, `insert into public.push_subscriptions(endpoint, user_id, p256dh, auth) values ($1, $2, $3, $4)`, [ENDPOINT + 'y', S, 'p'.repeat(40), 'a'.repeat(16)]);
+    await denied(null, `select public.push_run('wrong-secret-wrong-secret-wrong-secret')`);
+    await denied(S, `select public.push_run('wrong-secret-wrong-secret-wrong-secret')`);
+  });
+
+  it('delivers each new notification once, to subscribed devices only', async () => {
+    await q(null, `select public.push_run($1)`, [SECRET]); // drain earlier notifications
+    await q(S, `select public.push_test()`);
+    const [{ push_run: first }] = await q(null, `select public.push_run($1)`, [SECRET]);
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({ endpoint: ENDPOINT, title: 'Bildirimler açık', link: '/notifications' });
+    const [{ push_run: second }] = await q(null, `select public.push_run($1)`, [SECRET]);
+    expect(second).toHaveLength(0);
+    await q(null, `select public.push_remove_endpoint($1, $2)`, [SECRET, ENDPOINT]);
+    expect(await q(S, `select endpoint from public.push_subscriptions`)).toHaveLength(0);
+  });
+
+  it('lets only admins broadcast, and respects members who turned announcements off', async () => {
+    await denied(S, `select public.admin_broadcast('Duyuru', 'Metin', '')`);
+    await q(X, `update public.profiles set notification_preferences = '{"announcement": false}' where id = $1`, [X]);
+    const [{ admin_broadcast: count }] = await q(ADMIN, `select public.admin_broadcast('Cuma sohbeti', 'Akşam 21.00', '')`);
+    expect(count).toBeGreaterThanOrEqual(4);
+    expect(await q(S, `select title from public.notifications where kind = 'announcement'`)).toHaveLength(1);
+    expect(await q(X, `select title from public.notifications where kind = 'announcement'`)).toHaveLength(0);
+    await denied(ADMIN, `select public.admin_broadcast('Duyuru', 'Metin', 'https://evil.example')`);
+  });
+
+  it('sends a due greeting once and keeps the list admin-only', async () => {
+    await denied(S, `select public.admin_save_special_day(null, current_date, 'morning', 'Deneme', 'Mesaj', true)`);
+    await q(ADMIN, `select public.admin_save_special_day(null, (now() at time zone 'Europe/Istanbul')::date, 'morning', 'Bayram', 'Bayramınız mübarek olsun', true)`);
+    expect(await q(S, `select * from public.special_days`)).toHaveLength(0);
+    expect(await q(ADMIN, `select * from public.special_days`)).toHaveLength(1);
+    const morning = Number((await q(null, `select extract(hour from now() at time zone 'Europe/Istanbul') as h`))[0].h) >= 7;
+    await q(null, `select public.push_run($1)`, [SECRET]);
+    await q(null, `select public.push_run($1)`, [SECRET]);
+    expect(await q(S, `select title from public.notifications where kind = 'special_day'`)).toHaveLength(morning ? 1 : 0);
+  });
+
+  it('notifies members when a sohbet is published, except its author', async () => {
+    await q(T, `insert into public.lessons(teacher_id, title, body, is_published) values ($1, 'Sabır üzerine', 'Metin', true)`, [T]);
+    expect((await q(S, `select title from public.notifications where kind = 'lesson'`)).map((r) => r.title)).toContain('Yeni sohbet: Sabır üzerine');
+    expect(await q(T, `select title from public.notifications where kind = 'lesson' and title like 'Yeni sohbet%'`)).toHaveLength(0);
+  });
+});

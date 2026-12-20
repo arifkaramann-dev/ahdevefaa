@@ -565,3 +565,9 @@ a.lesson-row:hover strong { color: var(--forest); text-decoration: underline; te
 .lesson-prose ol { list-style: decimal; }
 .lesson-prose li::marker { color: #b7a77f; }
 .lesson-answer > label { line-height: 1.5; }
+
+/* Phone notification toggle */
+.push-device { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 12px 14px; margin: 6px 0 14px; border: 1px solid var(--line, #e0e5d7); border-radius: 12px; background: #f7f6ee; }
+.push-device p { margin: 4px 0 0; font-size: 13px; }
+.push-device .button { flex-shrink: 0; }
+@media (max-width: 640px) { .push-device { flex-direction: column; align-items: stretch; } }
