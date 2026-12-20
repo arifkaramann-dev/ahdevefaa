@@ -1,0 +1,27 @@
+name: Deploy to Render
+
+# Render's own auto-deploy has been unreliable for this service, so every
+# successful CI run on main triggers a deploy through the service's Deploy Hook.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then echo "RENDER_DEPLOY_HOOK_URL is not set; skipping."; exit 0; fi
+          status=$(curl -s -o /dev/null -w '%{http_code}' -m 60 -X POST "$RENDER_DEPLOY_HOOK_URL")
+          echo "Render responded with HTTP $status"
+          [ "$status" -ge 200 ] && [ "$status" -lt 300 ]

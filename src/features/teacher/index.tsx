@@ -212,7 +212,7 @@ export function AdminPage() {
       <button type="button" role="tab" className="chip" aria-selected={tab === 'notifications'} onClick={() => setTab('notifications')}>Duyuru ve özel günler</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'dev'} onClick={() => setTab('dev')}>Geliştirme</button>
     </div>
-    {tab === 'dev' && <DevRequestsPanel />}
+    {tab === 'dev' && <><DeploymentsPanel /><DevRequestsPanel /></>}
     {tab === 'notifications' && <AnnouncementsPanel />}
 
     {tab === 'reports' && <section className="stack">
@@ -344,6 +344,62 @@ function AnnouncementsPanel() {
         <div className="row"><button className="button" disabled={busy}>Kaydet</button><button type="button" className="button secondary" onClick={() => setDraft(null)}>Vazgeç</button></div>
       </form>
     </div>}
+  </section>;
+}
+
+type DeployCommit = { sha: string; url: string; title: string; author: string; date: string | null; state: 'live' | 'pending' | 'past' | 'unknown' };
+
+function DeploymentsPanel() {
+  const { notify, confirm } = useWorkspace();
+  const [commits, setCommits] = useState<DeployCommit[]>([]);
+  const [live, setLive] = useState<string | null>(null);
+  const [hookConfigured, setHookConfigured] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [deployedAt, setDeployedAt] = useState<number | null>(null);
+  async function load() {
+    try {
+      const result = await apiRequest('/api/deploys', 'GET') as { commits?: DeployCommit[]; live?: string | null; hookConfigured?: boolean };
+      setCommits(result.commits ?? []);
+      setLive(result.live ?? null);
+      setHookConfigured(result.hookConfigured !== false);
+    } catch (error) { notify(error instanceof Error ? error.message : 'Geliştirme geçmişi yüklenemedi.'); }
+  }
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pending = commits.filter((commit) => commit.state === 'pending');
+  const liveCommit = commits.find((commit) => commit.state === 'live');
+  async function deploy() {
+    if (!(await confirm({ title: 'Render’da yayınla', message: pending.length ? `GitHub’daki son ${pending.length} değişiklik yayına alınacak. Yayın birkaç dakika sürer; bu sırada site kısa bir süre yavaşlayabilir.` : 'Son sürüm zaten yayında görünüyor. Yine de yeniden yayınlansın mı?', confirmLabel: 'Yayınla' }))) return;
+    setBusy(true);
+    try { await apiRequest('/api/deploys', 'POST', { action: 'deploy' }); setDeployedAt(Date.now()); notify('Yayın başlatıldı. Birkaç dakika içinde yeni sürüm açılır.'); }
+    catch (error) { notify(error instanceof Error ? error.message : 'Yayın başlatılamadı.'); }
+    finally { setBusy(false); }
+  }
+  const when = (date: string | null) => date ? new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date)) : '';
+  const shown = expanded ? commits : commits.slice(0, 8);
+  return <section className="card stack" style={{ marginBottom: 16 }}>
+    <div className="row spread">
+      <div>
+        <h2 style={{ marginTop: 0 }}>Yayın ve geliştirme geçmişi</h2>
+        <p className="muted" style={{ margin: 0 }}>{liveCommit ? <>Yayındaki sürüm: <strong>{liveCommit.title}</strong> · {when(liveCommit.date)}</> : live ? `Yayındaki sürüm: ${live.slice(0, 7)}` : 'Yayındaki sürüm bilgisi alınamadı.'}{pending.length ? ` · ${pending.length} değişiklik yayın bekliyor` : liveCommit ? ' · Güncel' : ''}</p>
+      </div>
+      <button type="button" className="button" disabled={busy || !hookConfigured} onClick={() => void deploy()}>{busy ? 'Başlatılıyor…' : 'Render’da yayınla'}</button>
+    </div>
+    {!hookConfigured && <p className="muted" style={{ margin: 0 }}>Yayın düğmesinin çalışması için Render’daki “Deploy Hook” adresi sunucuya RENDER_DEPLOY_HOOK_URL olarak eklenmeli.</p>}
+    {deployedAt && <p className="muted" style={{ margin: 0 }}>Yayın {new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short' }).format(deployedAt)} itibarıyla başlatıldı; tamamlanınca bu liste kendiliğinden güncellenir.</p>}
+    <div className="deploy-list">
+      {shown.map((commit) => <a key={commit.sha} className={`deploy-row deploy-${commit.state}`} href={commit.url} target="_blank" rel="noreferrer">
+        <span className="deploy-dot" aria-hidden="true" />
+        <span className="deploy-text"><strong>{commit.title}</strong><small>{commit.author} · {when(commit.date)} · {commit.sha.slice(0, 7)}</small></span>
+        {commit.state === 'live' && <span className="tag gold">Yayında</span>}
+        {commit.state === 'pending' && <span className="tag">Yayın bekliyor</span>}
+      </a>)}
+    </div>
+    {commits.length > 8 && <button type="button" className="button secondary small" onClick={() => setExpanded(!expanded)}>{expanded ? 'Daha az göster' : `Tümünü göster (${commits.length})`}</button>}
   </section>;
 }
 

@@ -70,3 +70,9 @@ Kurulum (bir kez):
    `insert into private.push_config(id, secret_hash) values (1, encode(sha256(convert_to('<SIR>', 'UTF8')), 'hex')) on conflict (id) do update set secret_hash = excluded.secret_hash, updated_at = now();`
 
 Sunucu hiçbir zaman ayrıcalıklı veritabanı anahtarı kullanmaz; bekleyen bildirimleri yalnızca bu sırla korunan `push_run` fonksiyonundan alır. Bildirim metinleri kısa tutulur, özel defter veya mesaj içeriği gönderilmez. Mübarek günler Yönetim → “Duyuru ve özel günler” sekmesinden yönetilir.
+
+## Render'a yayın
+
+Her başarılı CI çalışmasından sonra `deploy.yml` Render'ın Deploy Hook adresini çağırır; böylece `main`'e giren her değişiklik kendiliğinden yayınlanır. Yönetim → Geliştirme sekmesinde son değişiklikler, hangisinin yayında olduğu (Render'ın `RENDER_GIT_COMMIT` değişkeni) ve bir "Render'da yayınla" düğmesi bulunur.
+
+Kurulum: Render → servis → Settings → **Deploy Hook** adresini kopyalayın; Render ortam değişkenlerine `RENDER_DEPLOY_HOOK_URL`, GitHub Actions secret'larına da aynı adla ekleyin. Bu adres gizlidir: bilen herkes yayın başlatabilir.

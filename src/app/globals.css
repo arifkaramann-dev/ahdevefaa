@@ -571,3 +571,15 @@ a.lesson-row:hover strong { color: var(--forest); text-decoration: underline; te
 .push-device p { margin: 4px 0 0; font-size: 13px; }
 .push-device .button { flex-shrink: 0; }
 @media (max-width: 640px) { .push-device { flex-direction: column; align-items: stretch; } }
+
+/* Deploy history (Yönetim → Geliştirme) */
+.deploy-list { display: grid; gap: 2px; }
+.deploy-row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; color: inherit; text-decoration: none; }
+.deploy-row:hover { background: #f4f2e8; }
+.deploy-dot { width: 9px; height: 9px; flex-shrink: 0; border-radius: 50%; background: #c9cfc0; }
+.deploy-live .deploy-dot { background: var(--forest, #2f5d46); box-shadow: 0 0 0 4px #2f5d4622; }
+.deploy-pending .deploy-dot { background: #c9a24a; }
+.deploy-past { opacity: .72; }
+.deploy-text { display: grid; flex: 1; min-width: 0; }
+.deploy-text strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.deploy-text small { color: #7d8676; font-size: 12px; }
