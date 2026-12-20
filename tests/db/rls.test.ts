@@ -390,3 +390,24 @@ describe('planner categories', () => {
     expect(after.category_id).toBeNull();
   });
 });
+
+describe('routine templates', () => {
+  it('shows the shared list to everyone and personal templates only to their owner', async () => {
+    expect((await q(S, `select id from public.routine_templates where owner_id is null`)).length).toBe(27);
+    await q(S, `insert into public.routine_templates(owner_id, kind, title) values ($1, 'evrad', 'Yâ Latîf')`, [S]);
+    expect(await q(S, `select id from public.routine_templates where owner_id = $1`, [S])).toHaveLength(1);
+    expect(await q(X, `select id from public.routine_templates where owner_id = $1`, [S])).toHaveLength(0);
+    expect(await q(X, `update public.routine_templates set title = 'x' where owner_id = '${S}' returning id`)).toHaveLength(0);
+  });
+
+  it('lets only admins change the shared list', async () => {
+    await denied(S, `insert into public.routine_templates(owner_id, kind, title) values (null, 'evrad', 'Ortak')`);
+    expect(await q(S, `update public.routine_templates set title = 'x' where owner_id is null returning id`)).toHaveLength(0);
+    await denied(S, `select public.admin_save_routine_template(null, 'evrad', 'Ortak', '', 'daily', '{}', 'none', 'İbadet')`);
+    const [saved] = await q(ADMIN, `select (public.admin_save_routine_template(null, 'evrad', 'Ortak', '', 'daily', '{}', 'none', 'İbadet')).id as id`);
+    expect((await q(S, `select title from public.routine_templates where id = $1`, [saved.id]))[0].title).toBe('Ortak');
+    await denied(S, `select public.admin_delete_routine_template($1)`, [saved.id]);
+    await q(ADMIN, `select public.admin_delete_routine_template($1)`, [saved.id]);
+    expect(await q(S, `select id from public.routine_templates where id = $1`, [saved.id])).toHaveLength(0);
+  });
+});

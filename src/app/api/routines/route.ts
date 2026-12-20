@@ -46,6 +46,18 @@ const intentionSchema = z.object({ action: z.literal('intention'), date: dateKey
 const categoryCreateSchema = z.object({ action: z.literal('category_create'), name: categoryName, tone }).strict();
 const categoryUpdateSchema = z.object({ action: z.literal('category_update'), id: z.string().uuid(), name: categoryName.optional(), tone: tone.optional(), position: z.number().int().min(0).max(100).optional() }).strict();
 const categoryDeleteSchema = z.object({ action: z.literal('category_delete'), id: z.string().uuid() }).strict();
+const templateFields = {
+  kind: z.enum(['evrad', 'gundelik']),
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(500),
+  frequency,
+  days_of_week: z.array(z.number().int().min(0).max(6)).max(7),
+  anchor_prayer: anchorPrayer,
+  category: z.string().trim().max(40),
+};
+const templateCreateSchema = z.object({ action: z.literal('template_create'), shared: z.boolean(), ...templateFields }).strict();
+const templateUpdateSchema = z.object({ action: z.literal('template_update'), id: z.string().uuid(), shared: z.boolean(), ...templateFields }).strict();
+const templateDeleteSchema = z.object({ action: z.literal('template_delete'), id: z.string().uuid(), shared: z.boolean() }).strict();
 const reviewSchema = z.object({ action: z.literal('review'), date: dateKey, week_start: dateKey, week_end: dateKey, worked: z.string().trim().max(2000).default(''), friction: z.string().trim().max(2000).default('') , next_adjustment: z.string().trim().max(2000).default('') }).strict();
 
 async function auth() {
@@ -70,7 +82,7 @@ export async function GET(request: NextRequest) {
   let logs = client.from('routine_logs').select('id,user_id,routine_id,date,completed,note').eq('user_id', user.id).order('date', { ascending: false }).limit(1200);
   if (start && dateKey.safeParse(start).success) logs = logs.gte('date', start);
   if (end && dateKey.safeParse(end).success) logs = logs.lte('date', end);
-  const [routines, routineLogs, dailyPlans, prayers, starts, reviews, categories] = await Promise.all([
+  const [routines, routineLogs, dailyPlans, prayers, starts, reviews, categories, templates] = await Promise.all([
     client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,next_action,minimum_step,ideal_step,anchor_prayer,scheduled_time,priority,category_id,created_at,updated_at').eq('user_id', user.id).eq('is_archived', false).order('priority', { ascending: true }).order('created_at', { ascending: false }),
     logs,
     client.from('daily_plans').select('id,user_id,date,energy,capacity,note,started_at,updated_at').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
@@ -78,6 +90,7 @@ export async function GET(request: NextRequest) {
     client.from('routine_starts').select('id,user_id,routine_id,date,started_at,step').eq('user_id', user.id).order('started_at', { ascending: false }).limit(300),
     client.from('daily_plan_reviews').select('id,user_id,date,week_start,week_end,worked,friction,next_adjustment,created_at,updated_at').eq('user_id', user.id).order('week_start', { ascending: false }).limit(60),
     client.from('routine_categories').select('id,name,tone,position').eq('user_id', user.id).order('position', { ascending: true }).order('created_at', { ascending: true }),
+    client.from('routine_templates').select('id,owner_id,kind,title,description,frequency,days_of_week,anchor_prayer,category,position').order('position', { ascending: true }).order('created_at', { ascending: true }),
   ]);
   if (routines.error || routineLogs.error || dailyPlans.error || prayers.error || starts.error || reviews.error) {
     if (routinesSchemaError(routines.error) || routinesSchemaError(routineLogs.error)) return apiError('Rutin modülü henüz kurulmamış. Birazdan tekrar dene.', 503);
@@ -85,7 +98,7 @@ export async function GET(request: NextRequest) {
     if (starts.error?.code === 'PGRST205' || reviews.error?.code === 'PGRST205') return apiError('Uyarlanabilir destek bölümü henüz kurulmamış. Birazdan tekrar dene.', 503);
     return apiError('Rutinler yüklenemedi.', 503);
   }
-  return json({ routines: routines.data ?? [], logs: routineLogs.data ?? [], dailyPlans: dailyPlans.data ?? [], prayers: prayers.data ?? [], starts: starts.data ?? [], reviews: reviews.data ?? [], categories: categories.error ? [] : categories.data ?? [] });
+  return json({ routines: routines.data ?? [], logs: routineLogs.data ?? [], dailyPlans: dailyPlans.data ?? [], prayers: prayers.data ?? [], starts: starts.data ?? [], reviews: reviews.data ?? [], categories: categories.error ? [] : categories.data ?? [], templates: templates.error ? [] : templates.data ?? [] });
 }
 
 export async function POST(request: NextRequest) {
@@ -93,7 +106,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   const body = await readJsonMutation(request, 20_000);
   if (!body.ok) return body.response;
-  const parsed = z.discriminatedUnion('action', [createSchema, deleteSchema, toggleSchema, startDaySchema, prayerSchema, startSchema, reviewSchema, intentionSchema, categoryCreateSchema, categoryUpdateSchema, categoryDeleteSchema]).safeParse(body.body);
+  const parsed = z.discriminatedUnion('action', [createSchema, deleteSchema, toggleSchema, startDaySchema, prayerSchema, startSchema, reviewSchema, intentionSchema, categoryCreateSchema, categoryUpdateSchema, categoryDeleteSchema, templateCreateSchema, templateUpdateSchema, templateDeleteSchema]).safeParse(body.body);
   if (!parsed.success) return apiError('Rutin işlemi veya alanları geçersiz.', 400);
   const { client, user } = await auth();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
@@ -104,6 +117,36 @@ export async function POST(request: NextRequest) {
     const result = await client.from('daily_plans').upsert({ ...data, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id,date' }).select().single();
     if (result.error) return apiError(result.error.code === 'PGRST205' || result.error.code === '42P01' ? 'Destek programı henüz kurulmamış. Birazdan tekrar dene.' : 'Günün planı başlatılamadı.', 503);
     return json({ dailyPlan: result.data });
+  }
+  if (parsed.data.action === 'template_create' || parsed.data.action === 'template_update') {
+    const input = parsed.data;
+    const days = input.frequency === 'weekly' ? input.days_of_week : [];
+    if (input.frequency === 'weekly' && !days.length) return apiError('En az bir gün seç.', 400);
+    const id = input.action === 'template_update' ? input.id : null;
+    if (input.shared) {
+      const result = await client.rpc('admin_save_routine_template', { _id: id, _kind: input.kind, _title: input.title, _description: input.description, _frequency: input.frequency, _days: days, _anchor: input.anchor_prayer, _category: input.category });
+      if (result.error) return apiError(result.error.code === '42501' ? 'Ortak şablonları yalnızca yöneticiler değiştirebilir.' : 'Şablon saklanamadı.', result.error.code === '42501' ? 403 : 503);
+      return json({ template: result.data });
+    }
+    const row = { kind: input.kind, title: input.title, description: input.description, frequency: input.frequency, days_of_week: days, anchor_prayer: input.anchor_prayer, category: input.category };
+    const result = id
+      ? await client.from('routine_templates').update({ ...row, updated_at: new Date().toISOString() }).eq('id', id).eq('owner_id', user.id).select().maybeSingle()
+      : await client.from('routine_templates').insert({ ...row, owner_id: user.id }).select().single();
+    if (result.error) return apiError('Şablon saklanamadı.', 503);
+    if (!result.data) return apiError('Şablon bulunamadı.', 404);
+    return json({ template: result.data }, id ? 200 : 201);
+  }
+  if (parsed.data.action === 'template_delete') {
+    const { id, shared } = parsed.data;
+    if (shared) {
+      const result = await client.rpc('admin_delete_routine_template', { _id: id });
+      if (result.error) return apiError(result.error.code === '42501' ? 'Ortak şablonları yalnızca yöneticiler değiştirebilir.' : 'Şablon silinemedi.', result.error.code === '42501' ? 403 : 503);
+      return json({ ok: true });
+    }
+    const result = await client.from('routine_templates').delete().eq('id', id).eq('owner_id', user.id).select('id').maybeSingle();
+    if (result.error) return apiError('Şablon silinemedi.', 503);
+    if (!result.data) return apiError('Şablon bulunamadı.', 404);
+    return json({ ok: true });
   }
   if (parsed.data.action === 'intention') {
     const { date, note } = parsed.data;

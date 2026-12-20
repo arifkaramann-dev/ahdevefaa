@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, GripVertical, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
 import { apiRequest, useWorkspace, confirmDialog } from '@/components/providers';
 import { addDays, dateFromKey, formatDate, localDateKey, mondayOf, rangeDays } from '@/features/personal/utils';
 import type { Assignment, AssignmentLog, PrayerSlot, WirdLog } from '@/lib/types';
@@ -32,44 +32,10 @@ const TONE_LABELS: Record<Tone, string> = { forest: 'Yeşil', gold: 'Altın', st
 const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const DAY_NUMBERS = [1, 2, 3, 4, 5, 6, 0];
 
-type PresetItem = { key: string; title: string; description: string; frequency: Frequency; days?: number[]; anchor: PrayerSlot; time?: string; category: string };
-const EVRAD: PresetItem[] = [
-  { key: 'tesbihat', title: 'Namaz sonrası tesbihat', description: '33 Sübhânallah · 33 Elhamdülillah · 33 Allâhu ekber', frequency: 'daily', anchor: 'none', category: 'İbadet' },
-  { key: 'tilavet', title: 'Kur’an-ı Kerîm tilaveti', description: '', frequency: 'daily', anchor: 'Sabah', category: 'İbadet' },
-  { key: 'istigfar', title: 'İstiğfar', description: '100 defa Estağfirullah', frequency: 'daily', anchor: 'none', category: 'İbadet' },
-  { key: 'salavat', title: 'Salavât-ı şerîfe', description: '100 defa', frequency: 'daily', anchor: 'none', category: 'İbadet' },
-  { key: 'tevhid', title: 'Kelime-i tevhîd', description: '100 defa Lâ ilâhe illallah', frequency: 'daily', anchor: 'none', category: 'İbadet' },
-  { key: 'kusluk', title: 'Kuşluk namazı', description: '', frequency: 'daily', anchor: 'Sabah', category: 'İbadet' },
-  { key: 'teheccud', title: 'Teheccüd namazı', description: '', frequency: 'daily', anchor: 'Yatsı', category: 'İbadet' },
-  { key: 'mulk', title: 'Mülk sûresi', description: '', frequency: 'daily', anchor: 'Yatsı', category: 'İbadet' },
-  { key: 'kehf', title: 'Kehf sûresi', description: 'Cuma günü', frequency: 'weekly', days: [5], anchor: 'none', category: 'İbadet' },
-  { key: 'oruc', title: 'Nafile oruç', description: 'Pazartesi ve perşembe', frequency: 'weekly', days: [1, 4], anchor: 'none', category: 'İbadet' },
-];
-
-// Gündelik işler: kategori adları varsayılan kategorilerle eşleşir; kişi adlarını değiştirdiyse iş kategorisiz eklenir.
-const GUNDELIK: PresetItem[] = [
-  { key: 'plan', title: 'Günün işlerini planla', description: '', frequency: 'daily', anchor: 'Sabah', category: 'İş' },
-  { key: 'eposta', title: 'E-postalara bak', description: '', frequency: 'weekdays', anchor: 'Öğle', category: 'İş' },
-  { key: 'haftalik', title: 'Haftanın işlerini gözden geçir', description: '', frequency: 'weekly', days: [5], anchor: 'İkindi', category: 'İş' },
-  { key: 'kitap', title: 'Kitap oku', description: '20 sayfa', frequency: 'daily', anchor: 'Akşam', category: 'İlim' },
-  { key: 'ders', title: 'Ders çalış', description: '', frequency: 'weekdays', anchor: 'Akşam', category: 'İlim' },
-  { key: 'sofra', title: 'Aileyle sofra', description: '', frequency: 'daily', anchor: 'Akşam', category: 'Ev ve aile' },
-  { key: 'cocuk', title: 'Çocuklarla vakit', description: '', frequency: 'daily', anchor: 'Akşam', category: 'Ev ve aile' },
-  { key: 'anne', title: 'Anne babayı ara', description: '', frequency: 'weekly', days: [0], anchor: 'none', category: 'Ev ve aile' },
-  { key: 'akraba', title: 'Akraba ziyareti', description: '', frequency: 'monthly', anchor: 'none', category: 'Ev ve aile' },
-  { key: 'temizlik', title: 'Ev temizliği', description: '', frequency: 'weekly', days: [6], anchor: 'none', category: 'Ev ve aile' },
-  { key: 'alisveris', title: 'Haftalık alışveriş', description: '', frequency: 'weekly', days: [6], anchor: 'none', category: 'Ev ve aile' },
-  { key: 'fatura', title: 'Faturaları öde', description: '', frequency: 'monthly', anchor: 'none', category: 'Ev ve aile' },
-  { key: 'su', title: 'Su iç', description: 'Günde 8 bardak', frequency: 'daily', anchor: 'none', category: 'Sağlık' },
-  { key: 'yuruyus', title: 'Yürüyüş', description: '30 dakika', frequency: 'daily', anchor: 'İkindi', category: 'Sağlık' },
-  { key: 'spor', title: 'Egzersiz', description: '', frequency: 'weekly', days: [1, 3, 5], anchor: 'Sabah', category: 'Sağlık' },
-  { key: 'ilac', title: 'İlaç / vitamin', description: '', frequency: 'daily', anchor: 'Sabah', category: 'Sağlık' },
-  { key: 'uyku', title: 'Erken yat', description: '', frequency: 'daily', anchor: 'Yatsı', category: 'Sağlık' },
-];
-const PRESET_GROUPS: Array<{ id: 'evrad' | 'gundelik'; title: string; items: PresetItem[] }> = [
-  { id: 'evrad', title: 'Evrad', items: EVRAD },
-  { id: 'gundelik', title: 'Gündelik', items: GUNDELIK },
-];
+type TemplateKind = 'evrad' | 'gundelik';
+type Template = { id: string; owner_id: string | null; kind: TemplateKind; title: string; description: string; frequency: Frequency; days_of_week: number[]; anchor_prayer: PrayerSlot; category: string; position: number };
+type Draft = { description: string; anchor: PrayerSlot; frequency: Frequency; days: number[] };
+const TEMPLATE_KINDS: Array<{ id: TemplateKind; title: string }> = [{ id: 'evrad', title: 'Evrad' }, { id: 'gundelik', title: 'Gündelik' }];
 
 function scheduled(routine: Routine, date: string) {
   if (date < routine.start_date || (routine.due_date && date > routine.due_date)) return false;
@@ -144,6 +110,7 @@ export function RoutinesPage() {
   const [prayerLogs, setPrayerLogs] = useState<Prayer[]>([]);
   const [plans, setPlans] = useState<DailyPlan[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [templates, setTemplates] = useState<Template[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [view, setView] = useState<View>('day');
@@ -164,6 +131,7 @@ export function RoutinesPage() {
       setPrayerLogs(result.prayers ?? []);
       setPlans(result.dailyPlans ?? []);
       setCategories(result.categories ?? []);
+      setTemplates(result.templates ?? []);
       setLoaded(true);
     } catch (error) { setLoadError(errorText(error, 'Plan yüklenemedi.')); }
   }
@@ -191,17 +159,23 @@ export function RoutinesPage() {
     if (!await confirmDialog(`“${routine.title}” kaldırılsın mı?`)) return;
     if (await post({ action: 'delete', id: routine.id }, 'İş kaldırılamadı.')) setEditing(null);
   }
-  async function addPresets(items: PresetItem[]) {
+  async function addTemplates(items: Array<{ template: Template; draft: Draft }>) {
     const categoryId = (name: string) => categories.find((category) => category.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))?.id ?? null;
     setBusy(true);
     try {
-      for (const item of items) {
-        await apiRequest('/api/routines', 'POST', { action: 'create', title: item.title, description: item.description, kind: 'habit', frequency: item.frequency, days_of_week: item.days ?? [], start_date: today, due_date: null, anchor_prayer: item.anchor, scheduled_time: item.time ?? null, priority: 2, category_id: categoryId(item.category) });
+      for (const { template, draft } of items) {
+        await apiRequest('/api/routines', 'POST', { action: 'create', title: template.title, description: draft.description, kind: draft.frequency === 'once' ? 'task' : 'habit', frequency: draft.frequency, days_of_week: draft.frequency === 'weekly' ? draft.days : [], start_date: today, due_date: null, anchor_prayer: draft.anchor, scheduled_time: null, priority: 2, category_id: categoryId(template.category) });
       }
       setPresetsOpen(false);
       await load();
     } catch (error) { notify(errorText(error, 'Şablon eklenemedi.')); await load(); }
     finally { setBusy(false); }
+  }
+  async function moveRoutine(routine: Routine, slot: PrayerSlot) {
+    if (routine.anchor_prayer === slot) return;
+    setRoutines((current) => current.map((item) => item.id === routine.id ? { ...item, anchor_prayer: slot } : item));
+    try { await apiRequest('/api/routines', 'PATCH', { action: 'update', id: routine.id, anchor_prayer: slot }); }
+    catch (error) { notify(errorText(error, 'Vakit değiştirilemedi.')); await load(); }
   }
 
   const categoryOf = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
@@ -238,6 +212,7 @@ export function RoutinesPage() {
           onPrayer={(prayer) => void togglePrayer(prayer)}
           onToggle={(routine) => void toggle(routine, today)}
           onEdit={(routine) => setEditing({ routine, date: routine.start_date })}
+          onMoveRoutine={(routine, slot) => void moveRoutine(routine, slot)}
           onLog={(assignment, amount) => void teacher({ action: 'log_assignment', assignment_id: assignment.id, date: today, amount }, 'Vazife kaydı saklanamadı.')}
           onMove={(assignment, slot, time) => void teacher({ action: 'move_assignment', assignment_id: assignment.id, prayer_slot: slot, scheduled_time: time }, 'Vazifenin vakti değiştirilemedi.')} />
       : <CalendarView today={today} routines={visible} logs={logs} categoryOf={categoryOf} busy={busy}
@@ -249,7 +224,7 @@ export function RoutinesPage() {
     <WeekSummary today={today} prayerLogs={prayerLogs} logs={logs} wirdLogs={data?.wirdLogs ?? []} assignmentLogs={assignmentLogs} />
 
     {editing && <RoutineDialog routine={editing.routine} date={editing.date} categories={categories} onClose={() => setEditing(null)} onArchive={(routine) => void archive(routine)} onSaved={async () => { setEditing(null); await load(); }} />}
-    {presetsOpen && <PresetsDialog existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setPresetsOpen(false)} onAdd={(items) => void addPresets(items)} />}
+    {presetsOpen && <TemplatesDialog templates={templates} categories={categories} me={session.user?.id ?? ''} isAdmin={session.role === 'admin'} existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setPresetsOpen(false)} onAdd={(items) => void addTemplates(items)} onChanged={load} />}
     {categoriesOpen && <CategoriesDialog categories={categories} onClose={() => setCategoriesOpen(false)} onChanged={load} onRemoved={(id) => { if (filter === id) setFilter('all'); }} />}
   </section>;
 }
@@ -275,21 +250,65 @@ function Intention({ note, busy, onSave }: { note: string; busy: boolean; onSave
 
 type BoardProps = {
   today: string; routines: Routine[]; logs: RoutineLog[]; prayerLogs: Prayer[]; assignments: Assignment[]; assignmentLogs: AssignmentLog[]; categoryOf: Map<string, Category>; busy: boolean;
-  onPrayer: (prayer: PrayerName) => void; onToggle: (routine: Routine) => void; onEdit: (routine: Routine) => void;
+  onPrayer: (prayer: PrayerName) => void; onToggle: (routine: Routine) => void; onEdit: (routine: Routine) => void; onMoveRoutine: (routine: Routine, slot: PrayerSlot) => void;
   onLog: (assignment: Assignment, amount: number) => void; onMove: (assignment: Assignment, slot: PrayerSlot, time: string | null) => void;
 };
+type Drag = { kind: 'routine' | 'assignment'; id: string; title: string; from: PrayerSlot; x: number; y: number; over: PrayerSlot | null };
 
-function DayBoard({ today, routines, logs, prayerLogs, assignments, assignmentLogs, categoryOf, busy, onPrayer, onToggle, onEdit, onLog, onMove }: BoardProps) {
+// Sürükle-bırak: tutamaçtan basılı tutulan iş, imleç (veya parmak) hangi vaktin üzerinde bırakılırsa oraya taşınır.
+function useLaneDrag(onDrop: (drag: Drag, slot: PrayerSlot) => void) {
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const dropRef = useRef(onDrop);
+  dropRef.current = onDrop;
+  useEffect(() => {
+    if (!drag) return;
+    const laneAt = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest('[data-lane]')?.getAttribute('data-lane') ?? null) as PrayerSlot | null;
+    const move = (event: PointerEvent) => {
+      event.preventDefault();
+      if (event.clientY < 70) window.scrollBy(0, -14);
+      else if (event.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+      const next = { ...dragRef.current!, x: event.clientX, y: event.clientY, over: laneAt(event.clientX, event.clientY) };
+      dragRef.current = next; setDrag(next);
+    };
+    const end = (event: PointerEvent) => {
+      const current = dragRef.current;
+      const slot = laneAt(event.clientX, event.clientY);
+      dragRef.current = null; setDrag(null);
+      if (current && slot && slot !== current.from) dropRef.current(current, slot);
+    };
+    const cancel = (event: KeyboardEvent) => { if (event.key === 'Escape') { dragRef.current = null; setDrag(null); } };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('keydown', cancel);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); window.removeEventListener('keydown', cancel); };
+  }, [drag !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const start = (event: ReactPointerEvent, item: Omit<Drag, 'x' | 'y' | 'over'>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const next = { ...item, x: event.clientX, y: event.clientY, over: item.from };
+    dragRef.current = next; setDrag(next);
+  };
+  return { drag, start };
+}
+
+function DayBoard({ today, routines, logs, prayerLogs, assignments, assignmentLogs, categoryOf, busy, onPrayer, onToggle, onEdit, onMoveRoutine, onLog, onMove }: BoardProps) {
   const current = currentLane();
   const assignmentDone = (assignment: Assignment) => assignmentLogs.filter((log) => log.assignment_id === assignment.id && (assignment.cadence === 'once' || log.date === today)).reduce((sum, log) => sum + log.amount, 0) >= assignment.target;
-  return <div className="planner-board">
+  const { drag, start } = useLaneDrag((item, slot) => {
+    if (item.kind === 'routine') { const routine = routines.find((entry) => entry.id === item.id); if (routine) onMoveRoutine(routine, slot); }
+    else { const assignment = assignments.find((entry) => entry.id === item.id); if (assignment) onMove(assignment, slot, assignment.scheduled_time); }
+  });
+  return <div className={`planner-board${drag ? ' is-dragging' : ''}`}>
     {LANES.map((lane) => {
       const items = routines.filter((routine) => routine.anchor_prayer === lane.id).sort((a, b) => Number(completedFor(logs, a.id, today)) - Number(completedFor(logs, b.id, today)) || byPlan(a, b));
       const tasks = assignments.filter((assignment) => (assignment.prayer_slot ?? 'none') === lane.id);
       const total = items.length + tasks.length;
       const done = items.filter((routine) => completedFor(logs, routine.id, today)).length + tasks.filter(assignmentDone).length;
       const prayed = lane.id !== 'none' && prayerLogs.some((entry) => entry.date === today && entry.prayer === lane.id && entry.completed);
-      return <section key={lane.id} className={`planner-lane${lane.id === current ? ' is-current' : ''}`} aria-label={lane.title}>
+      const isDrop = drag && drag.over === lane.id && drag.from !== lane.id;
+      return <section key={lane.id} data-lane={lane.id} className={`planner-lane${lane.id === current ? ' is-current' : ''}${isDrop ? ' is-drop' : ''}`} aria-label={lane.title}>
         <header>
           {lane.id === 'none'
             ? <span className="prayer-mark is-blank" aria-hidden="true" />
@@ -298,17 +317,23 @@ function DayBoard({ today, routines, logs, prayerLogs, assignments, assignmentLo
           {total > 0 && <span className="planner-lane-count">{done}/{total}</span>}
         </header>
         {total > 0 && <ul>
-          {items.map((routine) => <RoutineItem key={routine.id} routine={routine} category={routine.category_id ? categoryOf.get(routine.category_id) : undefined} complete={completedFor(logs, routine.id, today)} busy={busy} onToggle={() => onToggle(routine)} onEdit={() => onEdit(routine)} />)}
-          {tasks.map((assignment) => <AssignmentItem key={assignment.id} assignment={assignment} today={today} logs={assignmentLogs} busy={busy} onLog={(amount) => onLog(assignment, amount)} onMove={(slot, time) => onMove(assignment, slot, time)} />)}
+          {items.map((routine) => <RoutineItem key={routine.id} routine={routine} category={routine.category_id ? categoryOf.get(routine.category_id) : undefined} complete={completedFor(logs, routine.id, today)} busy={busy} dragging={drag?.id === routine.id} onGrab={(event) => start(event, { kind: 'routine', id: routine.id, title: routine.title, from: lane.id })} onToggle={() => onToggle(routine)} onEdit={() => onEdit(routine)} />)}
+          {tasks.map((assignment) => <AssignmentItem key={assignment.id} assignment={assignment} today={today} logs={assignmentLogs} busy={busy} dragging={drag?.id === assignment.id} onGrab={(event) => start(event, { kind: 'assignment', id: assignment.id, title: assignment.title, from: lane.id })} onLog={(amount) => onLog(assignment, amount)} onMove={(slot, time) => onMove(assignment, slot, time)} />)}
         </ul>}
       </section>;
     })}
+    {drag && createPortal(<div className="planner-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">{drag.title}</div>, document.body)}
   </div>;
 }
 
-function RoutineItem({ routine, category, complete, busy, onToggle, onEdit }: { routine: Routine; category?: Category; complete: boolean; busy: boolean; onToggle: () => void; onEdit: () => void }) {
+function Grip({ title, onGrab }: { title: string; onGrab: (event: ReactPointerEvent) => void }) {
+  return <span className="planner-grip" onPointerDown={onGrab} title="Sürükleyip başka vakte bırak" aria-label={`${title}: taşı`} role="button" tabIndex={-1}><GripVertical size={14} /></span>;
+}
+
+function RoutineItem({ routine, category, complete, busy, dragging = false, onGrab, onToggle, onEdit }: { routine: Routine; category?: Category; complete: boolean; busy: boolean; dragging?: boolean; onGrab?: (event: ReactPointerEvent) => void; onToggle: () => void; onEdit: () => void }) {
   const meta = [routine.scheduled_time?.slice(0, 5), category?.name, routine.priority === 1 ? 'Önemli' : null].filter(Boolean).join(' · ');
-  return <li className={`planner-item${complete ? ' is-done' : ''}${category ? ` tone-${category.tone}` : ''}`}>
+  return <li className={`planner-item${complete ? ' is-done' : ''}${category ? ` tone-${category.tone}` : ''}${onGrab ? ' has-grip' : ''}${dragging ? ' is-lifted' : ''}`}>
+    {onGrab && <Grip title={routine.title} onGrab={onGrab} />}
     <button className="planner-check" onClick={onToggle} disabled={busy} aria-pressed={complete} aria-label={routine.title}><Check size={14} /></button>
     <div className="planner-item-copy">
       <strong>{routine.title}</strong>
@@ -319,7 +344,7 @@ function RoutineItem({ routine, category, complete, busy, onToggle, onEdit }: { 
   </li>;
 }
 
-function AssignmentItem({ assignment, today, logs, busy, onLog, onMove }: { assignment: Assignment; today: string; logs: AssignmentLog[]; busy: boolean; onLog: (amount: number) => void; onMove: (slot: PrayerSlot, time: string | null) => void }) {
+function AssignmentItem({ assignment, today, logs, busy, dragging = false, onGrab, onLog, onMove }: { assignment: Assignment; today: string; logs: AssignmentLog[]; busy: boolean; dragging?: boolean; onGrab?: (event: ReactPointerEvent) => void; onLog: (amount: number) => void; onMove: (slot: PrayerSlot, time: string | null) => void }) {
   const [amount, setAmount] = useState('');
   const [open, setOpen] = useState(false);
   const own = logs.filter((log) => log.assignment_id === assignment.id);
@@ -327,7 +352,8 @@ function AssignmentItem({ assignment, today, logs, busy, onLog, onMove }: { assi
   const earlier = assignment.cadence === 'once' ? own.filter((log) => log.date !== today).reduce((sum, log) => sum + log.amount, 0) : 0;
   const progress = earlier + todayAmount;
   const complete = progress >= assignment.target;
-  return <li className={`planner-item is-vazife${complete ? ' is-done' : ''}`}>
+  return <li className={`planner-item is-vazife${complete ? ' is-done' : ''}${onGrab ? ' has-grip' : ''}${dragging ? ' is-lifted' : ''}`}>
+    {onGrab && <Grip title={assignment.title} onGrab={onGrab} />}
     <button className="planner-check" disabled={busy} aria-pressed={complete} aria-label={assignment.title} onClick={() => onLog(complete ? 0 : Math.max(0, assignment.target - earlier))}><Check size={14} /></button>
     <div className="planner-item-copy">
       <strong>{assignment.title}</strong>
@@ -484,38 +510,128 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
   </Dialog>;
 }
 
-function PresetsDialog({ existing, busy, onClose, onAdd }: { existing: string[]; busy: boolean; onClose: () => void; onAdd: (items: PresetItem[]) => void }) {
-  const [tab, setTab] = useState<'evrad' | 'gundelik'>('evrad');
-  const [picked, setPicked] = useState<string[]>([]);
+function draftOf(template: Template): Draft {
+  return { description: template.description, anchor: template.anchor_prayer, frequency: template.frequency, days: template.days_of_week };
+}
+function templateDetail(template: { frequency: Frequency; days_of_week: number[]; anchor_prayer: PrayerSlot; description: string }) {
+  const days = template.frequency === 'weekly' ? DAY_NUMBERS.filter((day) => template.days_of_week.includes(day)).map((day) => WEEKDAYS[DAY_NUMBERS.indexOf(day)]).join(', ') : FREQUENCY_LABELS[template.frequency];
+  return [days, template.anchor_prayer !== 'none' ? template.anchor_prayer : null, template.description].filter(Boolean).join(' · ');
+}
+
+function DaysPicker({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+  return <div className="planner-days" role="group" aria-label="Günler">{WEEKDAYS.map((label, index) => { const day = DAY_NUMBERS[index]; const on = days.includes(day); return <button type="button" key={label} className={`chip${on ? ' is-active' : ''}`} aria-pressed={on} onClick={() => onChange(on ? days.filter((item) => item !== day) : [...days, day].sort())}>{label}</button>; })}</div>;
+}
+
+function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
+  return <div className="planner-draft">
+    <input className="input" value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} maxLength={500} placeholder="Adet veya not" aria-label="Adet veya not" />
+    <select className="input" value={draft.anchor} onChange={(event) => onChange({ ...draft, anchor: event.target.value as PrayerSlot })} aria-label="Vakit">{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.title}</option>)}</select>
+    <select className="input" value={draft.frequency} onChange={(event) => onChange({ ...draft, frequency: event.target.value as Frequency })} aria-label="Tekrar">{(['daily', 'weekdays', 'weekly', 'monthly', 'once'] as Frequency[]).map((value) => <option key={value} value={value}>{FREQUENCY_LABELS[value]}</option>)}</select>
+    {draft.frequency === 'weekly' && <DaysPicker days={draft.days} onChange={(days) => onChange({ ...draft, days })} />}
+  </div>;
+}
+
+function TemplatesDialog({ templates, categories, me, isAdmin, existing, busy, onClose, onAdd, onChanged }: { templates: Template[]; categories: Category[]; me: string; isAdmin: boolean; existing: string[]; busy: boolean; onClose: () => void; onAdd: (items: Array<{ template: Template; draft: Draft }>) => void; onChanged: () => Promise<void> }) {
+  const [tab, setTab] = useState<TemplateKind>('evrad');
+  const [picked, setPicked] = useState<Record<string, Draft>>({});
+  const [editing, setEditing] = useState<Template | 'new' | null>(null);
   const has = new Set(existing.map((title) => title.toLocaleLowerCase('tr')));
-  const all = PRESET_GROUPS.flatMap((group) => group.items);
-  const group = PRESET_GROUPS.find((item) => item.id === tab) ?? PRESET_GROUPS[0];
-  const sections = tab === 'evrad' ? [{ name: '', items: group.items }] : Array.from(new Set(group.items.map((item) => item.category))).map((name) => ({ name, items: group.items.filter((item) => item.category === name) }));
-  const detail = (item: PresetItem) => [item.frequency === 'weekly' ? null : FREQUENCY_LABELS[item.frequency], item.anchor !== 'none' ? item.anchor : null, item.description].filter(Boolean).join(' · ');
+  const list = templates.filter((template) => template.kind === tab).sort((a, b) => Number(a.owner_id !== null) - Number(b.owner_id !== null) || a.position - b.position);
+  const sections = tab === 'evrad' ? [{ name: '', items: list }] : Array.from(new Set(list.map((item) => item.category || 'Diğer'))).map((name) => ({ name, items: list.filter((item) => (item.category || 'Diğer') === name) }));
+  const count = Object.keys(picked).length;
+  const invalid = Object.values(picked).some((draft) => draft.frequency === 'weekly' && !draft.days.length);
+  const canEdit = (template: Template) => template.owner_id === me || (template.owner_id === null && isAdmin);
+
+  if (editing) return <Dialog title={editing === 'new' ? 'Yeni şablon' : 'Şablonu düzenle'} onClose={onClose}>
+    <TemplateEditor template={editing === 'new' ? undefined : editing} kind={tab} categories={categories} isAdmin={isAdmin} onBack={() => setEditing(null)} onSaved={async () => { setEditing(null); await onChanged(); }} />
+  </Dialog>;
+
   return <Dialog title="Şablonlar" onClose={onClose}>
     <div className="planner-views is-small planner-preset-tabs" role="tablist" aria-label="Şablon türü">
-      {PRESET_GROUPS.map((item) => <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.title}</button>)}
+      {TEMPLATE_KINDS.map((item) => <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.title}</button>)}
     </div>
+    {!list.length && <p className="muted">Bu listede şablon yok.</p>}
     {sections.map((section) => <div key={section.name || 'all'} className="planner-preset-section">
       {section.name && <p className="planner-label">{section.name}</p>}
       <ul className="planner-evrad">
-        {section.items.map((item) => {
-          const added = has.has(item.title.toLocaleLowerCase('tr'));
-          const on = picked.includes(item.key);
-          return <li key={item.key}>
-            <label className={added ? 'is-added' : ''}>
-              <input type="checkbox" checked={added || on} disabled={added || busy} onChange={() => setPicked((current) => on ? current.filter((key) => key !== item.key) : [...current, item.key])} />
-              <span><strong>{item.title}</strong><small>{added ? 'Ekli' : detail(item)}</small></span>
-            </label>
+        {section.items.map((template) => {
+          const added = has.has(template.title.toLocaleLowerCase('tr'));
+          const draft = picked[template.id];
+          return <li key={template.id}>
+            <div className={`planner-template${added ? ' is-added' : ''}`}>
+              <label>
+                <input type="checkbox" checked={added || Boolean(draft)} disabled={added || busy} onChange={() => setPicked((current) => { const next = { ...current }; if (next[template.id]) delete next[template.id]; else next[template.id] = draftOf(template); return next; })} />
+                <span><strong>{template.title}{template.owner_id && <em className="planner-own">Senin</em>}</strong><small>{added ? 'Ekli' : templateDetail(template)}</small></span>
+              </label>
+              {canEdit(template) && <button type="button" className="icon-button" onClick={() => setEditing(template)} aria-label={`${template.title}: şablonu düzenle`}><Pencil size={14} /></button>}
+            </div>
+            {draft && !added && <DraftEditor draft={draft} onChange={(next) => setPicked((current) => ({ ...current, [template.id]: next }))} />}
           </li>;
         })}
       </ul>
     </div>)}
     <div className="dialog-actions">
+      <button type="button" className="button ghost planner-remove-left" onClick={() => setEditing('new')}><Plus size={15} /> Yeni şablon</button>
       <button type="button" className="button secondary" onClick={onClose}>Vazgeç</button>
-      <button className="button" disabled={busy || !picked.length} onClick={() => onAdd(all.filter((item) => picked.includes(item.key)))}>{busy ? 'Ekleniyor…' : picked.length ? `Ekle (${picked.length})` : 'Ekle'}</button>
+      <button className="button" disabled={busy || !count || invalid} onClick={() => onAdd(templates.filter((template) => picked[template.id]).map((template) => ({ template, draft: picked[template.id] })))}>{busy ? 'Ekleniyor…' : count ? `Ekle (${count})` : 'Ekle'}</button>
     </div>
   </Dialog>;
+}
+
+function TemplateEditor({ template, kind, categories, isAdmin, onBack, onSaved }: { template?: Template; kind: TemplateKind; categories: Category[]; isAdmin: boolean; onBack: () => void; onSaved: () => Promise<void> }) {
+  const [title, setTitle] = useState(template?.title ?? '');
+  const [description, setDescription] = useState(template?.description ?? '');
+  const [templateKind, setTemplateKind] = useState<TemplateKind>(template?.kind ?? kind);
+  const [category, setCategory] = useState(template?.category ?? (kind === 'evrad' ? 'İbadet' : ''));
+  const [anchor, setAnchor] = useState<PrayerSlot>(template?.anchor_prayer ?? 'none');
+  const [frequency, setFrequency] = useState<Frequency>(template?.frequency ?? 'daily');
+  const [days, setDays] = useState<number[]>(template?.days_of_week ?? []);
+  const [shared, setShared] = useState(template ? template.owner_id === null : false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const categoryNames = Array.from(new Set([...categories.map((item) => item.name), ...(category ? [category] : [])]));
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (frequency === 'weekly' && !days.length) { setError('En az bir gün seç.'); return; }
+    setSaving(true); setError('');
+    const fields = { kind: templateKind, title: title.trim(), description: description.trim(), frequency, days_of_week: frequency === 'weekly' ? days : [], anchor_prayer: anchor, category };
+    try {
+      await apiRequest('/api/routines', 'POST', template ? { action: 'template_update', id: template.id, shared, ...fields } : { action: 'template_create', shared, ...fields });
+      await onSaved();
+    } catch (err) { setError(errorText(err, 'Şablon saklanamadı.')); }
+    finally { setSaving(false); }
+  }
+  async function remove() {
+    if (!template || !await confirmDialog(`“${template.title}” şablonu silinsin mi?${template.owner_id === null ? ' Herkesin listesinden kalkar.' : ''}`)) return;
+    setSaving(true); setError('');
+    try { await apiRequest('/api/routines', 'POST', { action: 'template_delete', id: template.id, shared: template.owner_id === null }); await onSaved(); }
+    catch (err) { setError(errorText(err, 'Şablon silinemedi.')); }
+    finally { setSaving(false); }
+  }
+
+  return <form className="planner-form" onSubmit={submit}>
+    <button type="button" className="button ghost planner-back" onClick={onBack}><ArrowLeft size={15} /> Şablonlar</button>
+    {error && <p className="planner-form-error" role="alert">{error}</p>}
+    <div className="field"><label htmlFor="tf-title">Ad</label><input id="tf-title" className="input" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} required /></div>
+    <div className="field"><label htmlFor="tf-note">Adet veya not <small>isteğe bağlı</small></label><input id="tf-note" className="input" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} /></div>
+    <div className="field-row">
+      <div className="field"><label htmlFor="tf-kind">Liste</label><select id="tf-kind" className="input" value={templateKind} onChange={(event) => setTemplateKind(event.target.value as TemplateKind)}>{TEMPLATE_KINDS.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></div>
+      <div className="field"><label htmlFor="tf-category">Kategori</label><select id="tf-category" className="input" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Kategorisiz</option>{categoryNames.map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
+    </div>
+    <div className="field-row">
+      <div className="field"><label htmlFor="tf-anchor">Vakit</label><select id="tf-anchor" className="input" value={anchor} onChange={(event) => setAnchor(event.target.value as PrayerSlot)}>{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.title}</option>)}</select></div>
+      <div className="field"><label htmlFor="tf-frequency">Tekrar</label><select id="tf-frequency" className="input" value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>{(['daily', 'weekdays', 'weekly', 'monthly', 'once'] as Frequency[]).map((value) => <option key={value} value={value}>{FREQUENCY_LABELS[value]}</option>)}</select></div>
+    </div>
+    {frequency === 'weekly' && <div className="field"><span className="planner-field-label">Günler</span><DaysPicker days={days} onChange={setDays} /></div>}
+    {isAdmin && !template && <label className="planner-shared"><input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} /> Herkes için (ortak liste)</label>}
+    {template && template.owner_id === null && <p className="muted planner-shared-note">Ortak şablon: değişiklik herkesin listesinde görünür.</p>}
+    <div className="dialog-actions">
+      {template && <button type="button" className="button ghost planner-remove" onClick={() => void remove()} disabled={saving}><Trash2 size={15} /> Sil</button>}
+      <button type="button" className="button secondary" onClick={onBack}>Vazgeç</button>
+      <button className="button" disabled={saving}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
+    </div>
+  </form>;
 }
 
 function CategoriesDialog({ categories, onClose, onChanged, onRemoved }: { categories: Category[]; onClose: () => void; onChanged: () => Promise<void>; onRemoved: (id: string) => void }) {
