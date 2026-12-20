@@ -196,7 +196,7 @@ export function LettersPage() {
       <div className="field"><label htmlFor="letter-recipient">Kime</label>
         <select id="letter-recipient" value={recipient} onChange={(e) => setRecipient(e.target.value)}>
           <option value="">Kendime</option>
-          {recipients.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.relation === 'hoca' ? 'hocam' : 'talebem'})</option>)}
+          {recipients.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.relation === 'hoca' ? 'hocam' : 'dervişim'})</option>)}
         </select>
       </div>
       <div className="field"><label htmlFor="letter-subject">Konu</label><input id="letter-subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} /></div>

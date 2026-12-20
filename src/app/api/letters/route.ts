@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     status: data.send ? 'sent' : 'draft',
   }).select('id').single();
   if (result.error) {
-    return apiError(result.error.code === '42501' ? 'Bu kişiye mektup yazamazsın; kendine ya da hocana/talebene yazabilirsin.' : 'Mektup kaydedilemedi.', result.error.code === '42501' ? 403 : 400);
+    return apiError(result.error.code === '42501' ? 'Bu kişiye mektup yazamazsın; kendine ya da hocana/dervişine yazabilirsin.' : 'Mektup kaydedilemedi.', result.error.code === '42501' ? 403 : 400);
   }
   return json({ letter: result.data }, 201);
 }

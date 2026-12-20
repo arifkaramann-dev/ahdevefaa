@@ -210,14 +210,14 @@ export async function POST(request: NextRequest) {
     case 'create_note': {
       const { action: _action, ...data } = input;
       const result = await client.from('teacher_student_notes').insert({ ...data, teacher_id: user.id }).select().single();
-      if (result.error) return apiError(schemaMessage(result.error, 'Talebe notu kaydedilemedi.'), 400);
+      if (result.error) return apiError(schemaMessage(result.error, 'Derviş notu kaydedilemedi.'), 400);
       return json({ note: result.data }, 201);
     }
     case 'update_note': {
       const { action: _action, id, ...data } = input;
       const changes = definedOnly(data);
       const result = await client.from('teacher_student_notes').update({ ...changes, updated_at: new Date().toISOString() }).eq('id', id).eq('teacher_id', user.id).select().maybeSingle();
-      if (result.error) return apiError(schemaMessage(result.error, 'Talebe notu güncellenemedi.'), 400);
+      if (result.error) return apiError(schemaMessage(result.error, 'Derviş notu güncellenemedi.'), 400);
       if (!result.data) return apiError('Not bulunamadı.', 404);
       return json({ note: result.data });
     }
@@ -239,7 +239,7 @@ export async function POST(request: NextRequest) {
       const teacher = await client.from('teachers').select('id').eq('id', user.id).eq('approved', true).maybeSingle();
       if (teacher.error || !teacher.data) return apiError('Onaylı hoca yetkisi gerekiyor.', 403);
       const connection = await client.from('teacher_students').select('id').eq('teacher_id', user.id).eq('student_id', data.student_id).eq('active', true).maybeSingle();
-      if (connection.error || !connection.data) return apiError('Bu talebeyle bağlantın yok.', 403);
+      if (connection.error || !connection.data) return apiError('Bu dervişle bağlantın yok.', 403);
       // The student notification is created by a database trigger.
       const result = await client.from('assignments').insert({ ...data, teacher_id: user.id }).select().single();
       if (result.error) return apiError(schemaMessage(result.error, 'Vazife oluşturulamadı.'), result.error.code === '42501' ? 403 : 400);
@@ -268,7 +268,7 @@ export async function POST(request: NextRequest) {
     case 'log_assignment': {
       const result = await client.rpc('log_assignment_progress', { _assignment_id: input.assignment_id, _date: input.date, _amount: input.amount });
       if (result.error) {
-        const message = result.error.message?.includes('assignment_not_found') ? 'Bu vazifenin ilerlemesini yalnızca vazifenin bağlı olduğu talebe kaydedebilir.' : schemaMessage(result.error, 'Vazife ilerlemesi saklanamadı.');
+        const message = result.error.message?.includes('assignment_not_found') ? 'Bu vazifenin ilerlemesini yalnızca vazifenin bağlı olduğu derviş kaydedebilir.' : schemaMessage(result.error, 'Vazife ilerlemesi saklanamadı.');
         return apiError(message, 400);
       }
       return json({ log: result.data });

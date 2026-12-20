@@ -201,7 +201,7 @@ function AttachmentView({ attachment, own }: { attachment: Attachment | undefine
 }
 
 type Relation = 'hoca' | 'talebe' | 'arkadas' | 'yoldas';
-const RELATION_LABEL: Record<Relation, string> = { hoca: 'Hocam', talebe: 'Talebem', arkadas: 'Arkadaşım', yoldas: 'Aynı halkadan' };
+const RELATION_LABEL: Record<Relation, string> = { hoca: 'Hocam', talebe: 'Dervişim', arkadas: 'Arkadaşım', yoldas: 'Aynı halkadan' };
 
 type MessagesTab = 'messages' | 'friends';
 
@@ -508,7 +508,7 @@ function FriendsPanel({ onMessage, isOnline }: { onMessage: (id: string) => void
         <span><strong>{person.name}</strong>{isOnline(person.id) && <span className="online-dot" role="img" aria-label="çevrim içi" />}{person.username && <small className="muted"> @{person.username}</small>}</span>
         <span className="row" style={{ gap: 6 }}>
           <button className="button secondary small" onClick={() => onMessage(person.id)}><Send size={13} />Mesaj</button>
-          <button className="button secondary small danger" aria-label={`${person.name} arkadaşlıktan çıkar`} onClick={async () => { if (await confirm({ title: 'Arkadaşlıktan çıkar', message: `${person.name} arkadaş listenden çıkarılacak. Aranızdaki konuşma yalnızca okunabilir kalır (aynı hocanın talebesiyseniz yazışma sürer).`, confirmLabel: 'Çıkar', danger: true })) void act({ action: 'remove', user_id: person.id }, 'Arkadaşlıktan çıkarıldı.'); }}><UserMinus size={13} /></button>
+          <button className="button secondary small danger" aria-label={`${person.name} arkadaşlıktan çıkar`} onClick={async () => { if (await confirm({ title: 'Arkadaşlıktan çıkar', message: `${person.name} arkadaş listenden çıkarılacak. Aranızdaki konuşma yalnızca okunabilir kalır (aynı hocanın dervişiyseniz yazışma sürer).`, confirmLabel: 'Çıkar', danger: true })) void act({ action: 'remove', user_id: person.id }, 'Arkadaşlıktan çıkarıldı.'); }}><UserMinus size={13} /></button>
         </span>
       </div>)}
       {!data.friends.length && <p className="muted">Henüz arkadaşın yok.</p>}

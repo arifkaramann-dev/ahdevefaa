@@ -99,7 +99,7 @@ function rpcError(error: { message?: string } | null, fallback: string) {
   const text = error?.message ?? '';
   if (text.includes('connection ended')) return apiError('Bu konuşma artık yalnızca okunabilir.', 403);
   if (text.includes('too many members')) return apiError('Bir halkada en fazla 50 kişi olabilir.', 400);
-  if (text.includes('not allowed')) return apiError('Bu kişiye yazamazsın. Hocana, talebelerine, arkadaşlarına ve aynı hocanın talebelerine yazabilirsin.', 403);
+  if (text.includes('not allowed')) return apiError('Bu kişiye yazamazsın. Hocana, dervişlerine, arkadaşlarına ve aynı hocanın dervişlerine yazabilirsin.', 403);
   return apiError(fallback, 400);
 }
 
