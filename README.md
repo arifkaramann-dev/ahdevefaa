@@ -65,8 +65,7 @@ Kurulum (bir kez):
 
 1. VAPID anahtarları: `npx web-push generate-vapid-keys`
 2. Render ortam değişkenleri: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_DISPATCH_SECRET` (en az 32 karakter rastgele bir değer).
-3. Aynı `PUSH_DISPATCH_SECRET` değerini GitHub'a Actions secret olarak ekleyin (günlük tebrik iş akışı `daily-notifications.yml` kullanır).
-4. Veritabanına sırrın SHA-256 özetini yazın (sırrın kendisi veritabanına girmez):
+3. Veritabanına sırrın SHA-256 özetini yazın (sırrın kendisi veritabanına girmez):
    `insert into private.push_config(id, secret_hash) values (1, encode(sha256(convert_to('<SIR>', 'UTF8')), 'hex')) on conflict (id) do update set secret_hash = excluded.secret_hash, updated_at = now();`
 
 Sunucu hiçbir zaman ayrıcalıklı veritabanı anahtarı kullanmaz; bekleyen bildirimleri yalnızca bu sırla korunan `push_run` fonksiyonundan alır. Bildirim metinleri kısa tutulur, özel defter veya mesaj içeriği gönderilmez. Mübarek günler Yönetim → “Duyuru ve özel günler” sekmesinden yönetilir.

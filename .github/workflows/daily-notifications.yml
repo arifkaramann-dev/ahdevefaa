@@ -17,15 +17,14 @@ jobs:
     steps:
       - name: Trigger dispatch
         env:
-          PUSH_DISPATCH_SECRET: ${{ secrets.PUSH_DISPATCH_SECRET }}
           APP_URL: ${{ vars.APP_URL || 'https://ahdevefaa.onrender.com' }}
         run: |
-          if [ -z "$PUSH_DISPATCH_SECRET" ]; then echo "PUSH_DISPATCH_SECRET is not set; skipping."; exit 0; fi
           # The free Render instance may be asleep; retry while it wakes up.
           for attempt in 1 2 3 4 5 6; do
-            status=$(curl -s -o response.txt -w '%{http_code}' -m 90 -X POST "$APP_URL/api/push/dispatch" -H "X-Push-Secret: $PUSH_DISPATCH_SECRET" || true)
+            status=$(curl -s -o response.txt -w '%{http_code}' -m 90 -X POST "$APP_URL/api/push/dispatch" || true)
             echo "attempt $attempt: HTTP $status"
             if [ "$status" = "200" ]; then cat response.txt; exit 0; fi
+            if [ "$status" = "503" ]; then echo "Push is not configured on the server; skipping."; exit 0; fi
             sleep 30
           done
           exit 1
