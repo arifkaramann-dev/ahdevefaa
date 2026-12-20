@@ -1,5 +1,6 @@
 import { after, NextRequest } from 'next/server';
 import { z } from 'zod';
+import { youtubeId } from '@/lib/youtube';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { databaseRole, verifiedUser } from '@/lib/server/auth';
 import { apiError, json, readJsonMutation } from '@/lib/server/http';
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic';
 type Kind = 'lessons' | 'library' | 'events';
 const TABLE: Record<Kind, 'lessons' | 'library_items' | 'events'> = { lessons: 'lessons', library: 'library_items', events: 'events' };
 const COLUMNS: Record<Kind, string> = {
-  lessons: 'id,teacher_id,title,body,category,source,kind,work_title,is_published,created_at',
+  lessons: 'id,teacher_id,title,body,category,source,kind,work_title,is_published,created_at,video_id,featured_on',
   library: 'id,owner_id,title,description,category,source,is_published,created_at',
   events: 'id,created_by,host_teacher_id,title,description,starts_at,ends_at,location,is_published,created_at',
 };
@@ -31,6 +32,8 @@ const actionSchema = z.discriminatedUnion('action', [
     starts_at: optionalDate,
     ends_at: optionalDate,
     is_published: z.boolean().default(true),
+    video: z.string().trim().max(300).default(''),
+    featured_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   }).strict(),
   z.object({ action: z.literal('publish'), kind: kindSchema, id: z.string().uuid(), is_published: z.boolean() }).strict(),
   z.object({ action: z.literal('delete'), kind: kindSchema, id: z.string().uuid() }).strict(),
@@ -45,11 +48,26 @@ async function canPublish(client: NonNullable<Awaited<ReturnType<typeof createSu
   return { admin: role === 'admin', teacher: Boolean(teacher.data?.approved) };
 }
 
+// "Güne başlarken": o güne (ya da en yakın geçmiş güne) ayrılmış videolu sohbet; yoksa en son videolu sohbet.
+async function todayVideo(client: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, rawDate: string | null) {
+  const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : new Date().toISOString().slice(0, 10);
+  const columns = 'id,title,category,source,video_id,featured_on,created_at';
+  const dated = await client.from('lessons').select(columns).eq('is_published', true).not('video_id', 'is', null).lte('featured_on', date)
+    .order('featured_on', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (dated.error) return apiError('Sohbet yüklenemedi.', 503);
+  if (dated.data) return json({ item: dated.data });
+  const latest = await client.from('lessons').select(columns).eq('is_published', true).not('video_id', 'is', null).is('featured_on', null)
+    .order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (latest.error) return apiError('Sohbet yüklenemedi.', 503);
+  return json({ item: latest.data ?? null });
+}
+
 export async function GET(request: NextRequest) {
   const limited = rateLimit(request, 'content-read', 120, 60_000);
   if (limited) return limited;
   const client = await createSupabaseServerClient();
   if (!client) return json({ items: [], configured: false });
+  if (request.nextUrl.searchParams.get('kind') === 'today') return todayVideo(client, request.nextUrl.searchParams.get('date'));
   const parsedKind = kindSchema.safeParse(request.nextUrl.searchParams.get('kind'));
   const kind: Kind = parsedKind.success ? parsedKind.data : 'lessons';
   const user = await verifiedUser(client);
@@ -123,7 +141,9 @@ export async function POST(request: NextRequest) {
   }
   let row: Record<string, unknown>;
   if (input.kind === 'lessons') {
-    row = { teacher_id: user.id, title: input.title, body: input.body, category: input.category, source: input.source, is_published: input.is_published };
+    const videoId = input.video ? youtubeId(input.video) : null;
+    if (input.video && !videoId) return apiError('YouTube bağlantısı tanınmadı.', 400);
+    row = { teacher_id: user.id, title: input.title, body: input.body, category: input.category, source: input.source, is_published: input.is_published, video_id: videoId, featured_on: videoId ? input.featured_on ?? null : null };
   } else if (input.kind === 'library') {
     row = { owner_id: user.id, teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, category: input.category, source: input.source, is_published: input.is_published };
   } else {

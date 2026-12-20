@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, GripVertical, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
 import { apiRequest, useWorkspace, confirmDialog } from '@/components/providers';
+import { YoutubeLink, YoutubePlayer } from '@/components/youtube-player';
 import { addDays, dateFromKey, formatDate, localDateKey, mondayOf, rangeDays } from '@/features/personal/utils';
 import type { Assignment, AssignmentLog, PrayerSlot, WirdLog } from '@/lib/types';
 import './planner.css';
@@ -189,6 +190,7 @@ export function RoutinesPage() {
   if (loadError) return <div className="planner"><div className="empty-state"><p>{loadError}</p><button className="button" onClick={() => void load()}>Yeniden dene</button></div></div>;
 
   return <section className="planner">
+    <DayOpening today={today} />
     <Intention note={intention} busy={busy} onSave={saveIntention} />
 
     <div className="planner-toolbar">
@@ -226,6 +228,32 @@ export function RoutinesPage() {
     {editing && <RoutineDialog routine={editing.routine} date={editing.date} categories={categories} onClose={() => setEditing(null)} onArchive={(routine) => void archive(routine)} onSaved={async () => { setEditing(null); await load(); }} />}
     {presetsOpen && <TemplatesDialog templates={templates} categories={categories} me={session.user?.id ?? ''} isAdmin={session.role === 'admin'} existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setPresetsOpen(false)} onAdd={(items) => void addTemplates(items)} onChanged={load} />}
     {categoriesOpen && <CategoriesDialog categories={categories} onClose={() => setCategoriesOpen(false)} onChanged={load} onRemoved={(id) => { if (filter === id) setFilter('all'); }} />}
+  </section>;
+}
+
+type OpeningVideo = { id: string; title: string; category: string; source: string; video_id: string };
+
+// Güne başlarken: hocanın o güne ayırdığı sohbet (YouTube). "Bugünlük kapat" yalnızca bu cihazda, o gün için gizler.
+function DayOpening({ today }: { today: string }) {
+  const [video, setVideo] = useState<OpeningVideo | null>(null);
+  const [closed, setClosed] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    setClosed(window.localStorage.getItem('ahde-opening-closed') === today);
+    apiRequest(`/api/content?kind=today&date=${today}`, 'GET').then((result) => setVideo(result.item ?? null)).catch(() => setVideo(null));
+  }, [today]);
+  if (!video || closed) return null;
+  return <section className={`day-opening${playing ? ' is-playing' : ''}`} aria-label="Güne başlarken">
+    <YoutubePlayer id={video.video_id} title={video.title} compact={!playing} onPlay={() => setPlaying(true)} />
+    <div className="day-opening-copy">
+      <p className="planner-label">Güne başlarken</p>
+      <h2>{video.title}</h2>
+      {(video.category || video.source) && <span className="muted">{[video.category, video.source].filter(Boolean).join(' · ')}</span>}
+      <div className="day-opening-actions">
+        <YoutubeLink id={video.video_id} />
+        <button type="button" className="button ghost small" onClick={() => { window.localStorage.setItem('ahde-opening-closed', today); setClosed(true); }}>Bugünlük kapat</button>
+      </div>
+    </div>
   </section>;
 }
 

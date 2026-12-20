@@ -1090,3 +1090,23 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
   .scene-bubble { max-width: 60cqw; } .scene-bubble.is-wide { max-width: 78cqw; }
 }
 .dergah-scene.is-sweeping .ground-leaf:not(.is-swept) svg { filter: drop-shadow(0 0 3px rgba(255, 226, 150, .95)) drop-shadow(0 1px 1px rgba(60, 35, 10, .3)); }
+
+/* YouTube sohbetleri */
+.yt-player { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius); background: #1d1b17; }
+.yt-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.yt-cover { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.yt-cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s ease, filter .4s ease; filter: saturate(.9); }
+.yt-cover:hover img { transform: scale(1.02); filter: saturate(1); }
+.yt-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: color-mix(in srgb, var(--brand) 88%, transparent); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.yt-play svg { margin-left: 3px; }
+.yt-player.is-compact .yt-play { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+.yt-link { display: inline-flex; align-items: center; gap: 4px; }
+.lesson-video { margin: 12px 0 6px; }
+
+/* Bugün: Güne başlarken */
+.day-opening { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 18px; align-items: center; margin: 0 0 22px; padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
+.day-opening.is-playing { grid-template-columns: minmax(0, 1fr); }
+.day-opening-copy { display: grid; gap: 6px; min-width: 0; }
+.day-opening-copy h2 { margin: 0; font-family: var(--heading-font); font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.2; }
+.day-opening-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
+@media (max-width: 760px) { .day-opening { grid-template-columns: 1fr; padding: 12px; } }

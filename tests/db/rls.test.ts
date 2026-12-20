@@ -132,6 +132,9 @@ describe('community and content', () => {
     await q(T, `insert into public.lessons(teacher_id, title, body, is_published) values ($1, 'Edep', 'Metin', true)`, [T]);
     expect(await q(null, `select title from public.lessons`)).toHaveLength(1);
     await denied(S, `insert into public.lessons(teacher_id, title) values ($1, 'x')`, [S]);
+    await q(T, `insert into public.lessons(teacher_id, title, is_published, video_id, featured_on) values ($1, 'Sabah sohbeti', true, 'dQw4w9WgXcQ', current_date)`, [T]);
+    expect((await q(null, `select video_id from public.lessons where video_id is not null`))[0].video_id).toBe('dQw4w9WgXcQ');
+    await denied(T, `insert into public.lessons(teacher_id, title, video_id) values ($1, 'x', 'javascript:alert(1)')`, [T]);
   });
   it('lets admins create events with public registration counts', async () => {
     const [{ id }] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published) values ($1, 'Sohbet', now() + interval '1 day', true) returning id`, [ADMIN]);
