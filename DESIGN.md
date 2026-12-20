@@ -83,7 +83,18 @@ Mobil: tek sütun, 20 px kenar, hâşiye başlığın üstüne iner.
 - Slogan üretilmez. Söz gerekiyorsa gelenekten, kaynağıyla gelir (ayet, hadis, ehl-i tasavvufun sözü); uydurma vecize yazılmaz.
 - Dersler bölümü **Okuma Meclisi**, onun bölümleri **kapı**dır.
 
-## 9. Değişmez kurallar
+## 9. Omurga: sekiz ilke
+
+Sitenin bilgi mimarisi sekiz ilke üzerine kuruludur (`src/lib/principles.ts`): Vefa, İlim, İrfan, Edep, Muhabbet, Tezkiye, İstikamet, Hizmet.
+
+- Her ilkenin bir sayfası vardır (`/vefa`, `/ilim` …): Roma rakamı, ad, tek cümlelik anlam, kaynaklı söz, o ilkenin odaları ve kişinin bu haftaki izleri (puan değil, iz).
+- Her oda (sayfa) tek bir ilkeye aittir ve `MakamHeader` ile açılır: ilke · oda adı · kaynaklı söz. Sayfa kendini başka bir cümleyle anlatmaz.
+- Menü sekiz ilkeye göre gruplanır; her gün kullanılan **Bugün** en üstte sabittir.
+- Yeni bir sayfa eklenirken önce hangi ilkeye hizmet ettiği belirlenir ve `principles.ts`'e eklenir.
+
+**Sözler.** Yalnızca: sure ve ayet numarasıyla ayetler; sahih kaynaktan (Buhârî, Müslim) bab adıyla hadisler; kime ait olduğu kesin tasavvuf sözleri (Yunus Emre, Mevlânâ'nın Mesnevî'si). Numarası bilinmeyen hadis numarası yazılmaz; atfı tartışmalı söz kullanılmaz; uydurma vecize yazılmaz.
+
+## 10. Değişmez kurallar
 
 Puan, rozet, sıralama yok. Özel defterler yalnızca sahibine açık. Mevcut işlevler, adresler ve
 yetkiler korunur; tasarım değişikliği iş mantığına dokunmaz.

@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { PersonalPage } from '@/features/personal';
-import { PrivacyPage, RoadmapPage, RulesPage } from '@/features/info/info-pages';
+import { PrivacyPage, RulesPage } from '@/features/info/info-pages';
+import { MakamPage } from '@/features/makam';
+import { PRINCIPLES } from '@/lib/principles';
 import { TeacherPage, AdminPage } from '@/features/teacher';
 import { SocialPage } from '@/features/social';
 import { NotificationsPage } from '@/features/messaging';
@@ -12,11 +14,12 @@ import { UnifiedJourneyPage } from '@/features/personal/UnifiedJourneyPage';
 import { MektepPage } from '@/features/mektep';
 
 const titles: Record<string, string> = {
-  dergah: 'Dergâh', routines: 'Rutinlerim', journey: 'Yolculuğum', wirds: 'Virdlerim', books: 'Kitaplığım', lessons: 'Derslerim', dreams: 'Rüyalarım',
-  reflections: 'Muhasebem', conversations: 'Sohbetler', community: 'Kardeşlik',
+  dergah: 'Dergâh akışı', routines: 'Rutinlerim', journey: 'Bugün', wirds: 'Vird defteri', books: 'Kitaplığım', lessons: 'Derslerim', dreams: 'Rüya defteri',
+  reflections: 'Muhasebe', conversations: 'Sohbetler', community: 'Kardeşlik',
   teacher: 'Hocam', library: 'Kütüphane', messages: 'Mesajlarım', notifications: 'Bildirimlerim',
-  events: 'Buluşmalar', meclis: 'Okuma Meclisi', letters: 'Mektuplarım', admin: 'Yönetim',
-  privacy: 'Mahremiyet', roadmap: 'Geliştirme aşamaları', rules: 'Topluluk yaklaşımı',
+  events: 'Buluşmalar', meclis: 'Okuma Meclisi', letters: 'Mektuplar', admin: 'Yönetim',
+  privacy: 'Mahremiyet', rules: 'Adab',
+  ...Object.fromEntries(PRINCIPLES.map((p) => [p.slug, p.name])),
 };
 export const dynamicParams = false;
 export function generateStaticParams() { return Object.keys(titles).map(section => ({ section })); }
@@ -42,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   if (section === 'letters') return <LettersPage />;
   if (section === 'meclis') return <Suspense><MektepPage /></Suspense>;
   if (section === 'privacy') return <PrivacyPage />;
-  if (section === 'roadmap') return <RoadmapPage />;
+  if (PRINCIPLES.some((p) => p.slug === section)) return <MakamPage slug={section} />;
   if (section === 'rules') return <RulesPage />;
   notFound();
 }

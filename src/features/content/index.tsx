@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, Lock, MapPin, Plus, Trash2, Users } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
+import { MakamHeader } from '@/components/makam';
 
 type Section = 'lessons' | 'library' | 'events';
 type Item = {
@@ -13,11 +14,13 @@ type Item = {
 };
 type Listing = { items: Item[]; canPublish: boolean; isAdmin: boolean; signedIn: boolean };
 
-const COPY: Record<Section, { title: string; eyebrow: string; intro: string; create: string; empty: string }> = {
-  lessons: { title: 'Sohbetler', eyebrow: 'GÖNÜLDEN DİLE', intro: 'Hocaların paylaştığı sohbetler ve ders notları.', create: 'Yeni sohbet yaz', empty: 'Henüz yayımlanmış bir sohbet yok.' },
-  library: { title: 'Kütüphane', eyebrow: 'BİRİKEN BİR EMANET', intro: 'Kaynak ve izin bilgileri gözetilen okuma önerileri.', create: 'Kaynak ekle', empty: 'Henüz kütüphaneye eklenmiş bir kaynak yok.' },
-  events: { title: 'Buluşmalar', eyebrow: 'YAN YANA', intro: 'Sohbet halkaları, ziyaretler ve çevrim içi buluşmalar.', create: 'Buluşma planla', empty: 'Yaklaşan bir buluşma yok.' },
+const COPY: Record<Section, { title: string; create: string; empty: string }> = {
+  lessons: { title: 'Sohbetler', create: 'Yeni sohbet yaz', empty: 'Henüz yayımlanmış bir sohbet yok.' },
+  library: { title: 'Kütüphane', create: 'Kaynak ekle', empty: 'Henüz kütüphaneye eklenmiş bir kaynak yok.' },
+  events: { title: 'Buluşmalar', create: 'Buluşma planla', empty: 'Yaklaşan bir buluşma yok.' },
 };
+
+const ROOM: Record<Section, string> = { lessons: '/conversations', library: '/library', events: '/events' };
 
 function localInputToIso(value: string) { return value ? new Date(value).toISOString() : null; }
 
@@ -80,9 +83,7 @@ export function ContentPage({ section }: { section: Section }) {
     .filter((item) => section !== 'events' || !item.starts_at || new Date(item.ends_at || item.starts_at).getTime() > now - 6 * 3600_000 || item.own);
 
   return <section className="readable-page">
-    <div className="eyebrow">{copy.eyebrow}</div>
-    <h1>{copy.title}.</h1>
-    <p>{copy.intro}</p>
+    <MakamHeader room={ROOM[section]} />
     {error && <div className="form-error" role="alert">{error}</div>}
     <div className="row" style={{ marginBottom: 16 }}>
       <input className="search-input" style={{ flex: 1, minWidth: 200 }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Başlık, kategori veya kaynak ara…" aria-label="Ara" />
@@ -125,7 +126,7 @@ export function ContentPage({ section }: { section: Section }) {
           {section === 'events' && !listing.signedIn && <Link href="/login" className="text-link">Katılmak için giriş yap</Link>}
           {(item.own || listing.isAdmin) && <>
             <button className="button secondary small" onClick={() => void act({ action: 'publish', kind: section, id: item.id, is_published: !item.is_published }, item.is_published ? 'Yayından kaldırıldı.' : 'Yayımlandı.')}>{item.is_published ? 'Yayından kaldır' : 'Yayımla'}</button>
-            <button className="button secondary small danger" onClick={async () => { if (await confirm({ title: 'İçeriği sil', message: `“${item.title}” kalıcı olarak silinecek.`, confirmLabel: 'Sil', danger: true })) void act({ action: 'delete', kind: section, id: item.id }, 'Silindi.'); }}><Trash2 size={13} />Sil</button>
+            <button className="button secondary small danger" onClick={async () => { if (await confirm({ title: 'İçeriği sil', message: `“${item.title}” silinecek; geri alınamaz.`, confirmLabel: 'Sil', danger: true })) void act({ action: 'delete', kind: section, id: item.id }, 'Silindi.'); }}><Trash2 size={13} />Sil</button>
           </>}
         </div>
       </article>)}
@@ -185,13 +186,11 @@ export function LettersPage() {
     try { await apiRequest('/api/letters', 'DELETE', { id: letter.id }); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Taslak silinemedi.'); }
   }
 
-  if (!session.user) return <section className="readable-page"><h1>Mektuplarım.</h1><p>Mektup yazmak için giriş yap.</p><Link className="button" href="/login">Giriş yap</Link></section>;
+  if (!session.user) return <section className="readable-page"><MakamHeader room="/letters" /><Link className="button" href="/login">Giriş yap</Link></section>;
   const shown = letters.filter((letter) => tab === 'archive' ? letter.archived : !letter.archived && (tab === 'inbox' ? letter.direction === 'received' : letter.direction === tab));
   const unreadInbox = letters.filter((letter) => letter.direction === 'received' && !letter.archived).length;
   return <section className="readable-page">
-    <div className="eyebrow">İÇE DÖNEN BİR SÖZ</div>
-    <h1>Mektuplarım.</h1>
-    <p>Kendine, yarına ya da bir dosta.</p>
+    <MakamHeader room="/letters" />
     {error && <div className="form-error" role="alert">{error}</div>}
     <div className="card">
       <div className="field"><label htmlFor="letter-recipient">Kime</label>

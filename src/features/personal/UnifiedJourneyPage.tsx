@@ -2,8 +2,9 @@
 
 import { BookOpen, CalendarDays, CheckSquare, GraduationCap } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useWorkspace } from '@/components/providers';
+import { MakamHeader } from '@/components/makam';
 import { RoutinesPage } from '@/features/routines';
 import { JourneySection } from './journey';
 import { StudySection } from './study';
@@ -11,14 +12,16 @@ import './personal.css';
 
 type Area = 'today' | 'records' | 'books' | 'lessons';
 const areas: Array<{ id: Area; label: string; hint: string; icon: typeof CalendarDays }> = [
-  { id: 'today', label: 'Bugün', hint: 'Vakitler ve görevler', icon: CheckSquare },
-  { id: 'records', label: 'Kayıtlarım', hint: 'Hâl ve ibadet', icon: CalendarDays },
-  { id: 'books', label: 'Kitaplığım', hint: 'Okumalar', icon: BookOpen },
-  { id: 'lessons', label: 'Derslerim', hint: 'Hocanın verdikleri', icon: GraduationCap },
+  { id: 'today', label: 'Bugün', hint: 'İstikamet', icon: CheckSquare },
+  { id: 'records', label: 'Hâl defteri', hint: 'Tezkiye', icon: CalendarDays },
+  { id: 'books', label: 'Kitaplığım', hint: 'İrfan', icon: BookOpen },
+  { id: 'lessons', label: 'Derslerim', hint: 'Vefa', icon: GraduationCap },
 ];
 
 export function UnifiedJourneyPage() {
   const [area, setArea] = useState<Area>('today');
+  // /journey?alan=kayitlar opens the Hâl defteri directly (it is listed under Tezkiye).
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('alan') === 'kayitlar') setArea('records'); }, []);
   const { session, data, dataError, refresh, mutate } = useWorkspace();
   const firstName = session.profile?.full_name?.split(' ')[0];
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }).format(new Date());
@@ -26,11 +29,10 @@ export function UnifiedJourneyPage() {
   return <section className="unified-journey">
     <header className="study-room-header">
       <div className="study-room-title">
-        <p className="eyebrow">Çalışma odası</p>
-        <h1>{firstName ? <>Hoş geldin, <em>{firstName}.</em></> : 'Yolculuğum'}</h1>
+        <MakamHeader room="/journey" title={firstName ? <>Bugün, <em>{firstName}.</em></> : 'Bugün'} />
       </div>
       {session.user && <dl className="study-room-ledger">
-        <div><dt>Bugün</dt><dd>{today}</dd></div>
+        <div><dt>Tarih</dt><dd>{today}</dd></div>
         <div><dt>Hocam</dt><dd>{session.user ? data.connection?.active ? <Link href="/teacher">Bağlı</Link> : <Link href="/teacher">Bir hoca bul</Link> : '—'}</dd></div>
         <div><dt>Meclis</dt><dd><Link href="/meclis">Okumaya dön</Link></dd></div>
       </dl>}

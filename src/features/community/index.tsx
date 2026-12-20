@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest, useWorkspace } from '@/components/providers';
+import { MakamHeader } from '@/components/makam';
 import { MessagesPage } from '@/features/messaging';
 import { SocialPage } from '@/features/social';
 
@@ -64,9 +65,7 @@ export function CommunityHub({ initialTab = 'feed' }: { initialTab?: HubTab }) {
   const messagesTab = tab === 'friends' ? 'friends' : 'messages';
 
   return <section className="readable-page" style={{ maxWidth: 1080 }}>
-    <div className="eyebrow">BİRBİRİMİZİN YANINDA</div>
-    <h1>Kardeşlik</h1>
-    <p>Dertleşmek, dua istemek, yazışmak.</p>
+    <MakamHeader room="/community" />
 
     {signedIn && <div className="chip-row" role="tablist" aria-label="Kardeşlik bölümleri">
       <button type="button" role="tab" className="chip" aria-selected={tab === 'feed'} onClick={() => setTab('feed')}>Akış</button>

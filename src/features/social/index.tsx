@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bookmark, Flag, Heart, MessageCircle, Trash2, UserX } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
+import { MakamHeader } from '@/components/makam';
 
 type Author = { id: string | null; name: string; username: string };
 type Post = { id: string; title: string; body: string; type: string; area: string; created_at: string; anonymous: boolean; author: Author | null; likes: number; liked: boolean; saved: boolean; own: boolean };
@@ -111,13 +112,11 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
     }
   }
 
-  if (loading) return <div className="card">Akış hazırlanıyor…</div>;
+  if (loading) return <section className={embedded ? undefined : 'readable-page'}>{!embedded && <MakamHeader room={area === 'community' ? '/community' : '/dergah'} />}<p className="muted">Yükleniyor…</p></section>;
   const signedIn = Boolean(session.user);
   return <section className={embedded ? undefined : 'readable-page'}>
     {!embedded && <>
-      <div className="eyebrow">{area === 'community' ? 'BİRBİRİMİZİN YANINDA' : 'GÖNÜLDEN GÖNÜLE'}</div>
-      <h1>{area === 'community' ? 'Kardeşlik' : 'Dergâh akışı'}</h1>
-      <p>{area === 'community' ? 'Dertleş, dua iste. İstersen adın görünmesin.' : 'Herkese açık sözler, kıssalar ve tefekkürler.'}</p>
+      <MakamHeader room={area === 'community' ? '/community' : '/dergah'} />
     </>}
     {!signedIn && <div className="schema-alert">Yazmak için <Link href="/login">giriş yap</Link>.</div>}
     {error && <div className="form-error" role="alert">{error}</div>}

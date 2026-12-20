@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenCheck, Check, CheckCircle2, Circle, Lock, NotebookPen, Repeat, ShieldCheck } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
+import { MakamHeader } from '@/components/makam';
 
 type LessonState = 'published' | 'changed' | 'withdrawn' | 'draft';
 type Mektep = { number: number; name: string; subtitle: string };
@@ -87,8 +88,8 @@ function MektepOverview() {
   useEffect(() => {
     apiRequest('/api/mektep', 'GET').then(setData).catch((e) => setError(e instanceof Error ? e.message : 'Mektep yüklenemedi.'));
   }, []);
-  if (error) return <section className="readable-page"><h1>Okuma Meclisi.</h1><div className="form-error" role="alert">{error}</div></section>;
-  if (!data) return <section className="readable-page"><h1>Okuma Meclisi.</h1><p className="muted">Yükleniyor…</p></section>;
+  if (error) return <section className="readable-page"><MakamHeader room="/meclis" /><div className="form-error" role="alert">{error}</div></section>;
+  if (!data) return <section className="readable-page"><MakamHeader room="/meclis" /><p className="muted">Yükleniyor…</p></section>;
 
   const groups = data.lessons.reduce<Array<{ mektep: Mektep; lessons: Summary[] }>>((acc, lesson) => {
     const group = acc.find((item) => item.mektep.number === lesson.mektep.number);
@@ -100,8 +101,7 @@ function MektepOverview() {
   const waiting = data.lessons.length - published;
 
   return <section className="readable-page" style={{ maxWidth: 980 }}>
-    <div className="eyebrow"><span />{groups.length} KAPI · {data.lessons.length} DERS</div>
-    <h1>Okuma Meclisi.</h1>
+    <MakamHeader room="/meclis"><p className="makam-note">{groups.length} kapı · {data.lessons.length} ders</p></MakamHeader>
     {!data.schemaReady && <div className="schema-alert">Meclis birazdan açılıyor.</div>}
     {data.reviewer && waiting > 0 && <div className="schema-alert"><ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> {waiting} ders onayını bekliyor.</div>}
     {!data.reviewer && published === 0 && <div className="empty-state" style={{ marginTop: 18 }}>Dersler, kaynakları gözden geçirildikçe açılacak.</div>}

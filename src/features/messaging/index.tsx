@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bell, Check, LogOut, Mic, Paperclip, Pencil, Send, Square, Trash2, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
+import { MakamHeader } from '@/components/makam';
 
 type Message = { id: string; conversation_id: string; sender_id: string; body: string; kind: 'text' | 'audio' | 'file'; created_at: string; read_at?: string | null };
 type Attachment = { message_id: string; storage_path: string; mime_type: string; file_name: string | null };
@@ -346,15 +347,13 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
     await post({ action: 'remove_member', conversation_id: active.id, user_id: member.id }, 'Üye çıkarıldı.');
   }
 
-  if (!session.user) return <section className="readable-page"><h1>Mesajlarım</h1><p>Yazışmak için giriş yap.</p><Link className="button" href="/login">Giriş yap</Link></section>;
+  if (!session.user) return <section className="readable-page"><MakamHeader room="/community" title="Mesajlar" /><Link className="button" href="/login">Giriş yap</Link></section>;
 
   const totalUnread = inbox.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
   const newContacts = inbox.contacts.filter((contact) => !contact.hasConversation);
   return <section className={embedded ? undefined : 'readable-page'} style={embedded ? undefined : { maxWidth: 1080 }}>
     {!embedded && <>
-      <div className="eyebrow">YOL ARKADAŞLIĞI</div>
-      <h1>Mesajlarım.</h1>
-      <p>Mesajları yalnız konuşmadakiler görür.</p>
+      <MakamHeader room="/community" title="Mesajlar" />
     </>}
     {error && <div className="form-error" role="alert">{error}</div>}
     {!embedded && <div className="chip-row" role="tablist">
@@ -413,7 +412,7 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
           <input ref={fileInput} type="file" hidden accept="application/pdf,image/*,audio/*" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void uploadAndAttach(file, file.type.startsWith('audio/') ? 'audio' : 'file', file.name); }} />
           <button type="button" className="icon-button" aria-label="Dosya ekle" disabled={sending || recording} onClick={() => fileInput.current?.click()}><Paperclip size={18} /></button>
           <button type="button" className="icon-button" aria-label={recording ? 'Kaydı bitir ve gönder' : 'Sesli mesaj kaydet'} disabled={sending} onClick={() => void toggleRecording()}>{recording ? <Square size={18} /> : <Mic size={18} />}</button>
-          {recording ? <span className="recording" style={{ flex: 1 }}>Kaydediliyor… bitirmek için kareye dokunun</span>
+          {recording ? <span className="recording" style={{ flex: 1 }}>Kaydediliyor… bitirmek için kareye dokun</span>
             : <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Bir şey yaz…" maxLength={10000} rows={1} aria-label="Mesaj" />}
           <button type="button" className="button" aria-label="Gönder" disabled={sending || recording || !draft.trim()} onClick={() => void send()}><Send size={16} /></button>
         </div> : <div className="thread-composer"><small className="muted">Bu konuşma artık yalnızca okunabilir.</small></div>}
