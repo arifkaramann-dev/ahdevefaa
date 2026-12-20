@@ -123,7 +123,14 @@ export function PushDeviceToggle() {
         if (Notification.permission === 'denied') { setState('denied'); return; }
         const registration = await navigator.serviceWorker.ready;
         const existing = await registration.pushManager.getSubscription();
-        if (!cancelled) setState(existing ? 'on' : 'off');
+        if (existing) {
+          // The server may have dropped this device (expired endpoint): re-register it.
+          const json = existing.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+          const ok = await apiRequest('/api/push', 'POST', { action: 'subscribe', endpoint: json.endpoint, keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth } }).then(() => true, () => false);
+          if (!cancelled) setState(ok ? 'on' : 'off');
+          return;
+        }
+        if (!cancelled) setState('off');
       } catch {
         if (!cancelled) setState('unsupported');
       }
@@ -136,7 +143,10 @@ export function PushDeviceToggle() {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') { setState(permission === 'denied' ? 'denied' : 'off'); return; }
       const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToUint8(publicKey) });
+      // Always start from a fresh subscription: an old one may be bound to another key or expired.
+      const previous = await registration.pushManager.getSubscription();
+      if (previous) await previous.unsubscribe().catch(() => undefined);
+      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToUint8(publicKey) });
       const json = subscription.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
       await apiRequest('/api/push', 'POST', { action: 'subscribe', endpoint: json.endpoint, keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth } });
       setState('on');
@@ -177,7 +187,7 @@ export function PushDeviceToggle() {
   return <div className="push-device">
     <div><strong>Bu cihazda telefon bildirimleri</strong><p className="muted">{text[state]}</p></div>
     {state === 'off' && <button className="button" disabled={busy || !publicKey} onClick={() => void enable()}>{busy ? 'Açılıyor…' : 'Bildirimleri aç'}</button>}
-    {state === 'on' && <button className="button secondary" disabled={busy} onClick={() => void disable()}>{busy ? 'Kapatılıyor…' : 'Bu cihazda kapat'}</button>}
+    {state === 'on' && <div className="row" style={{ gap: 6 }}><button className="button secondary" disabled={busy} onClick={() => void enable()}>Deneme gönder</button><button className="button secondary" disabled={busy} onClick={() => void disable()}>{busy ? 'Kapatılıyor…' : 'Bu cihazda kapat'}</button></div>}
   </div>;
 }
 
