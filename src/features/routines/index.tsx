@@ -1,33 +1,50 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CirclePlus, Clock3, Flame, ListChecks, Pencil, Play, Repeat2, Sparkles, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
 import { apiRequest, useWorkspace, confirmDialog } from '@/components/providers';
 import { addDays, dateFromKey, formatDate, localDateKey, mondayOf, rangeDays } from '@/features/personal/utils';
-import type { Assignment, AssignmentLog, PrayerSlot } from '@/lib/types';
-import './routines.css';
+import type { Assignment, AssignmentLog, PrayerSlot, WirdLog } from '@/lib/types';
+import './planner.css';
 
-type Kind = 'task' | 'habit';
 type Frequency = 'once' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
-type Color = 'forest' | 'gold' | 'stone' | 'plum' | 'blue';
+type Tone = 'forest' | 'gold' | 'stone' | 'plum' | 'blue';
 type PrayerName = 'Sabah' | 'Öğle' | 'İkindi' | 'Akşam' | 'Yatsı';
-type Energy = 'low' | 'gentle' | 'steady' | 'good';
-type Routine = { id: string; user_id: string; title: string; description: string; kind: Kind; frequency: Frequency; days_of_week: number[]; start_date: string; due_date: string | null; target_count: number; color: Color; is_archived: boolean; next_action: string; minimum_step: string; ideal_step: string; anchor_prayer: PrayerSlot; scheduled_time: string | null; priority: 1 | 2 | 3 };
-type RoutineLog = { id: string; user_id: string; routine_id: string; date: string; completed: boolean; note: string };
-type Prayer = { id: string; user_id: string; date: string; prayer: PrayerName; completed: boolean };
-type DailyPlan = { id: string; user_id: string; date: string; energy: Energy; capacity: number; note: string };
-type RoutineStart = { id: string; routine_id: string; date: string; started_at: string; step: string };
-type PlanReview = { id: string; date: string; week_start: string; week_end: string; worked: string; friction: string; next_adjustment: string };
-type View = 'week' | 'month';
+type Category = { id: string; name: string; tone: Tone; position: number };
+type Routine = { id: string; title: string; description: string; kind: 'task' | 'habit'; frequency: Frequency; days_of_week: number[]; start_date: string; due_date: string | null; anchor_prayer: PrayerSlot; scheduled_time: string | null; priority: 1 | 2 | 3; category_id: string | null };
+type RoutineLog = { routine_id: string; date: string; completed: boolean };
+type Prayer = { date: string; prayer: PrayerName; completed: boolean };
+type DailyPlan = { date: string; note: string };
+type View = 'day' | 'calendar';
+type Span = 'week' | 'month';
 
-const prayers: PrayerName[] = ['Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'];
-const boardSlots: Array<{ id: PrayerSlot; title: string; range: string }> = [{ id: 'Sabah', title: 'Sabah', range: 'Sabah → Öğle' }, { id: 'Öğle', title: 'Öğle', range: 'Öğle → İkindi' }, { id: 'İkindi', title: 'İkindi', range: 'İkindi → Akşam' }, { id: 'Akşam', title: 'Akşam', range: 'Akşam → Yatsı' }, { id: 'Yatsı', title: 'Yatsı', range: 'Yatsı → Sabah' }, { id: 'none', title: 'Esnek', range: 'Vakit seçilmedi' }];
-const prayerHints: Record<PrayerName, string> = { Sabah: 'Güne niyetle başla', Öğle: 'Günün ortasında dur', İkindi: 'Yeniden toparlan', Akşam: 'Günü yumuşat', Yatsı: 'Dinlenmeye hazırlan' };
-const energyLabels: Record<Energy, string> = { low: 'Çok düşük', gentle: 'Düşük ama taşıyabilirim', steady: 'Dengeli', good: 'İyi' };
-const frequencyLabels: Record<Frequency, string> = { once: 'Bir kez', daily: 'Her gün', weekdays: 'Hafta içi', weekly: 'Haftanın seçili günleri', monthly: 'Her ay' };
-const colorLabels: Record<Color, string> = { forest: 'Orman', gold: 'Altın', stone: 'Taş', plum: 'Erguvan', blue: 'Mavi' };
-const weekdayLabels = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-const dayNumbers = [1, 2, 3, 4, 5, 6, 0];
+const LANES: Array<{ id: PrayerSlot; title: string; until: string }> = [
+  { id: 'Sabah', title: 'Sabah', until: 'Öğleye kadar' },
+  { id: 'Öğle', title: 'Öğle', until: 'İkindiye kadar' },
+  { id: 'İkindi', title: 'İkindi', until: 'Akşama kadar' },
+  { id: 'Akşam', title: 'Akşam', until: 'Yatsıya kadar' },
+  { id: 'Yatsı', title: 'Yatsı', until: 'Sabaha kadar' },
+  { id: 'none', title: 'Esnek', until: 'Vakitsiz' },
+];
+const FREQUENCY_LABELS: Record<Frequency, string> = { once: 'Bir kez', daily: 'Her gün', weekdays: 'Hafta içi', weekly: 'Seçili günler', monthly: 'Her ay' };
+const TONE_LABELS: Record<Tone, string> = { forest: 'Yeşil', gold: 'Altın', stone: 'Taş', plum: 'Erguvan', blue: 'Mavi' };
+const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const DAY_NUMBERS = [1, 2, 3, 4, 5, 6, 0];
+
+type EvradItem = { key: string; title: string; description: string; frequency: Frequency; days?: number[]; anchor: PrayerSlot };
+const EVRAD: EvradItem[] = [
+  { key: 'tesbihat', title: 'Namaz sonrası tesbihat', description: '33 Sübhânallah · 33 Elhamdülillah · 33 Allâhu ekber', frequency: 'daily', anchor: 'none' },
+  { key: 'tilavet', title: 'Kur’an-ı Kerîm tilaveti', description: '', frequency: 'daily', anchor: 'Sabah' },
+  { key: 'istigfar', title: 'İstiğfar', description: '100 defa Estağfirullah', frequency: 'daily', anchor: 'none' },
+  { key: 'salavat', title: 'Salavât-ı şerîfe', description: '100 defa', frequency: 'daily', anchor: 'none' },
+  { key: 'tevhid', title: 'Kelime-i tevhîd', description: '100 defa Lâ ilâhe illallah', frequency: 'daily', anchor: 'none' },
+  { key: 'kusluk', title: 'Kuşluk namazı', description: '', frequency: 'daily', anchor: 'Sabah' },
+  { key: 'teheccud', title: 'Teheccüd namazı', description: '', frequency: 'daily', anchor: 'Yatsı' },
+  { key: 'mulk', title: 'Mülk sûresi', description: '', frequency: 'daily', anchor: 'Yatsı' },
+  { key: 'kehf', title: 'Kehf sûresi', description: 'Cuma günü', frequency: 'weekly', days: [5], anchor: 'none' },
+  { key: 'oruc', title: 'Nafile oruç', description: 'Pazartesi ve perşembe', frequency: 'weekly', days: [1, 4], anchor: 'none' },
+];
 
 function scheduled(routine: Routine, date: string) {
   if (date < routine.start_date || (routine.due_date && date > routine.due_date)) return false;
@@ -39,106 +56,466 @@ function scheduled(routine: Routine, date: string) {
   return date.slice(8) === routine.start_date.slice(8);
 }
 function completedFor(logs: RoutineLog[], routineId: string, date: string) { return logs.some((log) => log.routine_id === routineId && log.date === date && log.completed); }
-function rangeFor(anchor: string, view: View) { if (view === 'week') { const start = mondayOf(anchor); return { start, end: addDays(start, 6) }; } const source = dateFromKey(anchor); const first = localDateKey(new Date(source.getFullYear(), source.getMonth(), 1, 12)); const last = localDateKey(new Date(source.getFullYear(), source.getMonth() + 1, 0, 12)); const start = mondayOf(first); return { start, end: addDays(mondayOf(last), 6) }; }
-function nextAnchor(anchor: string, view: View, direction: number) { const source = dateFromKey(anchor); return view === 'week' ? addDays(anchor, direction * 7) : localDateKey(new Date(source.getFullYear(), source.getMonth() + direction, 15, 12)); }
-function streakFor(routine: Routine, logs: RoutineLog[], today: string) { if (routine.frequency === 'once') return completedFor(logs, routine.id, routine.start_date) ? 1 : 0; let streak = 0; let cursor = today; for (let i = 0; i < 366; i += 1) { if (cursor < routine.start_date) break; if (scheduled(routine, cursor)) { if (!completedFor(logs, routine.id, cursor)) break; streak += 1; } cursor = addDays(cursor, -1); } return streak; }
+function byPlan(a: Routine, b: Routine) { return a.priority - b.priority || (a.scheduled_time ?? '99').localeCompare(b.scheduled_time ?? '99') || a.title.localeCompare(b.title, 'tr'); }
+function rangeFor(anchor: string, span: Span) {
+  if (span === 'week') { const start = mondayOf(anchor); return { start, end: addDays(start, 6) }; }
+  const source = dateFromKey(anchor);
+  const first = localDateKey(new Date(source.getFullYear(), source.getMonth(), 1, 12));
+  const last = localDateKey(new Date(source.getFullYear(), source.getMonth() + 1, 0, 12));
+  return { start: mondayOf(first), end: addDays(mondayOf(last), 6) };
+}
+function shiftAnchor(anchor: string, span: Span, direction: number) {
+  const source = dateFromKey(anchor);
+  return span === 'week' ? addDays(anchor, direction * 7) : localDateKey(new Date(source.getFullYear(), source.getMonth() + direction, 15, 12));
+}
+function currentLane(): PrayerSlot {
+  const hour = new Date().getHours();
+  return hour < 5 ? 'Yatsı' : hour < 12 ? 'Sabah' : hour < 16 ? 'Öğle' : hour < 19 ? 'İkindi' : hour < 21 ? 'Akşam' : 'Yatsı';
+}
+function errorText(error: unknown, fallback: string) { return error instanceof Error ? error.message : fallback; }
 
-function Gate({ setupPending = false, error, onRetry }: { setupPending?: boolean; error?: string; onRetry?: () => void }) { return <section className="routines-gate"><div className="routines-gate-mark"><ListChecks size={26} /></div><p className="routines-eyebrow">Kişisel düzen, sakin ilerleme</p><h2>{setupPending ? 'Bu alan hazırlanıyor.' : error ? 'Rutinler yüklenemedi.' : 'Rutinlerini kendin için kur.'}</h2><p>{setupPending ? 'Rutinlerin birazdan hazır. Biraz sonra yeniden dene.' : error ?? 'Namaz vakitleri günün durakları; gerisi küçük adımlar.'}</p>{error && onRetry ? <button className="button" onClick={onRetry}>Yeniden dene</button> : !setupPending && !error && <div className="routines-gate-actions"><a className="button" href="/login">Giriş yap</a><a className="button secondary" href="/register">Hesap oluştur</a></div>}</section>; }
-
-function useDialogAccessibility(onClose: () => void) {
-  const dialogRef = useRef<HTMLDivElement>(null);
+function useDialog(onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    const dialog = dialogRef.current;
+    const dialog = ref.current;
     if (!dialog) return;
     const previous = document.activeElement as HTMLElement | null;
-    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])')).filter((element) => !element.hasAttribute('disabled'));
-    const first = focusable()[0];
-    first?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter((el) => !el.hasAttribute('disabled'));
+    focusable()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); close.current(); return; }
       if (event.key !== 'Tab') return;
-      const elements = focusable();
-      if (!elements.length) return;
-      const firstElement = elements[0];
-      const lastElement = elements[elements.length - 1];
-      if (event.shiftKey && document.activeElement === firstElement) { event.preventDefault(); lastElement.focus(); }
-      else if (!event.shiftKey && document.activeElement === lastElement) { event.preventDefault(); firstElement.focus(); }
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0]; const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
-    document.addEventListener('keydown', handleKeyDown);
-    const previousOverflow = document.body.style.overflow;
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', handleKeyDown); document.body.style.overflow = previousOverflow; if (previous?.isConnected) previous.focus(); };
-  }, [onClose]);
-  return dialogRef;
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; previous?.focus(); };
+  }, []);
+  return ref;
+}
+
+function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useDialog(onClose);
+  // Sayfa geçiş animasyonu sabit konumu bozmasın diye pencere gövdeye taşınır.
+  return createPortal(<div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div ref={ref} className={`dialog planner-dialog${wide ? ' is-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <header className="planner-dialog-head"><h2>{title}</h2><button type="button" className="icon-button" onClick={onClose} aria-label="Kapat"><X size={18} /></button></header>
+      {children}
+    </div>
+  </div>, document.body);
 }
 
 export function RoutinesPage() {
   const { session, loading, notify, data, refresh } = useWorkspace();
-  const [routines, setRoutines] = useState<Routine[]>([]); const [logs, setLogs] = useState<RoutineLog[]>([]); const [prayerLogs, setPrayerLogs] = useState<Prayer[]>([]); const [dailyPlans, setDailyPlans] = useState<DailyPlan[]>([]); const [starts, setStarts] = useState<RoutineStart[]>([]); const [reviews, setReviews] = useState<PlanReview[]>([]);
+  const [routines, setRoutines] = useState<Routine[]>([]);
+  const [logs, setLogs] = useState<RoutineLog[]>([]);
+  const [prayerLogs, setPrayerLogs] = useState<Prayer[]>([]);
+  const [plans, setPlans] = useState<DailyPlan[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [anchor, setAnchor] = useState(localDateKey()); const [selectedDate, setSelectedDate] = useState(localDateKey()); const [view, setView] = useState<View>('week'); const [dialog, setDialog] = useState<{ mode: 'create' | 'edit'; routine?: Routine } | null>(null); const [startDialog, setStartDialog] = useState(false); const [startingRoutine, setStartingRoutine] = useState<Routine | null>(null); const [reviewDialog, setReviewDialog] = useState(false); const [templateDialog, setTemplateDialog] = useState(false); const [busy, setBusy] = useState(false);
-  const today = localDateKey(); const range = useMemo(() => rangeFor(anchor, view), [anchor, view]); const days = useMemo(() => rangeDays(range.start, range.end), [range]);
-  const todayPlan = dailyPlans.find((plan) => plan.date === today); const todayRoutines = routines.filter((routine) => scheduled(routine, today)); const todayPrayers = prayerLogs.filter((entry) => entry.date === today); const teacherAssignments = (data?.assignments ?? []).filter((assignment) => assignment.start_date <= today && (!assignment.due_date || assignment.due_date >= today) && !(assignment.cadence === 'once' && (data?.assignmentLogs ?? []).filter((log) => log.assignment_id === assignment.id && log.date < today).reduce((sum, log) => sum + log.amount, 0) >= assignment.target));
-  const completedPrayers = prayers.filter((prayer) => todayPrayers.some((entry) => entry.prayer === prayer && entry.completed)).length; const selectedRoutines = routines.filter((routine) => scheduled(routine, selectedDate)); const selectedDone = selectedRoutines.filter((routine) => completedFor(logs, routine.id, selectedDate)).length;
-  const priorityRoutines = [...todayRoutines].sort((a, b) => a.priority - b.priority).slice(0, todayPlan?.capacity ?? 1); const weekStart = mondayOf(today); const weekEnd = addDays(weekStart, 6); const weekOccurrences = routines.reduce((sum, routine) => sum + rangeDays(weekStart, weekEnd).filter((date) => scheduled(routine, date)).length, 0); const weekDone = logs.filter((log) => log.date >= weekStart && log.date <= weekEnd && log.completed).length; const weekDaysActive = new Set(logs.filter((log) => log.date >= weekStart && log.date <= weekEnd && log.completed).map((log) => log.date)).size; const weekRate = weekOccurrences ? Math.round((weekDone / weekOccurrences) * 100) : 0; const bestStreak = routines.reduce((max, routine) => Math.max(max, streakFor(routine, logs, today)), 0);
+  const [view, setView] = useState<View>('day');
+  const [filter, setFilter] = useState('all');
+  const [editing, setEditing] = useState<{ routine?: Routine; date: string } | null>(null);
+  const [evradOpen, setEvradOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const today = localDateKey();
 
-  async function load() { if (!session.user) return; setLoadError(''); try { const result = await apiRequest(`/api/routines?start=${addDays(today, -370)}&end=${addDays(today, 90)}`, 'GET'); setRoutines(result.routines ?? []); setLogs(result.logs ?? []); setPrayerLogs(result.prayers ?? []); setDailyPlans(result.dailyPlans ?? []); setStarts(result.starts ?? []); setReviews(result.reviews ?? []); } catch (error) { const message = error instanceof Error ? error.message : 'Rutinler yüklenemedi.'; setLoadError(message); notify(message); } }
-  useEffect(() => { if (session.user) void load(); }, [session.user]);
-  async function toggleRoutine(routine: Routine, date: string) { setBusy(true); try { await apiRequest('/api/routines', 'POST', { action: 'toggle', routine_id: routine.id, date, completed: !completedFor(logs, routine.id, date), note: '' }); await load(); } catch (error) { notify(error instanceof Error ? error.message : 'Kayıt saklanamadı.'); } finally { setBusy(false); } }
-  async function togglePrayer(prayer: PrayerName) { setBusy(true); try { const completed = !todayPrayers.some((entry) => entry.prayer === prayer && entry.completed); await apiRequest('/api/routines', 'POST', { action: 'prayer', date: today, prayer, completed }); await Promise.all([load(), refresh()]); } catch (error) { notify(error instanceof Error ? error.message : 'Namaz durumu saklanamadı.'); } finally { setBusy(false); } }
-  async function remove(routine: Routine) { if (!await confirmDialog(`“${routine.title}” rutinini arşivlemek istiyor musun?`)) return; try { await apiRequest('/api/routines', 'POST', { action: 'delete', id: routine.id }); await load(); notify('Plan arşivlendi.'); } catch (error) { notify(error instanceof Error ? error.message : 'Plan arşivlenemedi.'); } }
-  async function startDay(energy: Energy, capacity: number) { setBusy(true); try { await apiRequest('/api/routines', 'POST', { action: 'start_day', date: today, energy, capacity, note: '' }); setStartDialog(false); await load(); } catch (error) { notify(error instanceof Error ? error.message : 'Günün planı başlatılamadı.'); } finally { setBusy(false); } }
-  function markStart(routine: Routine) { setStartingRoutine(routine); }
-  async function confirmStart(routine: Routine, step: string) { try { await apiRequest('/api/routines', 'POST', { action: 'start', routine_id: routine.id, date: today, step }); await load(); notify('Başladığın an kaydedildi.'); } catch (error) { notify(error instanceof Error ? error.message : 'Başlama kaydı saklanamadı.'); } }
-  async function saveReview(data: { worked: string; friction: string; next_adjustment: string }) { try { await apiRequest('/api/routines', 'POST', { action: 'review', date: today, week_start: weekStart, week_end: weekEnd, ...data }); setReviewDialog(false); await load(); notify('Bu haftanın notu saklandı.'); } catch (error) { notify(error instanceof Error ? error.message : 'Değerlendirme saklanamadı.'); } }
-  async function applyTemplate(template: 'spiritual' | 'daily' | 'body') { const templates = { spiritual: [{ title: 'Kur’an-ı Kerim’den bir sayfa', kind: 'habit', frequency: 'daily', next_action: 'Mushafı görünür bir yere koy', minimum_step: 'Bir âyet oku', ideal_step: 'Bir sayfa oku ve üzerine düşün', anchor_prayer: 'Sabah' }, { title: 'Akşam tesbihatı', kind: 'habit', frequency: 'daily', next_action: 'Tesbihi seccadenin yanına bırak', minimum_step: '33 kez sübhanallah', ideal_step: 'Namaz sonrası tesbihatı tamamla', anchor_prayer: 'Akşam' }], daily: [{ title: 'Bir bardak su iç', kind: 'habit', frequency: 'daily', next_action: 'Bardağı doldur', minimum_step: 'Bir yudum al', ideal_step: 'Bir bardak iç', anchor_prayer: 'Sabah' }], body: [{ title: 'Kısa yürüyüş', kind: 'habit', frequency: 'weekly', next_action: 'Ayakkabını kapının yanına koy', minimum_step: 'Kapıya kadar git', ideal_step: '10 dakika yürü', anchor_prayer: 'İkindi' }] }[template]; setBusy(true); try { for (const item of templates) await apiRequest('/api/routines', 'POST', { action: 'create', ...item, description: '', days_of_week: [], start_date: today, due_date: null, target_count: 1, color: 'forest', priority: 2 }); setTemplateDialog(false); await load(); notify('Hazır plan eklendi.'); } catch (error) { notify(error instanceof Error ? error.message : 'Hazır plan eklenemedi.'); } finally { setBusy(false); } }
+  async function load() {
+    if (!session.user) return;
+    setLoadError('');
+    try {
+      const result = await apiRequest(`/api/routines?start=${addDays(today, -370)}&end=${addDays(today, 90)}`, 'GET');
+      setRoutines(result.routines ?? []);
+      setLogs(result.logs ?? []);
+      setPrayerLogs(result.prayers ?? []);
+      setPlans(result.dailyPlans ?? []);
+      setCategories(result.categories ?? []);
+      setLoaded(true);
+    } catch (error) { setLoadError(errorText(error, 'Plan yüklenemedi.')); }
+  }
+  useEffect(() => { if (session.user) void load(); }, [session.user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading) return <div className="routines-page"><div className="routines-skeleton" /></div>; if (!session.user) return <div className="routines-page"><Gate /></div>; if (loadError) return <div className="routines-page"><Gate error={loadError} onRetry={() => void load()} /></div>;
-  return <section className="routines-page">
+  async function post(body: Record<string, unknown>, fallback: string, alsoRefresh = false) {
+    setBusy(true);
+    try {
+      await apiRequest('/api/routines', 'POST', body);
+      await Promise.all([load(), alsoRefresh ? refresh() : null]);
+      return true;
+    } catch (error) { notify(errorText(error, fallback)); return false; }
+    finally { setBusy(false); }
+  }
+  async function teacher(body: Record<string, unknown>, fallback: string) {
+    setBusy(true);
+    try { await apiRequest('/api/teacher', 'POST', body); await refresh(); }
+    catch (error) { notify(errorText(error, fallback)); }
+    finally { setBusy(false); }
+  }
+  const toggle = (routine: Routine, date: string) => post({ action: 'toggle', routine_id: routine.id, date, completed: !completedFor(logs, routine.id, date), note: '' }, 'Kayıt saklanamadı.');
+  const togglePrayer = (prayer: PrayerName) => post({ action: 'prayer', date: today, prayer, completed: !prayerLogs.some((entry) => entry.date === today && entry.prayer === prayer && entry.completed) }, 'Namaz kaydı saklanamadı.', true);
+  const saveIntention = (note: string) => post({ action: 'intention', date: today, note }, 'Niyet saklanamadı.');
+  async function archive(routine: Routine) {
+    if (!await confirmDialog(`“${routine.title}” kaldırılsın mı?`)) return;
+    if (await post({ action: 'delete', id: routine.id }, 'İş kaldırılamadı.')) setEditing(null);
+  }
+  async function addEvrad(items: EvradItem[]) {
+    const ibadet = categories.find((category) => category.name === 'İbadet')?.id ?? null;
+    setBusy(true);
+    try {
+      for (const item of items) {
+        await apiRequest('/api/routines', 'POST', { action: 'create', title: item.title, description: item.description, kind: 'habit', frequency: item.frequency, days_of_week: item.days ?? [], start_date: today, due_date: null, anchor_prayer: item.anchor, scheduled_time: null, priority: 2, category_id: ibadet });
+      }
+      setEvradOpen(false);
+      await load();
+    } catch (error) { notify(errorText(error, 'Evrad eklenemedi.')); await load(); }
+    finally { setBusy(false); }
+  }
 
-    <section className="support-today"><div className="support-today-heading"><div><p className="routines-eyebrow">Bugünün akışı</p><h2>Bir sonraki küçük adım yeter.</h2><p>Hepsini bitirmek zorunda değilsin.</p></div>{todayPlan ? <span className="support-plan-state"><Sparkles size={15} /> {energyLabels[todayPlan.energy]} · {todayPlan.capacity} adım</span> : <button className="button" onClick={() => setStartDialog(true)}><Play size={16} /> Günümü başlat</button>}</div>
-      <div className="prayer-spine">{prayers.map((prayer) => { const done = todayPrayers.some((entry) => entry.prayer === prayer && entry.completed); return <button key={prayer} className={`prayer-stop${done ? ' done' : ''}`} onClick={() => void togglePrayer(prayer)} disabled={busy}><span className="prayer-stop-check">{done ? <Check size={15} /> : <span />}</span><strong>{prayer}</strong><small>{prayerHints[prayer]}</small></button>; })}</div>
-      <div className="support-next"><div className="support-next-label"><Sparkles size={16} /> Bugünün minimum planı</div>{todayPlan ? <div className="support-step-list">{priorityRoutines.length ? priorityRoutines.map((routine) => <button key={routine.id} className="support-step" onClick={() => void toggleRoutine(routine, today)}><span>{completedFor(logs, routine.id, today) ? <Check size={15} /> : <Play size={14} />}</span><div><strong>{routine.minimum_step || routine.next_action || routine.title}</strong><small>{routine.anchor_prayer !== 'none' ? `${routine.anchor_prayer} namazından sonra · ` : ''}{routine.kind === 'habit' ? 'alışkanlık' : 'tek sonraki adım'}</small></div></button>) : <p>Bugün için plan yok.</p>}</div> : <p>Gücün kadar.</p>}</div>
-    </section>
-    <PrayerTaskBoard today={today} routines={todayRoutines} logs={logs} assignments={teacherAssignments} assignmentLogs={data?.assignmentLogs ?? []} busy={busy} onToggleRoutine={(routine: Routine) => void toggleRoutine(routine, today)} onEditRoutine={(routine: Routine) => setDialog({ mode: 'edit', routine })} onLogAssignment={async (assignment: Assignment, amount: number) => { setBusy(true); try { await apiRequest('/api/teacher', 'POST', { action: 'log_assignment', assignment_id: assignment.id, date: today, amount }); await Promise.all([load(), refresh()]); } catch (error) { notify(error instanceof Error ? error.message : 'Vazife ilerlemesi saklanamadı.'); } finally { setBusy(false); } }} onMoveAssignment={async (assignment: Assignment, prayerSlot: PrayerSlot, scheduledTime: string | null) => { setBusy(true); try { await apiRequest('/api/teacher', 'POST', { action: 'move_assignment', assignment_id: assignment.id, prayer_slot: prayerSlot, scheduled_time: scheduledTime }); await Promise.all([load(), refresh()]); } catch (error) { notify(error instanceof Error ? error.message : 'Vazifenin vakti değiştirilemedi.'); } finally { setBusy(false); } }} />
-    <div className="routines-summary"><article><span>Namaz durakları</span><strong>{completedPrayers}<small> / 5</small></strong><p>Bugünün akışı</p></article><article><span>Bu hafta</span><strong>{weekDone}<small> / {weekOccurrences || 0}</small></strong><p>{weekDaysActive} gün devam</p></article><article><span>Aktif plan</span><strong>{routines.length + teacherAssignments.length}</strong><p>Görev ve vazife</p></article><article className="routines-summary-streak"><Flame size={20} /><strong>{bestStreak}</strong><p>Devam eden ritim</p></article></div>
-    <section className="adaptive-review"><div><p className="routines-eyebrow">Bu haftanın sakin değerlendirmesi</p><h2>Ne işe yaradı, neyi küçültelim?</h2><span className="review-period">{formatDate(weekStart, { day: 'numeric', month: 'long' })} – {formatDate(weekEnd, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><div className="adaptive-review-grid"><article><strong>{weekRate}%</strong><span>planlanan adımların tamamlanma oranı</span></article><article><strong>{weekDaysActive}</strong><span>ritmine döndüğün gün</span></article><article><strong>{starts.filter((start) => start.date >= weekStart && start.date <= weekEnd).length}</strong><span>başlamayı kolaylaştırdığın an</span></article></div><div className="adaptive-review-prompts"><span>Bu hafta ne işe yaradı?</span><span>Nerede zorlandın?</span><span>{weekRate < 50 && weekOccurrences > 0 ? 'Gelecek hafta planı küçültmeyi deneyelim.' : 'Gelecek hafta bu sakin ritmi koruyalım.'}</span></div><button className="button secondary" onClick={() => setReviewDialog(true)}>Haftayı birlikte değerlendir</button>{reviews.find((review) => review.week_start === weekStart) && <p className="routines-review-saved">Son not: {reviews.find((review) => review.week_start === weekStart)?.next_adjustment || reviews.find((review) => review.week_start === weekStart)?.worked || 'Değerlendirme kaydedildi.'}</p>}</section>
-    <section className="routines-toolbar"><div className="routines-view-toggle" role="group" aria-label="Takip görünümü"><button className={view === 'week' ? 'active' : ''} onClick={() => setView('week')}>Haftalık</button><button className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}>Aylık</button></div><div className="routines-period"><button className="icon-button" onClick={() => { const next = nextAnchor(anchor, view, -1); setAnchor(next); setSelectedDate(next); }} aria-label="Önceki dönem"><ChevronLeft size={19} /></button><strong>{view === 'week' ? `${formatDate(range.start, { day: 'numeric', month: 'long' })} – ${formatDate(range.end, { day: 'numeric', month: 'long', year: 'numeric' })}` : new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(dateFromKey(anchor))}</strong><button className="icon-button" onClick={() => { const next = nextAnchor(anchor, view, 1); setAnchor(next); setSelectedDate(next); }} aria-label="Sonraki dönem"><ChevronRight size={19} /></button><button className="routines-today" onClick={() => { setAnchor(today); setSelectedDate(today); }}>Bugün</button></div><div className="routines-toolbar-actions"><button className="button secondary" onClick={() => setTemplateDialog(true)}><Sparkles size={16} /> Hazır plan</button><button className="button" onClick={() => setDialog({ mode: 'create' })}><CirclePlus size={17} /> Yeni plan</button></div></section>
-    <section className="routines-layout"><div className="routines-calendar-card"><div className="routines-weekdays">{weekdayLabels.map((day) => <span key={day}>{day}</span>)}</div><div className={`routines-calendar-grid routines-calendar-${view}`}>{days.map((date) => { const active = routines.filter((routine) => scheduled(routine, date)); const done = active.filter((routine) => completedFor(logs, routine.id, date)).length; const anchorMonth = anchor.slice(0, 7); return <button key={date} className={`routines-day${date === selectedDate ? ' selected' : ''}${date === today ? ' today' : ''}${view === 'month' && date.slice(0, 7) !== anchorMonth ? ' muted' : ''}`} onClick={() => setSelectedDate(date)}><time>{dateFromKey(date).getDate()}</time>{active.length > 0 && <span className="routines-day-progress"><i style={{ width: `${Math.round((done / active.length) * 100)}%` }} /></span>}<small>{active.length ? `${done}/${active.length}` : ''}</small></button>; })}</div><div className="routines-calendar-note"><CalendarDays size={16} /> Bir gün seç.</div></div><aside className="routines-day-card"><div className="routines-day-heading"><div><p className="routines-eyebrow">Seçili gün</p><h2>{formatDate(selectedDate, { weekday: 'long', day: 'numeric', month: 'long' })}</h2></div><span className="routines-day-count">{selectedDone}/{selectedRoutines.length}</span></div>{selectedRoutines.length ? <div className="routines-day-list">{selectedRoutines.map((routine) => <RoutineRow key={routine.id} routine={routine} complete={completedFor(logs, routine.id, selectedDate)} disabled={busy} onToggle={() => void toggleRoutine(routine, selectedDate)} onEdit={() => setDialog({ mode: 'edit', routine })} onRemove={() => void remove(routine)} />)}</div> : <div className="routines-empty"><ListChecks size={22} /><strong>Bu gün için plan yok.</strong><p>Tek bir adımla başla.</p><button className="button secondary" onClick={() => setDialog({ mode: 'create' })}>İlk planı ekle</button></div>}</aside></section>
-    <section className="routines-plans"><div className="routines-section-heading"><div><p className="routines-eyebrow">Devam eden ritimler</p><h2>Görevler ve alışkanlıklar</h2></div><span>{routines.length} aktif</span></div>{routines.length ? <div className="routines-plan-list">{routines.map((routine) => <PlanCard key={routine.id} routine={routine} logs={logs} today={today} onStart={() => { setStartingRoutine(routine); void markStart(routine); }} onEdit={() => setDialog({ mode: 'edit', routine })} onRemove={() => void remove(routine)} onToggle={() => void toggleRoutine(routine, selectedDate)} selectedDone={completedFor(logs, routine.id, selectedDate)} />)}</div> : <div className="routines-empty"><ListChecks size={22} /><strong>Henüz bir plan yok.</strong><p>Küçük bir adım yeter.</p></div>}</section>
-    {dialog && <RoutineDialog mode={dialog.mode} routine={dialog.routine} initialDate={selectedDate} onClose={() => setDialog(null)} onSaved={async () => { setDialog(null); await load(); }} />}{startDialog && <StartDayDialog busy={busy} onClose={() => setStartDialog(false)} onStart={(energy, capacity) => void startDay(energy, capacity)} />}{startingRoutine && <StartRoutineDialog routine={startingRoutine} onClose={() => setStartingRoutine(null)} onComplete={(step) => { const routine = startingRoutine; setStartingRoutine(null); void confirmStart(routine, step); }} />}{reviewDialog && <ReviewDialog review={reviews.find((review) => review.week_start === weekStart)} onClose={() => setReviewDialog(false)} onSave={(data) => void saveReview(data)} />}{templateDialog && <TemplateDialog busy={busy} onClose={() => setTemplateDialog(false)} onChoose={(template) => void applyTemplate(template)} />}
+  const categoryOf = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
+  const visible = useMemo(() => routines.filter((routine) => filter === 'all' || routine.category_id === filter), [routines, filter]);
+  const assignmentLogs = data?.assignmentLogs ?? [];
+  const assignments = filter !== 'all' ? [] : (data?.assignments ?? []).filter((assignment) => assignment.start_date <= today && (!assignment.due_date || assignment.due_date >= today) && !(assignment.cadence === 'once' && assignmentLogs.filter((log) => log.assignment_id === assignment.id && log.date < today).reduce((sum, log) => sum + log.amount, 0) >= assignment.target));
+  const intention = plans.find((plan) => plan.date === today)?.note ?? '';
+
+  if (loading || (session.user && !loaded && !loadError)) return <div className="planner"><div className="planner-skeleton" /></div>;
+  if (!session.user) return null;
+  if (loadError) return <div className="planner"><div className="empty-state"><p>{loadError}</p><button className="button" onClick={() => void load()}>Yeniden dene</button></div></div>;
+
+  return <section className="planner">
+    <Intention note={intention} busy={busy} onSave={saveIntention} />
+
+    <div className="planner-toolbar">
+      <div className="planner-views" role="tablist" aria-label="Görünüm">
+        <button role="tab" aria-selected={view === 'day'} className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}>Gün</button>
+        <button role="tab" aria-selected={view === 'calendar'} className={view === 'calendar' ? 'active' : ''} onClick={() => setView('calendar')}>Takvim</button>
+      </div>
+      <div className="planner-filters" role="group" aria-label="Kategori">
+        <button className={`chip${filter === 'all' ? ' is-active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Tümü</button>
+        {categories.map((category) => <button key={category.id} className={`chip tone-${category.tone}${filter === category.id ? ' is-active' : ''}`} aria-pressed={filter === category.id} onClick={() => setFilter(filter === category.id ? 'all' : category.id)}><i className="tone-dot" />{category.name}</button>)}
+        <button className="icon-button planner-tags" onClick={() => setCategoriesOpen(true)} aria-label="Kategorileri düzenle" title="Kategoriler"><Tags size={16} /></button>
+      </div>
+      <div className="planner-actions">
+        <button className="button secondary" onClick={() => setEvradOpen(true)}>Evrad</button>
+        <button className="button" onClick={() => setEditing({ date: today })}><Plus size={16} /> Yeni iş</button>
+      </div>
+    </div>
+
+    {view === 'day'
+      ? <DayBoard today={today} routines={visible.filter((routine) => scheduled(routine, today))} logs={logs} prayerLogs={prayerLogs} assignments={assignments} assignmentLogs={assignmentLogs} categoryOf={categoryOf} busy={busy}
+          onPrayer={(prayer) => void togglePrayer(prayer)}
+          onToggle={(routine) => void toggle(routine, today)}
+          onEdit={(routine) => setEditing({ routine, date: routine.start_date })}
+          onLog={(assignment, amount) => void teacher({ action: 'log_assignment', assignment_id: assignment.id, date: today, amount }, 'Vazife kaydı saklanamadı.')}
+          onMove={(assignment, slot, time) => void teacher({ action: 'move_assignment', assignment_id: assignment.id, prayer_slot: slot, scheduled_time: time }, 'Vazifenin vakti değiştirilemedi.')} />
+      : <CalendarView today={today} routines={visible} logs={logs} categoryOf={categoryOf} busy={busy}
+          onToggle={(routine, date) => void toggle(routine, date)}
+          onEdit={(routine) => setEditing({ routine, date: routine.start_date })}
+          onArchive={(routine) => void archive(routine)}
+          onAdd={(date) => setEditing({ date })} />}
+
+    <WeekSummary today={today} prayerLogs={prayerLogs} logs={logs} wirdLogs={data?.wirdLogs ?? []} assignmentLogs={assignmentLogs} />
+
+    {editing && <RoutineDialog routine={editing.routine} date={editing.date} categories={categories} onClose={() => setEditing(null)} onArchive={(routine) => void archive(routine)} onSaved={async () => { setEditing(null); await load(); }} />}
+    {evradOpen && <EvradDialog existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setEvradOpen(false)} onAdd={(items) => void addEvrad(items)} />}
+    {categoriesOpen && <CategoriesDialog categories={categories} onClose={() => setCategoriesOpen(false)} onChanged={load} onRemoved={(id) => { if (filter === id) setFilter('all'); }} />}
   </section>;
 }
 
-function PrayerTaskBoard({ today, routines, logs, assignments, assignmentLogs, busy, onToggleRoutine, onEditRoutine, onLogAssignment, onMoveAssignment }: { today: string; routines: Routine[]; logs: RoutineLog[]; assignments: Assignment[]; assignmentLogs: AssignmentLog[]; busy: boolean; onToggleRoutine: (routine: Routine) => void; onEditRoutine: (routine: Routine) => void; onLogAssignment: (assignment: Assignment, amount: number) => Promise<void>; onMoveAssignment: (assignment: Assignment, prayerSlot: PrayerSlot, scheduledTime: string | null) => Promise<void> }) {
-  const [showDone, setShowDone] = useState<Record<string, boolean>>({});
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const currentHour = new Date().getHours();
-  const activeSlot = currentHour < 12 ? 'Sabah' : currentHour < 16 ? 'Öğle' : currentHour < 19 ? 'İkindi' : currentHour < 22 ? 'Akşam' : 'Yatsı';
-  const doneAssignment = (assignment: Assignment) => assignmentLogs.filter((log) => log.assignment_id === assignment.id && (assignment.cadence === 'once' || log.date === today)).reduce((sum, log) => sum + log.amount, 0) >= assignment.target;
-  const slotItems = (slot: PrayerSlot) => ({ routines: routines.filter((routine) => routine.anchor_prayer === slot), assignments: assignments.filter((assignment) => (assignment.prayer_slot ?? 'none') === slot) });
-  return <section className="task-board" aria-labelledby="task-board-title"><div className="task-board-heading"><div><p className="routines-eyebrow">Günün serbest planı</p><h2 id="task-board-title">Beş vakit, yapılabilir adımlar.</h2><p>Başlangıç yerleşimi otomatik. İstediğin görevi başka vakte veya saate taşıyabilirsin.</p></div><span className="task-board-count"><strong>{routines.length + assignments.length}</strong> açık plan</span></div><div className="task-board-scroll">{boardSlots.map((slot) => { const items = slotItems(slot.id); const allDone = [...items.routines.map((routine) => completedFor(logs, routine.id, today)), ...items.assignments.map(doneAssignment)]; const doneCount = allDone.filter(Boolean).length; const openCount = allDone.length - doneCount; const collapsed = showDone[slot.id] ?? false; return <article key={slot.id} className={`task-lane${slot.id === activeSlot ? ' is-current' : ''}`}><header><div><span className="task-lane-kicker">{slot.range}</span><h3>{slot.title}</h3></div><span className="task-lane-progress">{doneCount}/{allDone.length}</span></header><div className="task-lane-body">{openCount === 0 && doneCount === 0 && <p className="task-lane-empty">Bu vakte henüz görev bırakılmadı.</p>}{items.routines.filter((routine) => !completedFor(logs, routine.id, today)).map((routine) => <RoutineBoardItem key={routine.id} routine={routine} disabled={busy} onEdit={() => onEditRoutine(routine)} onToggle={() => onToggleRoutine(routine)} />)}{items.assignments.filter((assignment) => !doneAssignment(assignment)).map((assignment) => <AssignmentBoardItem key={assignment.id} assignment={assignment} today={today} amount={amounts[assignment.id] ?? ''} busy={busy} onAmountChange={(value) => setAmounts((current) => ({ ...current, [assignment.id]: value }))} onLog={() => void onLogAssignment(assignment, Math.max(0, Number(amounts[assignment.id] || 0)))} onMove={(prayerSlot, time) => void onMoveAssignment(assignment, prayerSlot, time)} />)}</div>{doneCount > 0 && <button type="button" className="task-done-toggle" onClick={() => setShowDone((current) => ({ ...current, [slot.id]: !collapsed }))}><Check size={14} /> {collapsed ? 'Tamamlananları gizle' : `${doneCount} tamamlananı göster`}<ChevronDown size={14} className={collapsed ? 'rotated' : ''} /></button>}{collapsed && <div className="task-lane-done">{items.routines.filter((routine) => completedFor(logs, routine.id, today)).map((routine) => <RoutineBoardItem key={routine.id} routine={routine} complete disabled={busy} onEdit={() => onEditRoutine(routine)} onToggle={() => onToggleRoutine(routine)} />)}{items.assignments.filter(doneAssignment).map((assignment) => <AssignmentBoardItem key={assignment.id} assignment={assignment} today={today} complete amount={String(assignmentLogs.filter((log) => log.assignment_id === assignment.id && log.date === today).reduce((sum, log) => sum + log.amount, 0))} busy={busy} onAmountChange={() => undefined} onLog={() => undefined} onMove={(prayerSlot, time) => void onMoveAssignment(assignment, prayerSlot, time)} />)}</div>}</article>; })}</div><p className="task-board-note"><Clock3 size={15} /> İstersen bir görevi bu vakte taşı.</p></section>;
+function Intention({ note, busy, onSave }: { note: string; busy: boolean; onSave: (note: string) => Promise<boolean> }) {
+  const [editing, setEditing] = useState(!note);
+  const [value, setValue] = useState(note);
+  useEffect(() => { setValue(note); setEditing(!note); }, [note]);
+  if (!editing) return <section className="planner-niyet">
+    <p className="planner-label">Günün niyeti</p>
+    <blockquote>{note}</blockquote>
+    <button className="button ghost" onClick={() => setEditing(true)}>Değiştir</button>
+  </section>;
+  return <form className="planner-niyet is-editing" onSubmit={async (event) => { event.preventDefault(); const next = value.trim(); if (next === note) { setEditing(!note); return; } if (await onSave(next)) setEditing(!next); }}>
+    <label className="planner-label" htmlFor="planner-niyet">Günün niyeti</label>
+    <div className="planner-niyet-row">
+      <input id="planner-niyet" className="input" value={value} onChange={(event) => setValue(event.target.value)} maxLength={500} placeholder="Niyetini yaz" />
+      <button className="button" disabled={busy}>Kaydet</button>
+      {note && <button type="button" className="button ghost" onClick={() => { setValue(note); setEditing(false); }}>Vazgeç</button>}
+    </div>
+  </form>;
 }
 
-function RoutineBoardItem({ routine, complete = false, disabled, onToggle, onEdit }: { routine: Routine; complete?: boolean; disabled: boolean; onToggle: () => void; onEdit: () => void }) { return <article className={`task-item${complete ? ' is-complete' : ''}`}><button type="button" className="routines-check" onClick={onToggle} disabled={disabled} aria-label={`${routine.title} durumunu değiştir`}><Check size={15} /></button><div className="task-item-copy"><strong>{routine.title}</strong><span>{routine.kind === 'habit' ? 'Alışkanlık' : 'Kişisel görev'}{routine.scheduled_time ? ` · ${routine.scheduled_time.slice(0, 5)}` : ''}</span>{routine.minimum_step && <small>{routine.minimum_step}</small>}</div><button type="button" className="task-item-menu" onClick={onEdit} aria-label={`${routine.title} planını düzenle`}><Pencil size={14} /></button></article>; }
+type BoardProps = {
+  today: string; routines: Routine[]; logs: RoutineLog[]; prayerLogs: Prayer[]; assignments: Assignment[]; assignmentLogs: AssignmentLog[]; categoryOf: Map<string, Category>; busy: boolean;
+  onPrayer: (prayer: PrayerName) => void; onToggle: (routine: Routine) => void; onEdit: (routine: Routine) => void;
+  onLog: (assignment: Assignment, amount: number) => void; onMove: (assignment: Assignment, slot: PrayerSlot, time: string | null) => void;
+};
 
-function AssignmentBoardItem({ assignment, today, complete = false, amount = '', busy, onAmountChange, onLog, onMove }: { assignment: Assignment; today: string; complete?: boolean; amount?: string; busy: boolean; onAmountChange: (value: string) => void; onLog: () => void; onMove: (prayerSlot: PrayerSlot, time: string | null) => void }) { const [open, setOpen] = useState(false); return <article className={`task-item task-item-assignment${complete ? ' is-complete' : ''}`}><button type="button" className="routines-check" disabled={busy || complete} onClick={onLog} aria-label={`${assignment.title} miktarını kaydet`}><Check size={15} /></button><div className="task-item-copy"><div className="task-item-title"><strong>{assignment.title}</strong><span className="task-source-badge">Hoca</span></div><span>{assignment.unit} hedefi: {assignment.target}{assignment.scheduled_time ? ` · ${assignment.scheduled_time.slice(0, 5)}` : ''}</span>{assignment.description && <small>{assignment.description}</small>}{!complete && <div className="task-progress-entry"><input type="number" min="0" max={assignment.target} value={amount} onChange={(event) => onAmountChange(event.target.value)} placeholder="Yapılan" aria-label={`${assignment.title} yapılan miktar`} /><button type="button" disabled={busy || !amount} onClick={onLog}>Kaydet</button></div>}</div><button type="button" className="task-item-menu" onClick={() => setOpen((value) => !value)} aria-label="Görevi düzenle"><Pencil size={14} /></button>{open && <div className="task-item-editor"><label>Vakit<select value={assignment.prayer_slot ?? 'none'} onChange={(event) => onMove(event.target.value as PrayerSlot, assignment.scheduled_time)}>{boardSlots.map((slot) => <option key={slot.id} value={slot.id}>{slot.title}</option>)}</select></label><label>Saat<input type="time" value={assignment.scheduled_time?.slice(0, 5) ?? ''} onChange={(event) => onMove(assignment.prayer_slot ?? 'none', event.target.value || null)} /></label><small>Yalnız senin planın değişir.</small></div>}</article>; }
+function DayBoard({ today, routines, logs, prayerLogs, assignments, assignmentLogs, categoryOf, busy, onPrayer, onToggle, onEdit, onLog, onMove }: BoardProps) {
+  const current = currentLane();
+  const assignmentDone = (assignment: Assignment) => assignmentLogs.filter((log) => log.assignment_id === assignment.id && (assignment.cadence === 'once' || log.date === today)).reduce((sum, log) => sum + log.amount, 0) >= assignment.target;
+  return <div className="planner-board">
+    {LANES.map((lane) => {
+      const items = routines.filter((routine) => routine.anchor_prayer === lane.id).sort((a, b) => Number(completedFor(logs, a.id, today)) - Number(completedFor(logs, b.id, today)) || byPlan(a, b));
+      const tasks = assignments.filter((assignment) => (assignment.prayer_slot ?? 'none') === lane.id);
+      const total = items.length + tasks.length;
+      const done = items.filter((routine) => completedFor(logs, routine.id, today)).length + tasks.filter(assignmentDone).length;
+      const prayed = lane.id !== 'none' && prayerLogs.some((entry) => entry.date === today && entry.prayer === lane.id && entry.completed);
+      return <section key={lane.id} className={`planner-lane${lane.id === current ? ' is-current' : ''}`} aria-label={lane.title}>
+        <header>
+          {lane.id === 'none'
+            ? <span className="prayer-mark is-blank" aria-hidden="true" />
+            : <button className={`prayer-mark${prayed ? ' done' : ''}`} disabled={busy} aria-pressed={prayed} aria-label={`${lane.title} namazı`} title={prayed ? 'Kılındı' : 'Kılındı olarak işaretle'} onClick={() => onPrayer(lane.id as PrayerName)}><Check size={14} /></button>}
+          <div><h3>{lane.title}</h3><small>{lane.until}</small></div>
+          {total > 0 && <span className="planner-lane-count">{done}/{total}</span>}
+        </header>
+        {total > 0 && <ul>
+          {items.map((routine) => <RoutineItem key={routine.id} routine={routine} category={routine.category_id ? categoryOf.get(routine.category_id) : undefined} complete={completedFor(logs, routine.id, today)} busy={busy} onToggle={() => onToggle(routine)} onEdit={() => onEdit(routine)} />)}
+          {tasks.map((assignment) => <AssignmentItem key={assignment.id} assignment={assignment} today={today} logs={assignmentLogs} busy={busy} onLog={(amount) => onLog(assignment, amount)} onMove={(slot, time) => onMove(assignment, slot, time)} />)}
+        </ul>}
+      </section>;
+    })}
+  </div>;
+}
 
-function RoutineRow({ routine, complete, disabled, onToggle, onEdit, onRemove }: { routine: Routine; complete: boolean; disabled: boolean; onToggle: () => void; onEdit: () => void; onRemove: () => void }) { return <article className={`routines-row routine-color-${routine.color}${complete ? ' is-complete' : ''}`}><button className="routines-check" onClick={onToggle} disabled={disabled} aria-label={`${routine.title} durumunu değiştir`}><Check size={16} /></button><div className="routines-row-copy"><strong>{routine.title}</strong><span>{routine.kind === 'habit' ? 'Alışkanlık' : 'Görev'} · {frequencyLabels[routine.frequency]}</span>{routine.next_action && <p><Play size={12} /> {routine.next_action}</p>}</div><div className="routines-row-actions"><button className="icon-button" onClick={onEdit} aria-label="Düzenle"><Pencil size={15} /></button><button className="icon-button" onClick={onRemove} aria-label="Arşivle"><Trash2 size={15} /></button></div></article>; }
-function PlanCard({ routine, logs, today, onStart, onEdit, onRemove, onToggle, selectedDone }: { routine: Routine; logs: RoutineLog[]; today: string; onStart: () => void; onEdit: () => void; onRemove: () => void; onToggle: () => void; selectedDone: boolean }) { const streak = streakFor(routine, logs, today); const recent = rangeDays(addDays(today, -6), today).filter((date) => scheduled(routine, date)); const recentDone = recent.filter((date) => completedFor(logs, routine.id, date)).length; return <article className={`routines-plan-card routine-color-${routine.color}`}><div className="routines-plan-top"><span className="routines-kind-badge">{routine.kind === 'habit' ? 'Alışkanlık' : 'Görev'}</span><div className="routines-row-actions"><button className="icon-button" onClick={onEdit} aria-label="Düzenle"><Pencil size={15} /></button><button className="icon-button" onClick={onRemove} aria-label="Arşivle"><Trash2 size={15} /></button></div></div><h3>{routine.title}</h3>{routine.next_action && <p className="plan-next-action"><Play size={13} /> Sonraki adım: {routine.next_action}</p>}{routine.description && <p>{routine.description}</p>}<div className="routines-plan-meta"><span><Repeat2 size={14} />{frequencyLabels[routine.frequency]}</span><span><Flame size={14} />{streak} gün ritim</span><span>{recentDone}/{recent.length || 0} son 7 gün</span></div><div className="routines-plan-actions"><button className="button secondary" onClick={onStart}><Play size={15} /> Başlat</button><button className={`button ${selectedDone ? 'secondary' : ''}`} onClick={onToggle}><Check size={15} />{selectedDone ? 'Tamamlandı' : 'Tamamla'}</button><small>{routine.anchor_prayer !== 'none' ? `${routine.anchor_prayer} sonrası` : 'Esnek zaman'}</small></div></article>; }
+function RoutineItem({ routine, category, complete, busy, onToggle, onEdit }: { routine: Routine; category?: Category; complete: boolean; busy: boolean; onToggle: () => void; onEdit: () => void }) {
+  const meta = [routine.scheduled_time?.slice(0, 5), category?.name, routine.priority === 1 ? 'Önemli' : null].filter(Boolean).join(' · ');
+  return <li className={`planner-item${complete ? ' is-done' : ''}${category ? ` tone-${category.tone}` : ''}`}>
+    <button className="planner-check" onClick={onToggle} disabled={busy} aria-pressed={complete} aria-label={routine.title}><Check size={14} /></button>
+    <div className="planner-item-copy">
+      <strong>{routine.title}</strong>
+      {meta && <span>{meta}</span>}
+      {routine.description && <small>{routine.description}</small>}
+    </div>
+    <button className="planner-item-edit" onClick={onEdit} aria-label={`${routine.title}: düzenle`}><Pencil size={14} /></button>
+  </li>;
+}
 
-function StartRoutineDialog({ routine, onClose, onComplete }: { routine: Routine; onClose: () => void; onComplete: (step: string) => void }) { const [smaller, setSmaller] = useState(false); const dialogRef = useDialogAccessibility(onClose); const step = smaller ? (routine.minimum_step || 'Sadece görevin bulunduğu yere git') : (routine.next_action || routine.minimum_step || 'Görevi aç ve ilk küçük hareketi seç'); return <div className="routines-dialog-backdrop"><div ref={dialogRef} className="routines-dialog support-dialog" role="dialog" aria-modal="true" aria-labelledby="start-routine-title"><div className="routines-dialog-heading"><div><p className="routines-eyebrow">Sadece başlamak</p><h2 id="start-routine-title">{routine.title}</h2></div><button className="icon-button" onClick={onClose} aria-label="Kapat"><X size={19} /></button></div><p className="support-dialog-copy">Tamamını düşünme. Şimdi yalnızca ilk hareketi yap.</p><div className="start-step-card"><strong>{step}</strong><small>{routine.ideal_step ? `İdeal adım: ${routine.ideal_step}` : 'Bu adımı tamamlamak bugün için yeterli.'}</small></div><div className="routines-form-actions"><button className="button ghost" onClick={() => setSmaller(true)}>Daha da küçült</button><button className="button secondary" onClick={onClose}>Bugünlük bırak</button><button className="button" onClick={() => onComplete(step)}><Check size={15} /> Başladım</button></div></div></div>; }
+function AssignmentItem({ assignment, today, logs, busy, onLog, onMove }: { assignment: Assignment; today: string; logs: AssignmentLog[]; busy: boolean; onLog: (amount: number) => void; onMove: (slot: PrayerSlot, time: string | null) => void }) {
+  const [amount, setAmount] = useState('');
+  const [open, setOpen] = useState(false);
+  const own = logs.filter((log) => log.assignment_id === assignment.id);
+  const todayAmount = own.filter((log) => log.date === today).reduce((sum, log) => sum + log.amount, 0);
+  const earlier = assignment.cadence === 'once' ? own.filter((log) => log.date !== today).reduce((sum, log) => sum + log.amount, 0) : 0;
+  const progress = earlier + todayAmount;
+  const complete = progress >= assignment.target;
+  return <li className={`planner-item is-vazife${complete ? ' is-done' : ''}`}>
+    <button className="planner-check" disabled={busy} aria-pressed={complete} aria-label={assignment.title} onClick={() => onLog(complete ? 0 : Math.max(0, assignment.target - earlier))}><Check size={14} /></button>
+    <div className="planner-item-copy">
+      <strong>{assignment.title}</strong>
+      <span>Vazife · {progress}/{assignment.target} {assignment.unit}{assignment.scheduled_time ? ` · ${assignment.scheduled_time.slice(0, 5)}` : ''}</span>
+      {assignment.description && <small>{assignment.description}</small>}
+      {!complete && <div className="planner-amount">
+        <input type="number" min="0" max={assignment.target} value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Bugün" aria-label={`${assignment.title}: bugün yapılan`} />
+        <button type="button" className="button ghost" disabled={busy || !amount} onClick={() => { onLog(Math.max(0, Number(amount))); setAmount(''); }}>Kaydet</button>
+      </div>}
+      {open && <div className="planner-move">
+        <label>Vakit<select value={assignment.prayer_slot ?? 'none'} onChange={(event) => onMove(event.target.value as PrayerSlot, assignment.scheduled_time)}>{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.title}</option>)}</select></label>
+        <label>Saat<input type="time" value={assignment.scheduled_time?.slice(0, 5) ?? ''} onChange={(event) => onMove(assignment.prayer_slot ?? 'none', event.target.value || null)} /></label>
+      </div>}
+    </div>
+    <button className="planner-item-edit" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={`${assignment.title}: vaktini değiştir`}><Pencil size={14} /></button>
+  </li>;
+}
 
-function TemplateDialog({ busy, onClose, onChoose }: { busy: boolean; onClose: () => void; onChoose: (template: 'spiritual' | 'daily' | 'body') => void }) { const dialogRef = useDialogAccessibility(onClose); const templates: Array<{ id: 'spiritual' | 'daily' | 'body'; title: string; copy: string }> = [{ id: 'spiritual', title: 'Manevî başlangıç', copy: 'Namaz vakitlerine bağlı günlük Kur’an ve tesbihat.' }, { id: 'daily', title: 'Günlük düzen', copy: 'Su içme gibi tek bir kolay alışkanlık.' }, { id: 'body', title: 'Zihin ve beden', copy: 'İkindiden sonra küçük bir yürüyüş.' }]; return <div className="routines-dialog-backdrop"><div ref={dialogRef} className="routines-dialog support-dialog" role="dialog" aria-modal="true" aria-labelledby="template-title"><div className="routines-dialog-heading"><div><p className="routines-eyebrow">Boş sayfayı azalt</p><h2 id="template-title">Bir hazır plan seç.</h2></div><button className="icon-button" onClick={onClose} aria-label="Kapat"><X size={19} /></button></div><div className="template-list">{templates.map((template) => <button key={template.id} disabled={busy} onClick={() => onChoose(template.id)}><strong>{template.title}</strong><small>{template.copy}</small></button>)}</div></div></div>; }
+function CalendarView({ today, routines, logs, categoryOf, busy, onToggle, onEdit, onArchive, onAdd }: { today: string; routines: Routine[]; logs: RoutineLog[]; categoryOf: Map<string, Category>; busy: boolean; onToggle: (routine: Routine, date: string) => void; onEdit: (routine: Routine) => void; onArchive: (routine: Routine) => void; onAdd: (date: string) => void }) {
+  const [span, setSpan] = useState<Span>('week');
+  const [anchor, setAnchor] = useState(today);
+  const [selected, setSelected] = useState(today);
+  const range = useMemo(() => rangeFor(anchor, span), [anchor, span]);
+  const days = useMemo(() => rangeDays(range.start, range.end), [range]);
+  const dayItems = routines.filter((routine) => scheduled(routine, selected)).sort(byPlan);
+  const period = span === 'week'
+    ? `${formatDate(range.start, { day: 'numeric', month: 'long' })} – ${formatDate(range.end, { day: 'numeric', month: 'long' })}`
+    : new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(dateFromKey(anchor));
+  const go = (next: string) => { setAnchor(next); setSelected(next); };
+  return <div className="planner-calendar">
+    <div className="planner-calendar-main">
+      <div className="planner-calendar-head">
+        <div className="planner-views is-small" role="tablist" aria-label="Takvim aralığı">
+          <button role="tab" aria-selected={span === 'week'} className={span === 'week' ? 'active' : ''} onClick={() => setSpan('week')}>Hafta</button>
+          <button role="tab" aria-selected={span === 'month'} className={span === 'month' ? 'active' : ''} onClick={() => setSpan('month')}>Ay</button>
+        </div>
+        <div className="planner-period">
+          <button className="icon-button" onClick={() => go(shiftAnchor(anchor, span, -1))} aria-label="Önceki"><ChevronLeft size={18} /></button>
+          <strong>{period}</strong>
+          <button className="icon-button" onClick={() => go(shiftAnchor(anchor, span, 1))} aria-label="Sonraki"><ChevronRight size={18} /></button>
+          {selected !== today && <button className="button ghost" onClick={() => go(today)}>Bugün</button>}
+        </div>
+      </div>
+      <div className="planner-weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
+      <div className={`planner-grid is-${span}`}>
+        {days.map((date) => {
+          const active = routines.filter((routine) => scheduled(routine, date));
+          const done = active.filter((routine) => completedFor(logs, routine.id, date)).length;
+          const outside = span === 'month' && date.slice(0, 7) !== anchor.slice(0, 7);
+          return <button key={date} className={`planner-day${date === today ? ' is-today' : ''}${date === selected ? ' is-selected' : ''}${outside ? ' is-outside' : ''}${active.length && done === active.length ? ' is-complete' : ''}`} aria-pressed={date === selected} aria-label={formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })} onClick={() => setSelected(date)}>
+            <time>{dateFromKey(date).getDate()}</time>
+            {active.length > 0 && <small>{done}/{active.length}</small>}
+          </button>;
+        })}
+      </div>
+    </div>
+    <div className="planner-side">
+      <section className="planner-day-list">
+        <header><h3>{formatDate(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</h3><button className="button ghost" onClick={() => onAdd(selected)}><Plus size={15} /> Ekle</button></header>
+        {dayItems.length
+          ? <ul>{dayItems.map((routine) => <RoutineItem key={routine.id} routine={routine} category={routine.category_id ? categoryOf.get(routine.category_id) : undefined} complete={completedFor(logs, routine.id, selected)} busy={busy} onToggle={() => onToggle(routine, selected)} onEdit={() => onEdit(routine)} />)}</ul>
+          : <p className="muted">Bu gün için iş yok.</p>}
+      </section>
+      <section className="planner-all">
+        <header><h3>Tüm işler</h3><span className="muted">{routines.length}</span></header>
+        {routines.length
+          ? <ul>{[...routines].sort(byPlan).map((routine) => {
+              const category = routine.category_id ? categoryOf.get(routine.category_id) : undefined;
+              const meta = [FREQUENCY_LABELS[routine.frequency], routine.anchor_prayer !== 'none' ? routine.anchor_prayer : null, routine.scheduled_time?.slice(0, 5), category?.name].filter(Boolean).join(' · ');
+              return <li key={routine.id} className={`planner-plan${category ? ` tone-${category.tone}` : ''}`}>
+                <div><strong>{routine.title}</strong><span>{meta}</span></div>
+                <button className="icon-button" onClick={() => onEdit(routine)} aria-label={`${routine.title}: düzenle`}><Pencil size={15} /></button>
+                <button className="icon-button" onClick={() => onArchive(routine)} aria-label={`${routine.title}: kaldır`}><Trash2 size={15} /></button>
+              </li>;
+            })}</ul>
+          : <p className="muted">Henüz iş yok.</p>}
+      </section>
+    </div>
+  </div>;
+}
 
-function StartDayDialog({ busy, onClose, onStart }: { busy: boolean; onClose: () => void; onStart: (energy: Energy, capacity: number) => void }) { const [energy, setEnergy] = useState<Energy>('gentle'); const [capacity, setCapacity] = useState(1); const dialogRef = useDialogAccessibility(onClose); return <div className="routines-dialog-backdrop"><div ref={dialogRef} className="routines-dialog support-dialog" role="dialog" aria-modal="true" aria-labelledby="start-day-title"><div className="routines-dialog-heading"><div><p className="routines-eyebrow">Günlük başlatma ritüeli</p><h2 id="start-day-title">Bugün ne kadar taşıyabilirsin?</h2></div><button className="icon-button" onClick={onClose} aria-label="Kapat"><X size={19} /></button></div><p className="support-dialog-copy">Bugün ne kadarını taşıyabilirsin?</p><div className="energy-options">{(Object.keys(energyLabels) as Energy[]).map((item) => <button key={item} className={energy === item ? 'selected' : ''} onClick={() => setEnergy(item)}><strong>{energyLabels[item]}</strong><small>{item === 'low' ? 'Sadece bir sonraki vakte odaklanalım' : item === 'good' ? 'Biraz daha geniş bir gün' : 'Sakin ve gerçekçi bir plan'}</small></button>)}</div><div className="capacity-choice"><span>Bugün kaç küçük adım?</span><div>{[1, 2, 3].map((number) => <button key={number} className={capacity === number ? 'selected' : ''} onClick={() => setCapacity(number)}>{number}</button>)}</div></div><div className="routines-form-actions"><button className="button ghost" onClick={onClose}>Vazgeç</button><button className="button" disabled={busy} onClick={() => onStart(energy, capacity)}><Play size={15} />{busy ? 'Başlatılıyor…' : 'Bugünü başlat'}</button></div></div></div>; }
+function WeekSummary({ today, prayerLogs, logs, wirdLogs, assignmentLogs }: { today: string; prayerLogs: Prayer[]; logs: RoutineLog[]; wirdLogs: WirdLog[]; assignmentLogs: AssignmentLog[] }) {
+  const start = mondayOf(today);
+  const end = addDays(start, 6);
+  const inWeek = (date: string) => date >= start && date <= end;
+  const rows: Array<[string, number, string]> = [
+    ['Namaz', prayerLogs.filter((entry) => inWeek(entry.date) && entry.completed).length, 'vakit'],
+    ['İş', logs.filter((log) => inWeek(log.date) && log.completed).length, 'tamamlandı'],
+    ['Vird', new Set(wirdLogs.filter((log) => inWeek(log.date)).map((log) => log.date)).size, 'gün'],
+    ['Vazife', new Set(assignmentLogs.filter((log) => inWeek(log.date) && log.amount > 0).map((log) => `${log.assignment_id}:${log.date}`)).size, 'kayıt'],
+  ];
+  return <section className="planner-week" aria-label="Bu hafta">
+    <h3>Bu hafta <small>{formatDate(start, { day: 'numeric', month: 'long' })} – {formatDate(end, { day: 'numeric', month: 'long' })}</small></h3>
+    <dl>{rows.map(([label, count, unit]) => <div key={label}><dt>{label}</dt><dd>{count} <small>{unit}</small></dd></div>)}</dl>
+  </section>;
+}
 
-function RoutineDialog({ mode, routine, initialDate, onClose, onSaved }: { mode: 'create' | 'edit'; routine?: Routine; initialDate: string; onClose: () => void; onSaved: () => Promise<void> }) { const dialogRef = useDialogAccessibility(onClose); const [title, setTitle] = useState(routine?.title ?? ''); const [description, setDescription] = useState(routine?.description ?? ''); const [kind, setKind] = useState<Kind>(routine?.kind ?? 'task'); const [frequency, setFrequency] = useState<Frequency>(routine?.frequency ?? 'once'); const [days, setDays] = useState<number[]>(routine?.days_of_week ?? []); const [startDate, setStartDate] = useState(routine?.start_date ?? initialDate); const [dueDate, setDueDate] = useState(routine?.due_date ?? ''); const [targetCount, setTargetCount] = useState(String(routine?.target_count ?? 1)); const [color, setColor] = useState<Color>(routine?.color ?? 'forest'); const [nextAction, setNextAction] = useState(routine?.next_action ?? ''); const [minimumStep, setMinimumStep] = useState(routine?.minimum_step ?? ''); const [idealStep, setIdealStep] = useState(routine?.ideal_step ?? ''); const [anchorPrayer, setAnchorPrayer] = useState<PrayerSlot>(routine?.anchor_prayer ?? 'none'); const [scheduledTime, setScheduledTime] = useState(routine?.scheduled_time?.slice(0, 5) ?? ''); const [priority, setPriority] = useState(String(routine?.priority ?? 2)); const [saving, setSaving] = useState(false); const [error, setError] = useState('');
-  async function submit(event: FormEvent) { event.preventDefault(); setSaving(true); setError(''); try { const payload = { title, description, kind, frequency, days_of_week: days, start_date: startDate, due_date: dueDate || null, target_count: Number(targetCount), color, next_action: nextAction, minimum_step: minimumStep, ideal_step: idealStep, anchor_prayer: anchorPrayer, scheduled_time: scheduledTime || null, priority: Number(priority) }; await apiRequest('/api/routines', mode === 'create' ? 'POST' : 'PATCH', mode === 'create' ? { action: 'create', ...payload } : { action: 'update', id: routine?.id, ...payload }); await onSaved(); } catch (err) { setError(err instanceof Error ? err.message : 'Plan kaydedilemedi.'); } finally { setSaving(false); } }
-  function toggleDay(day: number) { setDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day].sort()); }
-  return <div className="routines-dialog-backdrop"><div ref={dialogRef} className="routines-dialog" role="dialog" aria-modal="true" aria-labelledby="routine-dialog-title"><div className="routines-dialog-heading"><div><p className="routines-eyebrow">{mode === 'create' ? 'Yeni plan' : 'Planı düzenle'}</p><h2 id="routine-dialog-title">{mode === 'create' ? 'İlk adımı görünür kıl.' : 'Planını yenile.'}</h2></div><button className="icon-button" onClick={onClose} aria-label="Kapat"><X size={19} /></button></div><form className="routines-form" onSubmit={submit}>{error && <p className="routines-form-error">{error}</p>}<label className="routines-field"><span>Başlık</span><input className="input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Örn. Belgeleri tek klasörde topla" maxLength={160} required /></label><div className="routines-form-row"><label className="routines-field"><span>Tür</span><select className="input" value={kind} onChange={(event) => setKind(event.target.value as Kind)}><option value="task">Harici görev</option><option value="habit">Alışkanlık</option></select></label><label className="routines-field"><span>Öncelik</span><select className="input" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="1">Bugün önemli</option><option value="2">Normal</option><option value="3">Bekleyebilir</option></select></label></div><label className="routines-field"><span>Sonraki görünür adım</span><input className="input" value={nextAction} onChange={(event) => setNextAction(event.target.value)} placeholder="Davranışı başlatacak ilk hareket" maxLength={500} /></label><div className="routines-form-row"><label className="routines-field"><span>Minimum adım</span><input className="input" value={minimumStep} onChange={(event) => setMinimumStep(event.target.value)} placeholder="2 sayfa oku" maxLength={500} /></label><label className="routines-field"><span>İdeal adım <small>(isteğe bağlı)</small></span><input className="input" value={idealStep} onChange={(event) => setIdealStep(event.target.value)} placeholder="20 dakika oku" maxLength={500} /></label></div><div className="routines-form-row"><label className="routines-field"><span>Bağlanacağı namaz</span><select className="input" value={anchorPrayer} onChange={(event) => setAnchorPrayer(event.target.value as typeof anchorPrayer)}><option value="none">Belirli bir vakit yok</option>{prayers.map((prayer) => <option key={prayer} value={prayer}>{prayer} namazından sonra</option>)}</select></label><label className="routines-field"><span>Tekrar</span><select className="input" value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>{Object.entries(frequencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>{frequency === 'weekly' && <div className="routines-field"><span>Tekrarlanacak günler</span><div className="routines-day-picker">{weekdayLabels.map((label, index) => <button type="button" key={label} className={days.includes(dayNumbers[index]) ? 'selected' : ''} onClick={() => toggleDay(dayNumbers[index])}>{label}</button>)}</div></div>}<label className="routines-field"><span>Not <small>(isteğe bağlı)</small></span><textarea className="input" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Bu plan sana neyi hatırlatsın?" maxLength={2000} rows={3} /></label><div className="routines-form-row"><label className="routines-field"><span>Başlangıç</span><input className="input" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></label><label className="routines-field"><span>Bitiş <small>(isteğe bağlı)</small></span><input className="input" type="date" value={dueDate} min={startDate} onChange={(event) => setDueDate(event.target.value)} /></label></div><div className="routines-form-row"><label className="routines-field"><span>Hedef tekrar</span><input className="input" type="number" min="1" max="100" value={targetCount} onChange={(event) => setTargetCount(event.target.value)} /></label><label className="routines-field"><span>Renk</span><select className="input" value={color} onChange={(event) => setColor(event.target.value as Color)}>{Object.entries(colorLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="routines-form-actions"><button type="button" className="button ghost" onClick={onClose}>Vazgeç</button><button className="button" disabled={saving}>{saving ? 'Kaydediliyor…' : mode === 'create' ? 'Planı başlat' : 'Değişiklikleri kaydet'}</button></div></form></div></div>; }
+function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive }: { routine?: Routine; date: string; categories: Category[]; onClose: () => void; onSaved: () => Promise<void>; onArchive: (routine: Routine) => void }) {
+  const [title, setTitle] = useState(routine?.title ?? '');
+  const [description, setDescription] = useState(routine?.description ?? '');
+  const [categoryId, setCategoryId] = useState(routine?.category_id ?? '');
+  const [anchor, setAnchor] = useState<PrayerSlot>(routine?.anchor_prayer ?? 'none');
+  const [time, setTime] = useState(routine?.scheduled_time?.slice(0, 5) ?? '');
+  const [frequency, setFrequency] = useState<Frequency>(routine?.frequency ?? 'once');
+  const [days, setDays] = useState<number[]>(routine?.days_of_week ?? []);
+  const [startDate, setStartDate] = useState(routine?.start_date ?? date);
+  const [dueDate, setDueDate] = useState(routine?.due_date ?? '');
+  const [priority, setPriority] = useState(String(routine?.priority ?? 2));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const frequencies: Frequency[] = ['once', 'daily', 'weekly', 'monthly', ...(routine?.frequency === 'weekdays' ? ['weekdays' as const] : [])];
 
-function ReviewDialog({ review, onClose, onSave }: { review?: PlanReview; onClose: () => void; onSave: (data: { worked: string; friction: string; next_adjustment: string }) => void }) {
-  const dialogRef = useDialogAccessibility(onClose); const [worked, setWorked] = useState(review?.worked ?? ''); const [friction, setFriction] = useState(review?.friction ?? ''); const [nextAdjustment, setNextAdjustment] = useState(review?.next_adjustment ?? '');
-  return <div className="routines-dialog-backdrop"><div ref={dialogRef} className="routines-dialog support-dialog" role="dialog" aria-modal="true" aria-labelledby="review-dialog-title"><div className="routines-dialog-heading"><div><p className="routines-eyebrow">Yargısız bir bakış</p><h2 id="review-dialog-title">Bu hafta sana ne söyledi?</h2></div><button className="icon-button" onClick={onClose} aria-label="Kapat"><X size={19} /></button></div><label className="routines-field"><span>Ne işe yaradı?</span><textarea className="input" value={worked} onChange={(event) => setWorked(event.target.value)} maxLength={2000} rows={3} placeholder="Örneğin: Sabah namazından sonra tek adım daha kolaydı." /></label><label className="routines-field"><span>Nerede zorlandın?</span><textarea className="input" value={friction} onChange={(event) => setFriction(event.target.value)} maxLength={2000} rows={3} placeholder="Enerji, zaman veya başlangıçta ne engel oldu?" /></label><label className="routines-field"><span>Gelecek hafta neyi küçültelim?</span><textarea className="input" value={nextAdjustment} onChange={(event) => setNextAdjustment(event.target.value)} maxLength={2000} rows={3} placeholder="Bir sonraki vakte bırakılabilecek tek küçük adım…" /></label><div className="routines-form-actions"><button className="button ghost" onClick={onClose}>Vazgeç</button><button className="button" onClick={() => onSave({ worked, friction, next_adjustment: nextAdjustment })}>Notu sakla</button></div></div></div>;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (frequency === 'weekly' && !days.length) { setError('En az bir gün seç.'); return; }
+    setSaving(true); setError('');
+    const payload = {
+      title: title.trim(), description: description.trim(), kind: frequency === 'once' ? 'task' : 'habit', frequency,
+      days_of_week: frequency === 'weekly' ? days : [], start_date: startDate, due_date: frequency === 'once' ? null : dueDate || null,
+      anchor_prayer: anchor, scheduled_time: time || null, priority: Number(priority), category_id: categoryId || null,
+    };
+    try {
+      await apiRequest('/api/routines', routine ? 'PATCH' : 'POST', routine ? { action: 'update', id: routine.id, ...payload } : { action: 'create', ...payload });
+      await onSaved();
+    } catch (err) { setError(errorText(err, 'Kaydedilemedi.')); }
+    finally { setSaving(false); }
+  }
+
+  return <Dialog title={routine ? 'İşi düzenle' : 'Yeni iş'} onClose={onClose} wide>
+    <form className="planner-form" onSubmit={submit}>
+      {error && <p className="planner-form-error" role="alert">{error}</p>}
+      <div className="field"><label htmlFor="pf-title">Başlık</label><input id="pf-title" className="input" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} required /></div>
+      <div className="field-row">
+        <div className="field"><label htmlFor="pf-category">Kategori</label><select id="pf-category" className="input" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}><option value="">Kategorisiz</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
+        <div className="field"><label htmlFor="pf-priority">Öncelik</label><select id="pf-priority" className="input" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="1">Önemli</option><option value="2">Normal</option><option value="3">Bekleyebilir</option></select></div>
+      </div>
+      <div className="field-row">
+        <div className="field"><label htmlFor="pf-anchor">Vakit</label><select id="pf-anchor" className="input" value={anchor} onChange={(event) => setAnchor(event.target.value as PrayerSlot)}>{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.id === 'none' ? 'Esnek' : `${lane.title} – ${lane.until.toLocaleLowerCase('tr')}`}</option>)}</select></div>
+        <div className="field"><label htmlFor="pf-time">Saat <small>isteğe bağlı</small></label><input id="pf-time" className="input" type="time" value={time} onChange={(event) => setTime(event.target.value)} /></div>
+      </div>
+      <div className="field-row">
+        <div className="field"><label htmlFor="pf-frequency">Tekrar</label><select id="pf-frequency" className="input" value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>{frequencies.map((value) => <option key={value} value={value}>{FREQUENCY_LABELS[value]}</option>)}</select></div>
+        <div className="field"><label htmlFor="pf-start">{frequency === 'once' ? 'Tarih' : 'Başlangıç'}</label><input id="pf-start" className="input" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></div>
+      </div>
+      {frequency === 'weekly' && <div className="field"><span className="planner-field-label">Günler</span><div className="planner-days" role="group" aria-label="Günler">{WEEKDAYS.map((label, index) => { const day = DAY_NUMBERS[index]; const on = days.includes(day); return <button type="button" key={label} className={`chip${on ? ' is-active' : ''}`} aria-pressed={on} onClick={() => setDays((current) => on ? current.filter((item) => item !== day) : [...current, day].sort())}>{label}</button>; })}</div></div>}
+      {frequency !== 'once' && <div className="field"><label htmlFor="pf-end">Bitiş <small>isteğe bağlı</small></label><input id="pf-end" className="input" type="date" value={dueDate} min={startDate} onChange={(event) => setDueDate(event.target.value)} /></div>}
+      <div className="field"><label htmlFor="pf-note">Not <small>isteğe bağlı</small></label><textarea id="pf-note" className="input" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={2} /></div>
+      <div className="dialog-actions">
+        {routine && <button type="button" className="button ghost planner-remove" onClick={() => onArchive(routine)}><Trash2 size={15} /> Kaldır</button>}
+        <button type="button" className="button secondary" onClick={onClose}>Vazgeç</button>
+        <button className="button" disabled={saving}>{saving ? 'Kaydediliyor…' : routine ? 'Kaydet' : 'Ekle'}</button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+function EvradDialog({ existing, busy, onClose, onAdd }: { existing: string[]; busy: boolean; onClose: () => void; onAdd: (items: EvradItem[]) => void }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const has = new Set(existing.map((title) => title.toLocaleLowerCase('tr')));
+  const detail = (item: EvradItem) => [item.frequency === 'weekly' ? null : FREQUENCY_LABELS[item.frequency], item.anchor !== 'none' ? item.anchor : null, item.description].filter(Boolean).join(' · ');
+  return <Dialog title="Evrad" onClose={onClose}>
+    <ul className="planner-evrad">
+      {EVRAD.map((item) => {
+        const added = has.has(item.title.toLocaleLowerCase('tr'));
+        const on = picked.includes(item.key);
+        return <li key={item.key}>
+          <label className={added ? 'is-added' : ''}>
+            <input type="checkbox" checked={added || on} disabled={added || busy} onChange={() => setPicked((current) => on ? current.filter((key) => key !== item.key) : [...current, item.key])} />
+            <span><strong>{item.title}</strong><small>{added ? 'Ekli' : detail(item)}</small></span>
+          </label>
+        </li>;
+      })}
+    </ul>
+    <div className="dialog-actions">
+      <button type="button" className="button secondary" onClick={onClose}>Vazgeç</button>
+      <button className="button" disabled={busy || !picked.length} onClick={() => onAdd(EVRAD.filter((item) => picked.includes(item.key)))}>{busy ? 'Ekleniyor…' : picked.length ? `Ekle (${picked.length})` : 'Ekle'}</button>
+    </div>
+  </Dialog>;
+}
+
+function CategoriesDialog({ categories, onClose, onChanged, onRemoved }: { categories: Category[]; onClose: () => void; onChanged: () => Promise<void>; onRemoved: (id: string) => void }) {
+  const [name, setName] = useState('');
+  const [tone, setTone] = useState<Tone>('forest');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function call(body: Record<string, unknown>, fallback: string) {
+    setBusy(true); setError('');
+    try { await apiRequest('/api/routines', 'POST', body); await onChanged(); return true; }
+    catch (err) { setError(errorText(err, fallback)); return false; }
+    finally { setBusy(false); }
+  }
+  async function remove(category: Category) {
+    if (!await confirmDialog(`“${category.name}” silinsin mi? İşleri kategorisiz kalır.`)) return;
+    if (await call({ action: 'category_delete', id: category.id }, 'Kategori silinemedi.')) onRemoved(category.id);
+  }
+  return <Dialog title="Kategoriler" onClose={onClose}>
+    {error && <p className="planner-form-error" role="alert">{error}</p>}
+    <ul className="planner-categories">
+      {categories.map((category) => <li key={category.id} className={`tone-${category.tone}`}>
+        <i className="tone-dot" />
+        <input className="input" defaultValue={category.name} maxLength={40} aria-label="Kategori adı" disabled={busy}
+          onBlur={(event) => { const next = event.target.value.trim(); if (next && next !== category.name) void call({ action: 'category_update', id: category.id, name: next }, 'Kategori güncellenemedi.'); else event.target.value = category.name; }} />
+        <select className="input" value={category.tone} aria-label="Renk" disabled={busy} onChange={(event) => void call({ action: 'category_update', id: category.id, tone: event.target.value }, 'Kategori güncellenemedi.')}>
+          {(Object.keys(TONE_LABELS) as Tone[]).map((value) => <option key={value} value={value}>{TONE_LABELS[value]}</option>)}
+        </select>
+        <button type="button" className="icon-button" onClick={() => void remove(category)} disabled={busy} aria-label={`${category.name}: sil`}><Trash2 size={15} /></button>
+      </li>)}
+    </ul>
+    <form className={`planner-category-add tone-${tone}`} onSubmit={async (event) => { event.preventDefault(); if (name.trim() && await call({ action: 'category_create', name: name.trim(), tone }, 'Kategori eklenemedi.')) setName(''); }}>
+      <i className="tone-dot" />
+      <input className="input" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} placeholder="Yeni kategori" aria-label="Yeni kategori adı" />
+      <select className="input" value={tone} onChange={(event) => setTone(event.target.value as Tone)} aria-label="Renk">{(Object.keys(TONE_LABELS) as Tone[]).map((value) => <option key={value} value={value}>{TONE_LABELS[value]}</option>)}</select>
+      <button className="button" disabled={busy || !name.trim()}>Ekle</button>
+    </form>
+  </Dialog>;
 }

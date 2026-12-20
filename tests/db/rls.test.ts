@@ -360,3 +360,33 @@ describe('presence', () => {
     expect(await online(Y)).not.toContain(Z);
   });
 });
+
+describe('planner categories', () => {
+  it('gives every member five default categories, visible only to them', async () => {
+    const own = await q(S, `select name from public.routine_categories order by position`);
+    expect(own.map((row) => row.name)).toEqual(['İbadet', 'İlim', 'İş', 'Ev ve aile', 'Sağlık']);
+    const others = await q(X, `select user_id from public.routine_categories`);
+    expect(others.every((row) => row.user_id === X)).toBe(true);
+  });
+
+  it('lets a member rename, add and delete their own categories', async () => {
+    await q(S, `update public.routine_categories set name = 'Mesai' where name = 'İş'`);
+    await q(S, `insert into public.routine_categories(user_id, name, tone) values ($1, 'Okuma', 'gold')`, [S]);
+    expect((await q(S, `select name from public.routine_categories`)).map((row) => row.name)).toEqual(expect.arrayContaining(['Mesai', 'Okuma']));
+    await denied(S, `insert into public.routine_categories(user_id, name) values ($1, 'Başkasının')`, [X]);
+    expect(await q(X, `update public.routine_categories set name = 'x' where user_id = '${S}' returning id`)).toHaveLength(0);
+  });
+
+  it('refuses to attach a routine to someone else\'s category', async () => {
+    const [foreign] = await q(X, `select id from public.routine_categories limit 1`);
+    await denied(S, `insert into public.routines(user_id, title, start_date, category_id) values ($1, 'Deneme', current_date, $2)`, [S, foreign.id]);
+  });
+
+  it('keeps routines when their category is deleted', async () => {
+    const [category] = await q(S, `select id from public.routine_categories where name = 'Okuma'`);
+    const [routine] = await q(S, `insert into public.routines(user_id, title, start_date, category_id) values ($1, 'Kitap', current_date, $2) returning id`, [S, category.id]);
+    await q(S, `delete from public.routine_categories where id = $1`, [category.id]);
+    const [after] = await q(S, `select category_id from public.routines where id = $1`, [routine.id]);
+    expect(after.category_id).toBeNull();
+  });
+});

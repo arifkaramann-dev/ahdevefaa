@@ -417,7 +417,7 @@
 .unified-journey-tabs strong { font-size:.92rem; }
 .unified-journey-tabs small { color:var(--muted); font-size:.73rem; }
 .unified-journey-content { min-width:0; }
-.unified-journey-content > .routines-page { max-width:none; padding:0; }
+.unified-journey-content > .planner { max-width:none; }
 .unified-access-note { max-width:700px; margin:2rem auto; padding:2rem; }
 .unified-access-note h2 { margin:0 0 .5rem; color:var(--ink); font-family:var(--heading-font); font-size:2rem; }
 .unified-access-note p { margin:0; color:var(--ink-2); line-height:1.6; }

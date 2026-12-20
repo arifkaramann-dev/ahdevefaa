@@ -1,0 +1,159 @@
+/* Bugün — gün planlayıcı. Vakitler günün omurgasıdır; işler vakitlerin altına dizilir. */
+
+.planner { display: grid; gap: 1.6rem; width: 100%; min-width: 0; }
+.planner-skeleton { height: 420px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.planner-label, .planner-field-label { margin: 0; color: var(--muted); font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+
+/* Tones: kategori renkleri */
+.tone-forest { --tone: var(--brand); }
+.tone-gold { --tone: var(--accent); }
+.tone-stone { --tone: var(--muted); }
+.tone-plum { --tone: #8b5e6e; }
+.tone-blue { --tone: #5b7a8c; }
+.tone-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--line-strong)); }
+
+/* Niyet */
+.planner-niyet { display: grid; gap: .5rem; padding: 1.05rem 0 1.15rem; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line); }
+.planner-niyet blockquote { margin: 0; color: var(--heading-color); font-family: var(--heading-font); font-size: clamp(1.25rem, 2.4vw, 1.7rem); font-style: italic; line-height: 1.35; overflow-wrap: anywhere; }
+.planner-niyet:not(.is-editing) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
+.planner-niyet:not(.is-editing) > .button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.planner-niyet-row { display: flex; gap: .5rem; }
+.planner-niyet-row .input { flex: 1; min-width: 0; }
+
+/* Araç çubuğu */
+.planner-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.planner-views { display: inline-flex; flex: none; padding: 3px; border: 1px solid var(--line-strong); border-radius: 999px; }
+.planner-views button { padding: .42rem 1rem; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: inherit; font-size: .88rem; cursor: pointer; }
+.planner-views button.active { background: var(--ink); color: var(--bg); }
+.planner-views.is-small button { padding: .3rem .8rem; font-size: .82rem; }
+.planner-filters { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: .4rem; min-width: 0; }
+.planner-filters .chip { display: inline-flex; align-items: center; gap: .45rem; padding: 5px 12px; font-size: .84rem; cursor: pointer; }
+.planner-filters .chip.is-active .tone-dot { background: currentColor; }
+.planner-tags { color: var(--muted); }
+.planner-tags:hover { color: var(--ink); }
+.planner-actions { display: flex; gap: .5rem; margin-left: auto; }
+.planner-actions .button { display: inline-flex; align-items: center; gap: .35rem; }
+
+/* Gün panosu */
+.planner-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); }
+.planner-lane { display: grid; align-content: start; gap: .7rem; min-width: 0; min-height: 150px; padding: 1rem 1rem 1.15rem; background: var(--surface); }
+.planner-lane.is-current { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.planner-lane header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; }
+.planner-lane h3 { margin: 0; font-family: var(--heading-font); font-size: 1.3rem; font-weight: 500; line-height: 1.1; }
+.planner-lane header small { color: var(--muted); font-size: .74rem; }
+.planner-lane-count { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.prayer-mark { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); color: transparent; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.prayer-mark:hover { border-color: var(--brand); color: var(--muted); }
+.prayer-mark.done { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.prayer-mark.is-blank { border-style: dashed; cursor: default; }
+.prayer-mark:disabled { cursor: wait; }
+.planner-lane ul, .planner-day-list ul, .planner-all ul, .planner-evrad, .planner-categories { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+
+/* İş satırı */
+.planner-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .6rem; padding: .55rem .5rem .55rem .65rem; border: 1px solid var(--line); border-left: 3px solid var(--tone, var(--line-strong)); border-radius: 6px; background: var(--bg); }
+.planner-item.is-vazife { --tone: var(--accent); }
+.planner-item.is-done { opacity: .62; }
+.planner-item.is-done strong { color: var(--muted); text-decoration: line-through; }
+.planner-check { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: transparent; cursor: pointer; }
+.planner-check:hover { border-color: var(--brand); color: var(--muted); }
+.planner-item.is-done .planner-check { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.planner-check:disabled { cursor: wait; }
+.planner-item-copy { display: grid; gap: .12rem; min-width: 0; }
+.planner-item-copy strong { font-size: .93rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.planner-item-copy span { color: var(--muted); font-size: .76rem; }
+.planner-item-copy small { color: var(--ink-2); font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; }
+.planner-item-edit { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: .5; }
+.planner-item:hover .planner-item-edit, .planner-item-edit:focus-visible, .planner-item-edit[aria-expanded='true'] { opacity: 1; }
+.planner-item-edit:hover { background: var(--surface); color: var(--ink); }
+.planner-amount, .planner-move { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem; margin-top: .4rem; }
+.planner-amount input, .planner-move input, .planner-move select { width: 6.5rem; min-width: 0; padding: .35rem .5rem; font-size: .82rem; }
+.planner-amount .button { min-height: 0; padding: .35rem .7rem; font-size: .82rem; }
+.planner-move label { display: grid; gap: .2rem; color: var(--muted); font-size: .72rem; }
+
+/* Takvim */
+.planner-calendar { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+.planner-calendar-main { display: grid; gap: .7rem; min-width: 0; }
+.planner-calendar-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.planner-period { display: flex; align-items: center; gap: .3rem; }
+.planner-period strong { min-width: 10.5rem; font-size: .92rem; font-weight: 600; text-align: center; }
+.planner-weekdays, .planner-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.planner-weekdays span { color: var(--muted); font-size: .7rem; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
+.planner-day { display: grid; align-content: space-between; justify-items: start; min-width: 0; min-height: 62px; padding: .45rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.planner-grid.is-week .planner-day { min-height: 92px; }
+.planner-day:hover { border-color: var(--line-strong); }
+.planner-day time { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.planner-day small { color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.planner-day.is-today time { color: var(--brand); font-weight: 700; }
+.planner-day.is-selected { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.planner-day.is-outside { opacity: .42; }
+.planner-day.is-complete small { color: var(--brand); }
+.planner-side { display: grid; gap: 1.6rem; min-width: 0; }
+.planner-day-list header, .planner-all header { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-bottom: .65rem; padding-bottom: .45rem; border-bottom: 1px solid var(--line); }
+.planner-day-list h3, .planner-all h3 { margin: 0; font-family: var(--heading-font); font-size: 1.15rem; font-weight: 500; }
+.planner-day-list header .button { display: inline-flex; align-items: center; gap: .3rem; }
+.planner-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .2rem; padding: .35rem 0 .35rem .7rem; border-left: 3px solid var(--tone, var(--line-strong)); }
+.planner-plan div { display: grid; gap: .1rem; min-width: 0; }
+.planner-plan strong { font-size: .92rem; font-weight: 600; overflow-wrap: anywhere; }
+.planner-plan span { color: var(--muted); font-size: .76rem; }
+.planner-plan .icon-button { color: var(--muted); }
+.planner-plan .icon-button:hover { color: var(--ink); }
+
+/* Bu hafta */
+.planner-week { display: grid; gap: .75rem; padding-top: 1.1rem; border-top: 1px solid var(--line-strong); }
+.planner-week h3 { margin: 0; font-family: var(--heading-font); font-size: 1.15rem; font-weight: 500; }
+.planner-week h3 small { margin-left: .5rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.planner-week dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); }
+.planner-week dl div { padding: .85rem 1rem; background: var(--surface); }
+.planner-week dt { color: var(--muted); font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; }
+.planner-week dd { margin: .2rem 0 0; color: var(--heading-color); font-family: var(--heading-font); font-size: 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.planner-week dd small { color: var(--muted); font-size: .78rem; }
+
+/* Pencereler */
+.planner-dialog { width: min(460px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; }
+.planner-dialog.is-wide { width: min(580px, 100%); }
+.planner-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.planner-dialog-head h2 { margin: 0; font-size: 1.6rem; }
+.planner-form .field { margin-bottom: 14px; }
+.planner-form .field label small, .planner-form .field .planner-field-label small { margin-left: .3rem; font-weight: 400; }
+.planner-form-error { margin: 0 0 .8rem; padding: .55rem .75rem; border-left: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--ink); font-size: .88rem; }
+.planner-days { display: flex; flex-wrap: wrap; gap: .35rem; }
+.planner-days .chip { cursor: pointer; }
+.planner-remove { margin-right: auto; color: var(--danger) !important; }
+.planner-evrad li label { display: flex; align-items: flex-start; gap: .7rem; padding: .55rem .2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+.planner-evrad li label.is-added { cursor: default; opacity: .55; }
+.planner-evrad input { width: 18px; height: 18px; margin-top: .15rem; accent-color: var(--brand); }
+.planner-evrad span { display: grid; gap: .1rem; }
+.planner-evrad strong { font-size: .95rem; font-weight: 600; }
+.planner-evrad small { color: var(--muted); font-size: .8rem; }
+.planner-categories li, .planner-category-add { display: grid; grid-template-columns: auto minmax(0, 1fr) 7.5rem auto; align-items: center; gap: .5rem; }
+.planner-categories .input, .planner-category-add .input { padding: .45rem .6rem; font-size: .9rem; }
+.planner-category-add { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+
+@media (max-width: 1100px) {
+  .planner-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .planner-calendar { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .planner { gap: 1.25rem; }
+  .planner-board { grid-template-columns: minmax(0, 1fr); }
+  .planner-lane { min-height: 0; }
+  .planner-toolbar { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: .7rem .5rem; }
+  .planner-actions { gap: .35rem; }
+  .planner-actions .button { min-height: 38px; padding: .45rem .7rem; font-size: .86rem; white-space: nowrap; }
+  .planner-actions .button svg { display: none; }
+  .planner-views button { padding: .38rem .75rem; font-size: .85rem; }
+  .planner-niyet:not(.is-editing) > .button { padding-inline: .5rem; }
+  .planner-filters { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; scrollbar-width: none; }
+  .planner-filters .chip { flex: none; }
+  .planner-actions { margin-left: 0; }
+  .planner-week dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .planner-item-edit { opacity: 1; }
+  .planner-grid.is-week .planner-day { min-height: 64px; }
+  .planner-day { min-height: 48px; padding: .35rem; }
+  .planner-period strong { min-width: 0; }
+}
+@media (max-width: 420px) {
+  .planner-niyet-row { flex-wrap: wrap; }
+  .planner-niyet-row .input { flex-basis: 100%; }
+  .planner-categories li, .planner-category-add { grid-template-columns: auto minmax(0, 1fr) 6rem auto; }
+}
