@@ -12,7 +12,7 @@ import { Logo } from '@/components/brand/semse';
 export const NAVIGATION = [
   { href: '/dergah', title: 'Dergâh akışı', short: 'Akış', icon: Home },
   { href: '/conversations', title: 'Sohbetler', icon: MessageCircle },
-  { href: '/mektep', title: 'Mektep', icon: GraduationCap },
+  { href: '/meclis', title: 'Okuma Meclisi', short: 'Meclis', icon: GraduationCap },
   { href: '/journey', title: 'Yolculuğum', icon: Sprout },
   { href: '/community', title: 'Kardeşlik', icon: HeartHandshake },
   { href: '/teacher', title: 'Hocam', icon: UserRound },

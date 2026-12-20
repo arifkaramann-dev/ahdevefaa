@@ -34,7 +34,7 @@ export async function apiRequest(url: string, method: string, data?: unknown) {
     ...(data === undefined ? {} : { body: JSON.stringify(data) }),
   });
   const result = await response.json().catch(() => ({ error: 'Sunucudan yanıt alınamadı.' }));
-  if (!response.ok) throw new Error(result.error || 'İşlem tamamlanamadı. Lütfen tekrar deneyin.');
+  if (!response.ok) throw new Error(result.error || 'İşlem tamamlanamadı. Tekrar dene.');
   return result;
 }
 
@@ -91,7 +91,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       if (version !== requestVersion.current) return;
       setSession(INITIAL_SESSION);
       setData(EMPTY_WORKSPACE);
-      setDataError('Bağlantı kurulamadı. Lütfen yeniden deneyin.');
+      setDataError('Bağlantı kurulamadı. Tekrar dene.');
       notify(error instanceof Error ? error.message : 'Bağlantı kurulamadı.');
       setLoading(false);
     }
@@ -110,7 +110,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     try {
       await apiRequest('/api/records', method, { collection, ...(method === 'DELETE' ? {} : { data: payload }), ...(id ? { id } : {}) });
       await refresh();
-      notify(method === 'DELETE' ? 'Kayıt silindi.' : 'Kaydınız güvenle saklandı.');
+      notify(method === 'DELETE' ? 'Kayıt silindi.' : 'Saklandı.');
       return true;
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Kayıt saklanamadı.');
@@ -136,7 +136,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     {children}
     {dialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog(false); }}>
       <form className="dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" onKeyDown={(event) => { if (event.key === 'Escape') closeDialog(false); }} onSubmit={(event) => { event.preventDefault(); if (!promptTooShort) closeDialog(true); }}>
-        <h2 id="app-dialog-title">{dialog.options.title ?? 'Emin misiniz?'}</h2>
+        <h2 id="app-dialog-title">{dialog.options.title ?? 'Emin misin?'}</h2>
         {dialog.options.message && <p>{dialog.options.message}</p>}
         {dialog.kind === 'prompt' && <textarea autoFocus value={dialogText} onChange={(event) => setDialogText(event.target.value)} placeholder={dialog.options.placeholder} maxLength={dialog.options.maxLength ?? 1000} rows={3} />}
         <div className="dialog-actions">

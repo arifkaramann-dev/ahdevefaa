@@ -34,6 +34,9 @@ Bir değişikliği bitmiş saymadan önce üçü de geçmeli: `pnpm typecheck &&
 ## Arayüz kuralları (`src/features/**`)
 
 - Tüm metinler Türkçe; ton sakin, nazik ve yargılamayan ("Yanlışlıktan değil, yalnızlıktan.").
+- Hitap her yerde **"sen"**dir ("Giriş yap", "Defterin"); "siz" kullanılmaz.
+- **Az söz.** Arayüzü açıklayan cümle yazmayın; düğme ve başlık kendini anlatmalı. Bir açıklama gerekiyorsa tek kısa cümle. Mahremiyet notu her yerde tekrar edilmez; kısa bir "Yalnız sen" yeter.
+- Ahde Vefa bir okul değil, **birlikte öğrenmek için buluşulan bir dergâhtır**: "öğretmek, ders vermek" yerine "birlikte okumak, beraber öğrenmek". Dersler bölümünün adı **Okuma Meclisi**dir (`/meclis`).
 - Oturum ve veriler için `useWorkspace()`; istekler için `apiRequest(url, method, data)` (`src/components/providers.tsx`).
 - `window.confirm` / `window.prompt` kullanmayın; `useWorkspace().confirm` / `.prompt` veya `confirmDialog()` kullanın.
 - Ortak stiller `src/app/globals.css` içindedir (`card`, `button`, `chip`, `tag`, `stack`, `row`, `empty-state`, `dialog` …); yeni stil eklemeden önce mevcutlara bakın.

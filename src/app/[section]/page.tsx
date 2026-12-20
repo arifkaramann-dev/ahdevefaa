@@ -15,7 +15,7 @@ const titles: Record<string, string> = {
   dergah: 'Dergâh', routines: 'Rutinlerim', journey: 'Yolculuğum', wirds: 'Virdlerim', books: 'Kitaplığım', lessons: 'Derslerim', dreams: 'Rüyalarım',
   reflections: 'Muhasebem', conversations: 'Sohbetler', community: 'Kardeşlik',
   teacher: 'Hocam', library: 'Kütüphane', messages: 'Mesajlarım', notifications: 'Bildirimlerim',
-  events: 'Buluşmalar', mektep: 'Mektep', letters: 'Mektuplarım', admin: 'Yönetim',
+  events: 'Buluşmalar', meclis: 'Okuma Meclisi', letters: 'Mektuplarım', admin: 'Yönetim',
   privacy: 'Mahremiyet', roadmap: 'Geliştirme aşamaları', rules: 'Topluluk yaklaşımı',
 };
 export const dynamicParams = false;
@@ -40,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   if (section === 'library') return <ContentPage section="library" />;
   if (section === 'events') return <ContentPage section="events" />;
   if (section === 'letters') return <LettersPage />;
-  if (section === 'mektep') return <Suspense><MektepPage /></Suspense>;
+  if (section === 'meclis') return <Suspense><MektepPage /></Suspense>;
   if (section === 'privacy') return <PrivacyPage />;
   if (section === 'roadmap') return <RoadmapPage />;
   if (section === 'rules') return <RulesPage />;

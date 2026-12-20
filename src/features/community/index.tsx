@@ -53,7 +53,7 @@ export function CommunityHub({ initialTab = 'feed' }: { initialTab?: HubTab }) {
     try {
       await apiRequest('/api/presence', 'POST', { action: 'visibility', show: next });
       setVisible(next);
-      notify(next ? 'Çevrim içi olduğunuz kardeşlerinize görünecek.' : 'Çevrim içi durumunuz gizlendi.');
+      notify(next ? 'Kardeşlerin seni çevrim içi görecek.' : 'Durumun gizlendi.');
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Durum güncellenemedi.');
     }
@@ -66,7 +66,7 @@ export function CommunityHub({ initialTab = 'feed' }: { initialTab?: HubTab }) {
   return <section className="readable-page" style={{ maxWidth: 1080 }}>
     <div className="eyebrow">BİRBİRİMİZİN YANINDA</div>
     <h1>Kardeşlik</h1>
-    <p>Dertleşmek, destek olmak ve dua istemek için sakin bir alan; yazışmalar ve arkadaşlarınız da burada. Mesajlar yalnızca konuşmadaki kişilere görünür.</p>
+    <p>Dertleşmek, dua istemek, yazışmak.</p>
 
     {signedIn && <div className="chip-row" role="tablist" aria-label="Kardeşlik bölümleri">
       <button type="button" role="tab" className="chip" aria-selected={tab === 'feed'} onClick={() => setTab('feed')}>Akış</button>
@@ -81,8 +81,8 @@ export function CommunityHub({ initialTab = 'feed' }: { initialTab?: HubTab }) {
       </div>
       {online.length
         ? <div className="chip-row" style={{ marginTop: 8 }}>{online.map((id) => <span className="tag" key={id}><span className="online-dot" aria-hidden="true" />{names[id] ?? 'Yol arkadaşı'}</span>)}</div>
-        : <p className="muted" style={{ margin: '6px 0 0' }}>Şu an çevrim içi bir kardeşiniz görünmüyor. Yalnızca yazışabildiğiniz kişiler görünür.</p>}
-      {!visible && <small className="muted">Durumunuz gizli; siz de kimseye çevrim içi görünmüyorsunuz.</small>}
+        : <p className="muted" style={{ margin: '6px 0 0' }}>Şu an kimse görünmüyor.</p>}
+      {!visible && <small className="muted">Durumun gizli.</small>}
     </div>}
 
     <div style={{ marginTop: 18 }}>

@@ -34,15 +34,15 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
   }), [data.wirdLogs, data.wirds, report.end, report.start, reportPeriod]);
 
   const removeWird = async (wird: Wird) => {
-    if (!await confirmDialog(`“${wird.name}” virdini silmek istiyor musunuz?`)) return;
+    if (!await confirmDialog(`“${wird.name}” virdini silmek istiyor musun?`)) return;
     await mutate('wirds', 'DELETE', {}, wird.id);
   };
   const removeWirdLog = async (log: WirdLog) => {
-    if (!await confirmDialog('Bu vird miktar kaydını silmek istiyor musunuz?')) return;
+    if (!await confirmDialog('Bu vird miktar kaydını silmek istiyor musun?')) return;
     await mutate('wird_logs', 'DELETE', {}, log.id);
   };
   return <div className="personal-content-stack">
-    <section className="personal-intro-strip"><span className="personal-intro-icon"><BookHeart size={19} aria-hidden="true" /></span><p>Vird hedefleri bir kıyas değil, kişisel bir niyettir. Bir günü kaçırmak kaydı ya da yolculuğunuzu eksiltmez.</p></section>
+    <section className="personal-intro-strip"><span className="personal-intro-icon"><BookHeart size={19} aria-hidden="true" /></span><p>Vird bir yarış değil, bir niyet.</p></section>
 
     <section className="card personal-panel" aria-labelledby="personal-wird-heading">
       <div className="personal-section-heading"><div><p className="eyebrow">Size ait vird defteri</p><h2 className="section-title" id="personal-wird-heading">Kişisel virdler</h2></div><button type="button" className="button" onClick={() => setWirdDialog({ mode: 'create' })}><CirclePlus size={17} aria-hidden="true" /> Vird ekle</button></div>
@@ -55,7 +55,7 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
           <div className="personal-wird-meta"><span><Target size={15} aria-hidden="true" /> Hedef: {wird.target} / {frequencies.find((item) => item.value === wird.frequency)?.short}</span><span><CalendarDays size={15} aria-hidden="true" /> {formatDate(wird.start_date)}{wird.end_date ? ` – ${formatDate(wird.end_date)}` : ' · açık uçlu'}</span></div>
           <div className="personal-wird-progress"><div><span>{formatDate(selectedDate, { day: 'numeric', month: 'long' })} kaydı</span><strong>{log?.amount ?? '—'} <small>/ {wird.target}</small></strong></div><div className="personal-record-actions"><button type="button" className="button secondary" onClick={() => setLogDialog({ wird, log })}>{log ? 'Miktarı düzenle' : 'Miktar kaydet'}</button>{log && <button type="button" className="button ghost personal-icon-button" aria-label={`${wird.name} virdinin ${formatDate(selectedDate)} miktar kaydını sil`} onClick={() => void removeWirdLog(log)}><Trash2 size={15} /></button>}</div></div>
         </article>;
-      })}</div> : <EmptyState title="Kendi vird listenizi oluşturun" icon={<BookHeart size={20} aria-hidden="true" />}>Adını, tekrar hedefinizi ve başlangıç tarihinizi belirleyin. Hedefleriniz yalnızca size aittir.<div className="personal-empty-actions"><button type="button" className="button" onClick={() => setWirdDialog({ mode: 'create' })}>İlk virdi ekle</button></div></EmptyState>}
+      })}</div> : <EmptyState title="Kendi vird listeni oluştur" icon={<BookHeart size={20} aria-hidden="true" />}>Bir ad, bir hedef, bir başlangıç.<div className="personal-empty-actions"><button type="button" className="button" onClick={() => setWirdDialog({ mode: 'create' })}>İlk virdi ekle</button></div></EmptyState>}
       <PrivacyPermissionToggle module="wirds" label="Vird kayıtları" permissions={data.permissions} connection={data.connection} mutateAction={mutate} />
     </section>
 
@@ -66,12 +66,12 @@ export function WirdsSection({ data, mutateAction }: { data: WorkspaceData; muta
       {reportWirds.filter((item) => item.includesFrequency).length ? <div className="personal-report-list">{reportWirds.filter((item) => item.includesFrequency).map(({ wird, actual, expected, cycles, grouped }) => <article className="personal-report-row" key={wird.id}>
         <div className="personal-report-name"><strong>{wird.name}</strong><span>{frequencies.find((item) => item.value === wird.frequency)?.label} · {cycles} tekrar dönemi</span></div><div className="personal-report-total"><strong>{actual}</strong><span>/ {expected} hedef</span></div>
         <div className="personal-report-groups">{grouped.length ? grouped.map(([bucket, amount]) => <span key={bucket}>{formatBucket(bucket, reportPeriod)} · {amount}</span>) : <span>Bu aralıkta henüz miktar kaydı yok.</span>}{cycles === 0 && <span>Seçili dönem, virdin etkin tarihleri dışında.</span>}</div>
-      </article>)}</div> : <EmptyState title="Bu rapor aralığına uygun vird yok">Başka bir dönemi seçebilir veya seçili tarihe yeni bir vird ekleyebilirsiniz.</EmptyState>}
+      </article>)}</div> : <EmptyState title="Bu rapor aralığına uygun vird yok"></EmptyState>}
     </section>
 
     <section className="card personal-panel personal-assignment-panel" aria-labelledby="personal-assignment-heading">
-      <div className="personal-section-heading"><div><p className="eyebrow">Hocanızdan gelenler</p><h2 className="section-title" id="personal-assignment-heading">Vazifeler günlük planında</h2></div></div>
-      <p className="personal-helper-copy">Hocanızın verdiği vazifeler ve gerçek yaptığın miktar artık Rutinlerim ekranındaki beş vakit panosunda tek yerde yönetiliyor. Vird defteri burada yalnızca sana ait virdler için ayrıldı.</p>
+      <div className="personal-section-heading"><div><p className="eyebrow">Hocandan gelenler</p><h2 className="section-title" id="personal-assignment-heading">Vazifeler günlük planında</h2></div></div>
+      <p className="personal-helper-copy">Hocanın verdikleri Bugün panosunda; burası yalnız senin virdlerin.</p>
       <a className="button secondary" href="/routines">Rutinlerim’e git</a>
     </section>
 
@@ -105,11 +105,11 @@ function WirdDialog({ mode, wird, mutate, onClose }: { mode: 'create' | 'edit'; 
       if (ok) onClose();
     } finally { setSaving(false); }
   };
-  return <PersonalDialog title={wird ? 'Virdi düzenle' : 'Yeni vird'} description="Hedefi kendi tekrar sıklığınıza göre belirleyin. Bu plan başkalarıyla kıyaslanmaz." onCloseAction={onClose}>
+  return <PersonalDialog title={wird ? 'Virdi düzenle' : 'Yeni vird'} description="Kendi ritmine göre." onCloseAction={onClose}>
     <form className="personal-form" onSubmit={(event) => void save(event)}>
       <label className="field"><span>Virdin adı</span><input className="input" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required autoFocus /></label>
       <div className="personal-form-row"><label className="field"><span>Hedef miktarı</span><input className="input" type="number" min={1} max={1000000} step={1} value={target} onChange={(event) => setTarget(event.target.value)} required /></label><label className="field"><span>Tekrar sıklığı</span><select className="input" value={frequency} onChange={(event) => setFrequency(event.target.value as Wird['frequency'])}>{frequencies.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label></div>
-      <p className="personal-form-hint">Hedef miktarı seçtiğiniz tekrar dönemi içindir. Örneğin haftalık sıklıkta hedef, hafta başına miktarı anlatır.</p>
+      <p className="personal-form-hint">Hedef, seçtiğin dönem içindir.</p>
       <div className="personal-form-row"><label className="field"><span>Başlangıç</span><input className="input" type="date" value={startDate} max={localDateKey()} onChange={(event) => setStartDate(event.target.value)} required /></label><label className="field"><span>Bitiş <small>(isteğe bağlı)</small></span><input className="input" type="date" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)} /></label></div>
       <label className="field"><span>Açıklama <small>(isteğe bağlı)</small></span><textarea className="input" rows={3} maxLength={1200} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       {error && <p className="personal-form-error" role="alert">{error}</p>}
@@ -133,7 +133,7 @@ function AmountDialog({ title, date: initialDate, amount: initialAmount, mutate,
       if (ok) onClose();
     } finally { setSaving(false); }
   };
-  return <PersonalDialog title={title} description="Gerçekleşen miktarı ekleyin. İbadet kaydı tutamadığınız bir gün için ayrıca açıklama vermeniz gerekmez." onCloseAction={onClose}>
+  return <PersonalDialog title={title} description="Ne kadar okudun?" onCloseAction={onClose}>
     <form className="personal-form" onSubmit={(event) => void save(event)}>
       <label className="field"><span>Tarih</span><input className="input" type="date" value={date} max={localDateKey()} onChange={(event) => setDate(event.target.value)} required /></label>
       <label className="field"><span>Bugün tamamlanan miktar</span><input className="input" type="number" min={0} max={1000000} step={1} value={amount} onChange={(event) => setAmount(event.target.value)} required /></label>

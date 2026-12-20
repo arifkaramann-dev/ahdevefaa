@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
   const { client, user } = auth;
   const input = parsed.data;
   if ((input.action === 'setRole' || input.action === 'setSuspension') && input.user_id === user.id) {
-    return apiError('Kendi rolünüzü veya hesap durumunuzu buradan değiştiremezsiniz.', 400);
+    return apiError('Kendi rolünü buradan değiştiremezsin.', 400);
   }
   if (input.action === 'broadcast') {
     const sent = await client.rpc('admin_broadcast', { _title: input.title, _body: input.body, _link: input.link ?? '' });

@@ -82,7 +82,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
       setTitle('');
       setBody('');
       await load();
-      notify('Paylaşımınız yayımlandı.');
+      notify('Paylaşıldı.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Paylaşım yapılamadı.');
     } finally {
@@ -91,12 +91,12 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
   }
 
   async function report(targetType: 'post' | 'comment', id: string) {
-    const reason = await prompt({ title: 'Şikâyet et', message: 'Bu içeriği neden uygunsuz buluyorsunuz? Yöneticiler inceleyecek.', placeholder: 'Kısaca sebep…', confirmLabel: 'Şikâyeti gönder', minLength: 3 });
-    if (reason) await act({ action: 'report', target_type: targetType, target_id: id, reason }, 'Şikâyetiniz yöneticilere iletildi.');
+    const reason = await prompt({ title: 'Şikâyet et', message: 'Neden uygunsuz? Yöneticiler bakacak.', placeholder: 'Kısaca sebep…', confirmLabel: 'Şikâyeti gönder', minLength: 3 });
+    if (reason) await act({ action: 'report', target_type: targetType, target_id: id, reason }, 'Yöneticilere iletildi.');
   }
   async function block(author: Author) {
     if (!author.id) return;
-    if (await confirm({ title: 'Kişiyi engelle', message: `${author.name} adlı üyenin paylaşımlarını ve yorumlarını artık görmeyeceksiniz. Engeli profil sayfanızdan kaldırabilirsiniz.`, confirmLabel: 'Engelle', danger: true })) {
+    if (await confirm({ title: 'Kişiyi engelle', message: `${author.name} artık sana görünmeyecek. Engeli Profilim'den kaldırabilirsin.`, confirmLabel: 'Engelle', danger: true })) {
       await act({ action: 'block', user_id: author.id, enabled: true }, 'Kişi engellendi.');
     }
   }
@@ -117,9 +117,9 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
     {!embedded && <>
       <div className="eyebrow">{area === 'community' ? 'BİRBİRİMİZİN YANINDA' : 'GÖNÜLDEN GÖNÜLE'}</div>
       <h1>{area === 'community' ? 'Kardeşlik' : 'Dergâh akışı'}</h1>
-      <p>{area === 'community' ? 'Dertleşmek, destek olmak ve dua istemek için sakin bir alan. Dilerseniz adınızı göstermeden paylaşabilirsiniz.' : 'Herkese açık sözler, kıssalar ve tefekkürler.'}</p>
+      <p>{area === 'community' ? 'Dertleş, dua iste. İstersen adın görünmesin.' : 'Herkese açık sözler, kıssalar ve tefekkürler.'}</p>
     </>}
-    {!signedIn && <div className="schema-alert">Okumak için giriş zorunlu değil; paylaşmak ve yorum yazmak için <Link href="/login">giriş yapın</Link>.</div>}
+    {!signedIn && <div className="schema-alert">Yazmak için <Link href="/login">giriş yap</Link>.</div>}
     {error && <div className="form-error" role="alert">{error}</div>}
 
     {signedIn && <div className="chip-row" role="tablist" aria-label="Akış görünümü">
@@ -177,7 +177,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
           </div>}
         </article>;
       })}
-      {loaded && !feed.posts.length && <div className="empty-state">{view === 'saved' ? 'Henüz kaydettiğiniz bir paylaşım yok.' : 'Henüz burada bir paylaşım yok. İlk sözü siz başlatabilirsiniz.'}</div>}
+      {loaded && !feed.posts.length && <div className="empty-state">{view === 'saved' ? 'Kaydettiğin bir şey yok.' : 'İlk sözü sen söyle.'}</div>}
     </div>
   </section>;
 }
@@ -195,6 +195,6 @@ export function BlockedUsers() {
     {blocked.length ? blocked.map((person) => <div className="row spread" key={person.id} style={{ padding: '6px 0' }}>
       <span>{person.name}{person.username && <small className="muted"> @{person.username}</small>}</span>
       <button className="button secondary small" onClick={async () => { try { await apiRequest('/api/social', 'POST', { action: 'block', user_id: person.id, enabled: false }); await load(); notify('Engel kaldırıldı.'); } catch (e) { notify(e instanceof Error ? e.message : 'Engel kaldırılamadı.'); } }}>Engeli kaldır</button>
-    </div>) : <p className="muted">Engellediğiniz kimse yok.</p>}
+    </div>) : <p className="muted">Engellediğin kimse yok.</p>}
   </section>;
 }

@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
   const area = request.nextUrl.searchParams.get('area') === 'community' ? 'community' : 'dergah';
   const savedOnly = request.nextUrl.searchParams.get('saved') === '1' && Boolean(user);
   if (request.nextUrl.searchParams.get('blocked') === '1') {
-    if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+    if (!user) return apiError('Önce giriş yap.', 401);
     const blocks = await client.from('user_blocks').select('blocked_id,created_at').eq('blocker_id', user.id).order('created_at', { ascending: false });
     const ids = (blocks.data ?? []).map((row) => row.blocked_id);
     const people = ids.length ? await client.rpc('public_profiles', { _ids: ids }) : { data: [] };
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const input = parsed.data;
   switch (input.action) {
     case 'createPost': {
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
       return json({ ok: true }, 201);
     }
     case 'block': {
-      if (input.user_id === user.id) return apiError('Kendinizi engelleyemezsiniz.', 400);
+      if (input.user_id === user.id) return apiError('Kendini engelleyemezsin.', 400);
       const result = input.enabled
         ? await client.from('user_blocks').upsert({ blocker_id: user.id, blocked_id: input.user_id }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true })
         : await client.from('user_blocks').delete().eq('blocker_id', user.id).eq('blocked_id', input.user_id);

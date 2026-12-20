@@ -55,8 +55,8 @@ const deleteSchema = z.object({ kind: z.enum(['book', 'lesson', 'task', 'note'])
 const TABLES = { book: 'personal_books', lesson: 'personal_lessons', task: 'personal_lesson_tasks', note: 'personal_book_notes' } as const;
 
 function errorText(error: { code?: string } | null | undefined, fallback: string) {
-  if (error?.code === 'PGRST205' || error?.code === '42P01') return 'Kitap ve ders alanı henüz kurulmamış. GitHub migration otomasyonunun tamamlanmasını bekleyin.';
-  if (error?.code === '42501') return 'Bu kişisel kayda erişim yetkiniz yok.';
+  if (error?.code === 'PGRST205' || error?.code === '42P01') return 'Kitap ve ders alanı henüz kurulmamış. Birazdan tekrar dene.';
+  if (error?.code === '42501') return 'Bu kayda erişimin yok.';
   return fallback;
 }
 
@@ -64,7 +64,7 @@ async function session() {
   const client = await createSupabaseServerClient();
   if (!client) return { error: apiError('Supabase bağlantısı yapılandırılmamış.', 503) } as const;
   const user = await verifiedUser(client);
-  if (!user) return { error: apiError('Oturum açmanız gerekiyor.', 401) } as const;
+  if (!user) return { error: apiError('Önce giriş yap.', 401) } as const;
   return { client, user } as const;
 }
 

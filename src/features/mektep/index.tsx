@@ -87,8 +87,8 @@ function MektepOverview() {
   useEffect(() => {
     apiRequest('/api/mektep', 'GET').then(setData).catch((e) => setError(e instanceof Error ? e.message : 'Mektep yüklenemedi.'));
   }, []);
-  if (error) return <section className="readable-page"><h1>Mektep.</h1><div className="form-error" role="alert">{error}</div></section>;
-  if (!data) return <section className="readable-page"><h1>Mektep.</h1><p className="muted">Yükleniyor…</p></section>;
+  if (error) return <section className="readable-page"><h1>Okuma Meclisi.</h1><div className="form-error" role="alert">{error}</div></section>;
+  if (!data) return <section className="readable-page"><h1>Okuma Meclisi.</h1><p className="muted">Yükleniyor…</p></section>;
 
   const groups = data.lessons.reduce<Array<{ mektep: Mektep; lessons: Summary[] }>>((acc, lesson) => {
     const group = acc.find((item) => item.mektep.number === lesson.mektep.number);
@@ -100,32 +100,32 @@ function MektepOverview() {
   const waiting = data.lessons.length - published;
 
   return <section className="readable-page" style={{ maxWidth: 980 }}>
-    <div className="eyebrow"><span />BİRLİKTE OKUYALIM</div>
-    <h1>Mektep.</h1>
-    <p>Burada dersler bir kürsüden verilmez; birlikte okunur, birlikte düşünülür, birlikte yaşanmaya çalışılır. {data.subtitle}: şeriat, tarikat, hakikat, marifet ile imar ve maişet alanlarında beş mektep. Her derste bir anlatım, ayet ve hadis çalışması, bir uygulama ve kendine sorulacak sorular var. Dilediğin dersten başlayabilirsin; önerilen sıra aşağıdaki gibidir.</p>
-    <blockquote className="mektep-principle">Maksat öğretmek değil, beraber öğrenmek. Her ders bir sohbetin, bir sorunun, bir uygulamanın başlangıcıdır.</blockquote>
-    {!data.schemaReady && <div className="schema-alert">Mektep veritabanı henüz hazır değil; kısa süre içinde açılacak.</div>}
-    {data.reviewer && waiting > 0 && <div className="schema-alert"><ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> İnceleyici olarak {waiting} dersi görebiliyorsunuz. Bu dersler onayınız olmadan üyelere açılmaz: dersi açın, yayınlama kontrolünü yapın ve onaylayın.</div>}
-    {!data.reviewer && published === 0 && <div className="empty-state" style={{ marginTop: 18 }}>Dersler yayınlanmadan önce alanında yetkin bir hoca tarafından inceleniyor; ayet ve hadis kaynakları tek tek kontrol ediliyor. Onaylanan dersler burada açılacak.</div>}
-    {data.signedIn ? published > 0 && <p className="muted" style={{ marginTop: 14 }}>{completed > 0 ? `${data.lessons.length} dersten ${completed} tanesini tamamladın. Acele yok; her ders kendi zamanında.` : 'Bir ders; okuma, değerlendirme ve uygulama adımlarını kendin işaretlediğinde tamamlanmış sayılır. Not verilmez, puanlanmaz.'}</p>
-      : <p className="muted" style={{ marginTop: 14 }}>Dersleri herkes okuyabilir. Cevaplarını saklamak ve ilerlemeni görmek için <Link href="/login" className="text-link" style={{ fontSize: 'inherit' }}>giriş yap</Link>.</p>}
+    <div className="eyebrow"><span />{groups.length} KAPI · {data.lessons.length} DERS</div>
+    <h1>Okuma Meclisi.</h1>
+    <p className="lesson-lead">Bir satırı tek başına okursun. Birlikte okuyunca, o satır seni okumaya başlar.</p>
+    <blockquote className="mektep-principle">Maksat öğretmek değil, beraber öğrenmek.</blockquote>
+    {!data.schemaReady && <div className="schema-alert">Meclis birazdan açılıyor.</div>}
+    {data.reviewer && waiting > 0 && <div className="schema-alert"><ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> {waiting} ders onayını bekliyor.</div>}
+    {!data.reviewer && published === 0 && <div className="empty-state" style={{ marginTop: 18 }}>Dersler, kaynakları gözden geçirildikçe açılacak.</div>}
+    {data.signedIn ? published > 0 && <p className="muted" style={{ marginTop: 14 }}>{completed > 0 ? `${completed} / ${data.lessons.length} — acele yok.` : 'Dilediğin dersten başla.'}</p>
+      : <p className="muted" style={{ marginTop: 14 }}>Notlarını saklamak için <Link href="/login" className="text-link" style={{ fontSize: 'inherit' }}>giriş yap</Link>.</p>}
 
     <div className="stack" style={{ marginTop: 22 }}>
       {groups.map(({ mektep, lessons }) => <article className="card mektep-card" key={mektep.number}>
-        <header><small>{pad(mektep.number)} · MEKTEP</small><h2>{mektep.name}</h2><p>{mektep.subtitle}</p></header>
+        <header><small>{pad(mektep.number)} · KAPI</small><h2>{mektep.name}</h2><p>{mektep.subtitle}</p></header>
         <ol className="lesson-list">
           {lessons.map((lesson) => {
             const open = lesson.state === 'published' || data.reviewer;
             const steps = lesson.progress ? [lesson.progress.read, lesson.progress.assessed, lesson.progress.practiced] : [false, false, false];
             const content = <>
               <span className="lesson-number">{pad(lesson.number)}</span>
-              <span className="lesson-text"><strong>{lesson.title}</strong><small>{lesson.purpose.slice(0, 140)}{lesson.purpose.length > 140 ? '…' : ''}</small></span>
+              <span className="lesson-text"><strong>{lesson.title}</strong></span>
               <span className="lesson-meta">
                 {lesson.state !== 'published' && (data.reviewer ? <span className={`tag ${STATE_LABEL[lesson.state].tone}`}>{STATE_LABEL[lesson.state].label}</span> : <span className="tag"><Lock size={11} />İncelemede</span>)}
                 {data.signedIn && lesson.state === 'published' && <span className="lesson-steps" aria-label={`${steps.filter(Boolean).length} / 3 adım`}>{steps.map((done, index) => done ? <CheckCircle2 key={index} size={14} /> : <Circle key={index} size={14} />)}</span>}
               </span>
             </>;
-            return <li key={lesson.slug}>{open ? <Link href={`/mektep?ders=${lesson.slug}`} className="lesson-row">{content}</Link> : <div className="lesson-row is-locked" aria-disabled="true">{content}</div>}</li>;
+            return <li key={lesson.slug}>{open ? <Link href={`/meclis?ders=${lesson.slug}`} className="lesson-row">{content}</Link> : <div className="lesson-row is-locked" aria-disabled="true">{content}</div>}</li>;
           })}
         </ol>
       </article>)}
@@ -147,7 +147,7 @@ function LessonView({ slug }: { slug: string }) {
 
   const load = useCallback(async () => {
     try {
-      const next: LessonDetail = await apiRequest(`/api/mektep?ders=${encodeURIComponent(slug)}`, 'GET');
+      const next: LessonDetail = await apiRequest(`/api/meclis?ders=${encodeURIComponent(slug)}`, 'GET');
       setData(next);
       setAnswers(next.answers);
       setSaved(next.answers);
@@ -159,7 +159,7 @@ function LessonView({ slug }: { slug: string }) {
   }, [slug]);
   useEffect(() => { void load(); window.scrollTo({ top: 0 }); }, [load]);
 
-  if (error) return <section className="readable-page"><Link href="/mektep" className="text-link"><ArrowLeft size={14} />Mektep</Link><div className="form-error" role="alert" style={{ marginTop: 18 }}>{error}</div></section>;
+  if (error) return <section className="readable-page"><Link href="/meclis" className="text-link"><ArrowLeft size={14} />Okuma Meclisi</Link><div className="form-error" role="alert" style={{ marginTop: 18 }}>{error}</div></section>;
   if (!data) return <section className="readable-page"><p className="muted">Ders yükleniyor…</p></section>;
 
   const { lesson } = data;
@@ -192,7 +192,7 @@ function LessonView({ slug }: { slug: string }) {
       await load();
       if (done && step !== 'read') {
         const after = { ...progress, [step]: true };
-        if (after.read && after.assessed && after.practiced) notify('Bu dersi tamamladın. Emeğine sağlık.');
+        if (after.read && after.assessed && after.practiced) notify('Emeğine sağlık.');
       }
     } catch (e) {
       notify(e instanceof Error ? e.message : 'İlerleme kaydedilemedi.');
@@ -209,10 +209,10 @@ function LessonView({ slug }: { slug: string }) {
     end.setDate(end.getDate() + 6);
     try {
       await apiRequest('/api/routines', 'POST', {
-        action: 'create', title: `Mektep · Ders ${pad(lesson.number)} uygulaması`.slice(0, 160), description: practice.body.replace(/\*\*/g, '').slice(0, 2000),
+        action: 'create', title: `Meclis · Ders ${pad(lesson.number)} uygulaması`.slice(0, 160), description: practice.body.replace(/\*\*/g, '').slice(0, 2000),
         kind: 'habit', frequency: 'daily', start_date: key(today), due_date: key(end), color: 'gold',
       });
-      notify('Uygulama 7 günlük bir alışkanlık olarak Rutinlerim\'e eklendi.');
+      notify('Yedi günlüğüne rutinlerine eklendi.');
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Rutin eklenemedi.');
     }
@@ -238,7 +238,7 @@ function LessonView({ slug }: { slug: string }) {
 
   const answerField = (key: string, label: ReactNode, placeholder: string) => <div className="field lesson-answer" key={key}>
     <label htmlFor={`answer-${key}`}>{label}</label>
-    <textarea id={`answer-${key}`} rows={3} maxLength={5000} disabled={!canWork} placeholder={canWork ? placeholder : 'Cevap yazmak için giriş yapın.'}
+    <textarea id={`answer-${key}`} rows={3} maxLength={5000} disabled={!canWork} placeholder={canWork ? placeholder : 'Yazmak için giriş yap.'}
       value={answers[key] ?? ''} onChange={(event) => setAnswers({ ...answers, [key]: event.target.value })} onBlur={() => void saveAnswer(key)} />
     <small>{savingKey === key ? 'Kaydediliyor…' : (saved[key] ?? '') && (saved[key] ?? '').trim() === (answers[key] ?? '').trim() ? 'Kaydedildi · yalnızca sana görünür' : ''}</small>
   </div>;
@@ -248,42 +248,41 @@ function LessonView({ slug }: { slug: string }) {
   </button>;
 
   return <article className="readable-page lesson-page">
-    <Link href="/mektep" className="text-link"><ArrowLeft size={14} />Mektep</Link>
-    <div className="eyebrow" style={{ marginTop: 22 }}><span />{pad(lesson.mektep.number)} · {lesson.mektep.name.toLocaleUpperCase('tr-TR')} MEKTEBİ · {lesson.mektep.subtitle.toLocaleUpperCase('tr-TR')}</div>
+    <Link href="/meclis" className="text-link"><ArrowLeft size={14} />Okuma Meclisi</Link>
+    <div className="eyebrow" style={{ marginTop: 22 }}><span />{pad(lesson.mektep.number)} · {lesson.mektep.name.toLocaleUpperCase('tr-TR')} KAPISI</div>
     <h1><small className="lesson-kicker">Ders {pad(lesson.number)}</small>{lesson.title}</h1>
 
     {data.reviewer && <section className="card review-panel">
       <div className="row spread"><strong><ShieldCheck size={16} style={{ verticalAlign: '-3px' }} /> Yayınlama kontrolü</strong><span className={`tag ${STATE_LABEL[data.state].tone}`}>{STATE_LABEL[data.state].label}</span></div>
       {data.review && <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>Son inceleme: {data.review.reviewer ?? 'bir inceleyici'}, {dateLabel(data.review.reviewed_at)}{data.review.note ? ` — “${data.review.note}”` : ''}</p>}
       {data.state !== 'published' && <>
-        <p style={{ fontSize: 13 }}>Ders üyelere açılmadan önce aşağıdakilerin her birini kontrol edin:</p>
+        <p style={{ fontSize: 13 }}>Yayından önce:</p>
         <div className="stack" style={{ gap: 2 }}>
           {data.reviewChecklist.map((item, index) => <label className="check-label" style={{ margin: 0, fontSize: 13, color: 'inherit' }} key={index}>
             <input type="checkbox" checked={checks[index] ?? false} onChange={() => setChecks(checks.map((value, i) => (i === index ? !value : value)))} />{item}
           </label>)}
         </div>
-        <div className="field" style={{ marginTop: 12 }}><label htmlFor="review-note">İnceleme notu (isteğe bağlı)</label><input id="review-note" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} placeholder="Ör. Kaynaklar kontrol edildi; Ders 02'deki kader bölümüne ekol notu eklenmeli." /></div>
+        <div className="field" style={{ marginTop: 12 }}><label htmlFor="review-note">İnceleme notu (isteğe bağlı)</label><input id="review-note" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} placeholder="Kısa bir not" /></div>
         <button type="button" className="button" disabled={busy || checks.some((value) => !value)} onClick={() => void review(true)}>Onayla ve yayınla</button>
-        <p className="muted" style={{ fontSize: 12 }}>Metinde düzeltme gerekiyorsa yönetim panelindeki Geliştirme sekmesinden isteyebilirsiniz; düzeltilen ders yeniden onayınıza gelir.</p>
+        <p className="muted" style={{ fontSize: 12 }}>Düzeltme için: Yönetim → Geliştirme.</p>
       </>}
       {data.state === 'published' && <button type="button" className="button secondary small danger" disabled={busy} onClick={() => void review(false)}>Yayından kaldır</button>}
     </section>}
-    {!data.reviewer && data.review?.reviewer && <p className="muted" style={{ fontSize: 12 }}>Bu ders {data.review.reviewer} tarafından {dateLabel(data.review.reviewed_at)} tarihinde incelenerek yayınlandı.</p>}
+    {!data.reviewer && data.review?.reviewer && <p className="muted" style={{ fontSize: 12 }}>{data.review.reviewer} gözden geçirdi · {dateLabel(data.review.reviewed_at)}</p>}
 
     {section('amac') && <p className="lesson-lead">{section('amac')!.body}</p>}
     {section('kazanimlar') && <section className="card"><h2>Kazanımlar</h2><Markdown text={section('kazanimlar')!.body} /></section>}
 
     {section('anlatim') && <section><h2>Konu anlatımı</h2><Markdown text={section('anlatim')!.body} /></section>}
-    {section('ayetler') && <section className="card"><h2>{section('ayetler')!.title}</h2><Markdown text={section('ayetler')!.body} /><p className="muted" style={{ fontSize: 12 }}>Ayetleri bir meal ve tefsir eşliğinde, hadisleri kaynağından okumanı tavsiye ederiz.</p></section>}
-    {canWork && <div className="lesson-step"><BookOpenCheck size={18} /><span>Anlatımı ve ayet çalışmasını okudun mu?</span>{stepButton('read', progress.read, 'Okudum')}</div>}
+    {section('ayetler') && <section className="card"><h2>{section('ayetler')!.title}</h2><Markdown text={section('ayetler')!.body} /><p className="muted" style={{ fontSize: 12 }}>Meal ve tefsirle, kaynağından oku.</p></section>}
+    {canWork && <div className="lesson-step"><BookOpenCheck size={18} /><span>Okudun mu?</span>{stepButton('read', progress.read, 'Okudum')}</div>}
 
-    {canWork && <p className="lesson-privacy">Aşağıdaki cevapların yalnızca sana görünür: hocan da yöneticiler de göremez. Not verilmez, puanlanmaz. Yazdıkların, alandan çıktığında kendiliğinden kaydedilir.</p>}
+    {canWork && <p className="lesson-privacy">Buradan sonrası yalnız senin. Yazdıkların kendiliğinden saklanır.</p>}
 
     {assessment.length > 0 && <section className="card">
       <h2>Değerlendirme</h2>
-      <p className="muted" style={{ fontSize: 13 }}>Öğrendiklerini kendi cümlelerinle anlat.</p>
       {assessment.map((question, index) => answerField(`d${index + 1}`, inline(question), 'Kendi cümlelerinle…'))}
-      {canWork && <div className="row">{stepButton('assessed', progress.assessed, 'Değerlendirmeyi tamamladım', !progress.assessed && !allAssessed)}{!progress.assessed && !allAssessed && <small className="muted">Bütün soruları cevapladığında işaretleyebilirsin.</small>}</div>}
+      {canWork && <div className="row">{stepButton('assessed', progress.assessed, 'Tamamladım', !progress.assessed && !allAssessed)}</div>}
     </section>}
 
     {practice && <section className="card">
@@ -291,22 +290,22 @@ function LessonView({ slug }: { slug: string }) {
       <Markdown text={practice.body} />
       {answerField('u1', 'Uygulama notlarım', 'Ne yaptın, ne fark ettin?')}
       {canWork && <div className="row">
-        {stepButton('practiced', progress.practiced, 'Uygulamayı tamamladım')}
-        <button type="button" className="button secondary small" onClick={() => void addRoutine()}><Repeat size={13} />7 gün için Rutinlerime ekle</button>
+        {stepButton('practiced', progress.practiced, 'Uyguladım')}
+        <button type="button" className="button secondary small" onClick={() => void addRoutine()}><Repeat size={13} />Yedi gün rutinime ekle</button>
       </div>}
     </section>}
 
     {muhasebe.length > 0 && <section className="card">
       <h2><NotebookPen size={20} style={{ verticalAlign: '-3px' }} /> Muhasebe</h2>
-      <p className="muted" style={{ fontSize: 13 }}>Bu sorular kendinle baş başa kalman için. İstersen cevapla, istersen yalnızca üzerinde düşün.</p>
+      <p className="muted" style={{ fontSize: 13 }}>Cevaplamak şart değil; düşünmek yeter.</p>
       {muhasebe.map((question, index) => answerField(`m${index + 1}`, inline(question), 'Dilersen buraya yaz…'))}
     </section>}
 
     {section('kaynaklar') && <section><h2>Kaynaklar</h2><Markdown text={section('kaynaklar')!.body} /></section>}
 
     <nav className="lesson-nav" aria-label="Dersler arası geçiş">
-      {data.previous ? <button type="button" className="button secondary" onClick={() => router.push(`/mektep?ders=${data.previous!.slug}`)}><ArrowLeft size={15} />Ders {pad(data.previous.number)}</button> : <span />}
-      {data.next ? <button type="button" className="button secondary" onClick={() => router.push(`/mektep?ders=${data.next!.slug}`)}>Ders {pad(data.next.number)}<ArrowRight size={15} /></button> : <Link href="/mektep" className="button secondary">Mektebe dön</Link>}
+      {data.previous ? <button type="button" className="button secondary" onClick={() => router.push(`/meclis?ders=${data.previous!.slug}`)}><ArrowLeft size={15} />Ders {pad(data.previous.number)}</button> : <span />}
+      {data.next ? <button type="button" className="button secondary" onClick={() => router.push(`/meclis?ders=${data.next!.slug}`)}>Ders {pad(data.next.number)}<ArrowRight size={15} /></button> : <Link href="/meclis" className="button secondary">Meclise dön</Link>}
     </nav>
   </article>;
 }

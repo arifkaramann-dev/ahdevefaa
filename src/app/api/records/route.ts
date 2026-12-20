@@ -17,7 +17,7 @@ const ownerColumn = (collection: string) => collection === 'privacy_permissions'
 async function checkPermissionTarget(client: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, ownerId: string, value: { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections' | 'prayer_entries' | 'worship_entries' | 'wirds'; record_id: string | null }) {
   const connection = await client.from('teacher_students').select('id').eq('student_id', ownerId).eq('teacher_id', value.teacher_id).eq('active', true).maybeSingle();
   if (connection.error) return { ok: false as const, status: 503, message: 'Paylaşım izni doğrulanamadı.' };
-  if (!connection.data) return { ok: false as const, status: 403, message: 'Yalnızca aktif hocanızla paylaşım yapabilirsiniz.' };
+  if (!connection.data) return { ok: false as const, status: 403, message: 'Yalnızca hocanla paylaşabilirsin.' };
   if (value.record_id) {
     const table = value.module === 'dreams' ? 'dreams' : value.module === 'mood_entries' ? 'mood_entries' : value.module === 'self_reflections' ? 'self_reflections' : value.module;
     const row = await client.from(table).select('id').eq('id', value.record_id).eq('user_id', ownerId).maybeSingle();
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   if (shape.data.collection === 'privacy_permissions') {
     const check = await checkPermissionTarget(client, user.id, data.data as { teacher_id: string; module: 'dreams' | 'mood_entries' | 'self_reflections' | 'prayer_entries' | 'worship_entries' | 'wirds'; record_id: string | null });
     if (!check.ok) return apiError(check.message, check.status);
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     : await client.from(shape.data.collection).insert(record).select().single();
   if (result.error) {
     if (result.error.code === '23505') return apiError('Bu kayıt zaten mevcut.', 409);
-    if (result.error.code === '23503' || result.error.code === '42501') return apiError('Kayıt veya ilişki için yetkiniz doğrulanamadı.', 403);
+    if (result.error.code === '23503' || result.error.code === '42501') return apiError('Bu kayda erişimin yok.', 403);
     return apiError('Kayıt kaydedilemedi.', 503);
   }
   return json({ record: result.data }, conflict ? 200 : 201);
@@ -74,7 +74,7 @@ export async function PATCH(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
 
   if (shape.data.collection === 'privacy_permissions') {
     const existing = await client.from('privacy_permissions').select('teacher_id,module,record_id').eq('id', shape.data.id).eq('owner_id', user.id).maybeSingle();
@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest) {
     if (!check.ok) return apiError(check.message, check.status);
   }
   const result = await client.from(shape.data.collection).update(data.data).eq('id', shape.data.id).eq(ownerColumn(shape.data.collection), user.id).select().maybeSingle();
-  if (result.error) return apiError(result.error.code === '42501' ? 'Bu kayıt için yetkiniz yok.' : 'Kayıt güncellenemedi.', result.error.code === '42501' ? 403 : 503);
+  if (result.error) return apiError(result.error.code === '42501' ? 'Bu kayda erişimin yok.' : 'Kayıt güncellenemedi.', result.error.code === '42501' ? 403 : 503);
   if (!result.data) return apiError('Kayıt bulunamadı.', 404);
   return json({ record: result.data });
 }
@@ -100,7 +100,7 @@ export async function DELETE(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const result = await client.from(shape.data.collection).delete().eq('id', shape.data.id).eq(ownerColumn(shape.data.collection), user.id).select('id').maybeSingle();
   if (result.error) return apiError('Kayıt silinemedi.', 503);
   if (!result.data) return apiError('Kayıt bulunamadı.', 404);

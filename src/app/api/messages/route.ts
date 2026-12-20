@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
 
   const [members, contactsResult, reads] = await Promise.all([
     client.from('conversation_members').select('conversation_id,user_id,member_role'),
@@ -97,9 +97,9 @@ export async function GET(request: NextRequest) {
 
 function rpcError(error: { message?: string } | null, fallback: string) {
   const text = error?.message ?? '';
-  if (text.includes('connection ended')) return apiError('Bu kişiyle artık yazışma izniniz yok; konuşma yalnızca okunabilir.', 403);
+  if (text.includes('connection ended')) return apiError('Bu konuşma artık yalnızca okunabilir.', 403);
   if (text.includes('too many members')) return apiError('Bir halkada en fazla 50 kişi olabilir.', 400);
-  if (text.includes('not allowed')) return apiError('Bu işlem için izniniz yok. Yalnızca hocanız, talebeleriniz, arkadaşlarınız ve aynı hocanın talebeleriyle yazışabilirsiniz.', 403);
+  if (text.includes('not allowed')) return apiError('Bu kişiye yazamazsın. Hocana, talebelerine, arkadaşlarına ve aynı hocanın talebelerine yazabilirsin.', 403);
   return apiError(fallback, 400);
 }
 
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const input = parsed.data;
 
   switch (input.action) {
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
       return json({ message: result.data }, 201);
     }
     case 'attach': {
-      if (!input.path.startsWith(`${user.id}/`)) return apiError('Dosya size ait değil.', 403);
+      if (!input.path.startsWith(`${user.id}/`)) return apiError('Dosya senin değil.', 403);
       const result = await client.rpc('send_direct_attachment', { _conversation: input.conversation_id, _path: input.path, _kind: input.kind, _file_name: input.file_name });
       if (result.error) return rpcError(result.error, 'Dosya gönderilemedi.');
       return json({ message: result.data }, 201);

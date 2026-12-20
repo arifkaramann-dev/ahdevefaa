@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
 
   // Personal history is loaded for roughly three years; older entries stay in
   // the database and remain available through the JSON export.
@@ -37,8 +37,8 @@ export async function GET(request: NextRequest) {
   const [moods, prayers, worships, wirds, wirdLogs, dreams, reflections, questions, teachers, connection, permissions, assignments, assignmentLogs] = results;
   const failedResult = results.find((result) => result.error);
   if (failedResult?.error?.code === '42501') return apiError('Kişisel veriler için veritabanı yetkileri hazır değil. Supabase RLS ve grant ayarlarını kontrol edin.', 503);
-  if (failedResult?.error?.code === 'PGRST205' || failedResult?.error?.code === '42P01') return apiError('Kişisel kayıt migration’ları henüz tamamlanmamış. Supabase migration otomasyonunun bitmesini bekleyin.', 503);
-  if (failedResult?.error) return apiError('Kişisel veriler yüklenemedi. Lütfen yeniden deneyin.', 503);
+  if (failedResult?.error?.code === 'PGRST205' || failedResult?.error?.code === '42P01') return apiError('Defterin birazdan hazır.', 503);
+  if (failedResult?.error) return apiError('Kayıtların yüklenemedi. Tekrar dene.', 503);
   // Collections are independent modules. A missing optional migration must
   // not hide the approved-teacher directory or the active connection.
   const workspace: WorkspaceData = {

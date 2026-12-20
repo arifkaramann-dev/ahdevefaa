@@ -86,7 +86,7 @@ export function NotificationPreferences() {
   return <section className="card profile-action-card">
     <h2>Bildirim tercihleri</h2>
     <PushDeviceToggle />
-    <p className="muted">Hangi durumlarda haberdar edilmek istediğinizi seçin. Kapattığınız konular ne uygulamada ne telefonda bildirilir.</p>
+    <p className="muted">Neyden haberdar olmak istersin?</p>
     {PREFERENCE_LABELS.map(([key, label]) => <label className="check-label" style={{ margin: '10px 0', fontSize: 13 }} key={key}><input type="checkbox" checked={value[key] ?? true} onChange={(e) => setValue({ ...value, [key]: e.target.checked })} /><span>{label}</span></label>)}
     <button className="button secondary" disabled={busy} onClick={() => void save()}>{busy ? 'Kaydediliyor…' : 'Tercihleri kaydet'}</button>
   </section>;
@@ -151,7 +151,7 @@ export function PushDeviceToggle() {
       await apiRequest('/api/push', 'POST', { action: 'subscribe', endpoint: json.endpoint, keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth } });
       setState('on');
       await apiRequest('/api/push', 'POST', { action: 'test' });
-      notify('Bildirimler bu cihazda açıldı. Birkaç saniye içinde bir deneme bildirimi gelecek.');
+      notify('Açıldı. Birazdan bir deneme bildirimi gelecek.');
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Bildirimler açılamadı.');
     } finally {
@@ -177,11 +177,11 @@ export function PushDeviceToggle() {
   }
   const text: Record<PushState, string> = {
     loading: 'Bu cihazın bildirim durumu kontrol ediliyor…',
-    unsupported: 'Bu tarayıcı telefon bildirimlerini desteklemiyor. Uygulama içindeki zil simgesinden bildirimlerinizi görebilirsiniz.',
-    'ios-install': 'iPhone ve iPad’de bildirim almak için önce Safari’de Paylaş → “Ana Ekrana Ekle” ile Ahde Vefa’yı ana ekrana ekleyin, sonra oradan açıp bu düğmeye dokunun.',
-    'server-off': 'Telefon bildirimleri sunucuda henüz etkinleştirilmedi. Uygulama içi bildirimler çalışıyor.',
-    denied: 'Bu cihazda bildirim izni reddedilmiş. Açmak için tarayıcı veya telefon ayarlarından Ahde Vefa sitesine bildirim izni verin.',
-    off: 'Mesaj, vazife, yeni sohbet ve mübarek gün bildirimleri uygulama kapalıyken de bu cihaza gelsin.',
+    unsupported: 'Bu tarayıcı bildirim desteklemiyor; zil simgesine bakabilirsin.',
+    'ios-install': 'iPhone’da: Safari → Paylaş → “Ana Ekrana Ekle”, sonra oradan aç.',
+    'server-off': 'Telefon bildirimleri henüz kapalı.',
+    denied: 'Bildirim izni kapalı; tarayıcı ayarlarından açabilirsin.',
+    off: 'Uygulama kapalıyken de haberin olsun.',
     on: 'Bu cihaz bildirim alıyor.',
   };
   return <div className="push-device">
@@ -309,7 +309,7 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
 
   async function toggleRecording() {
     if (recording) { recorder.current?.stop(); return; }
-    if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) { setError('Tarayıcınız ses kaydını desteklemiyor.'); return; }
+    if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) { setError('Tarayıcın ses kaydı desteklemiyor.'); return; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((type) => MediaRecorder.isTypeSupported(type)) ?? '';
@@ -328,7 +328,7 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
       setRecording(true);
       window.setTimeout(() => { if (media.state === 'recording') media.stop(); }, 5 * 60_000);
     } catch {
-      setError('Mikrofona erişilemedi. Tarayıcı izinlerini kontrol edin.');
+      setError('Mikrofona erişilemedi.');
     }
   }
 
@@ -338,15 +338,15 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
     if (title) await post({ action: 'rename_group', conversation_id: active.id, title }, 'Halkanın adı değişti.');
   }
   async function leaveGroup() {
-    if (!active || !(await confirm({ title: 'Halkadan ayrıl', message: `“${active.title}” halkasından ayrılacaksınız. Mesaj geçmişini artık göremezsiniz.`, confirmLabel: 'Ayrıl', danger: true }))) return;
-    if (await post({ action: 'leave_group', conversation_id: active.id }, 'Halkadan ayrıldınız.')) setActiveId(null);
+    if (!active || !(await confirm({ title: 'Halkadan ayrıl', message: `“${active.title}” halkasından ayrılacaksın. Eski mesajları artık göremezsin.`, confirmLabel: 'Ayrıl', danger: true }))) return;
+    if (await post({ action: 'leave_group', conversation_id: active.id }, 'Halkadan ayrıldın.')) setActiveId(null);
   }
   async function removeMember(member: { id: string; name: string }) {
     if (!active || !(await confirm({ title: 'Üyeyi çıkar', message: `${member.name} halkadan çıkarılacak.`, confirmLabel: 'Çıkar', danger: true }))) return;
     await post({ action: 'remove_member', conversation_id: active.id, user_id: member.id }, 'Üye çıkarıldı.');
   }
 
-  if (!session.user) return <section className="readable-page"><h1>Mesajlarım</h1><p>Özel iletişim için giriş yapın.</p><Link className="button" href="/login">Giriş yap</Link></section>;
+  if (!session.user) return <section className="readable-page"><h1>Mesajlarım</h1><p>Yazışmak için giriş yap.</p><Link className="button" href="/login">Giriş yap</Link></section>;
 
   const totalUnread = inbox.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
   const newContacts = inbox.contacts.filter((contact) => !contact.hasConversation);
@@ -354,7 +354,7 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
     {!embedded && <>
       <div className="eyebrow">YOL ARKADAŞLIĞI</div>
       <h1>Mesajlarım.</h1>
-      <p>Hocanla, talebelerinle, arkadaşlarınla ve aynı hocanın talebeleriyle yazışabilir; birlikte bir halka kurabilirsin. Mesajlar yalnızca konuşmadaki kişilere görünür.</p>
+      <p>Mesajları yalnız konuşmadakiler görür.</p>
     </>}
     {error && <div className="form-error" role="alert">{error}</div>}
     {!embedded && <div className="chip-row" role="tablist">
@@ -406,7 +406,7 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
               <small>{timeLabel(message.created_at)}{own && active.kind === 'direct' && message.read_at ? ' · okundu' : ''}</small>
             </div>;
           })}
-          {!thread.length && <p className="muted">Henüz mesaj yok. İlk selamı siz verin.</p>}
+          {!thread.length && <p className="muted">İlk selamı sen ver.</p>}
           <div ref={threadEnd} />
         </div>
         {active.canSend ? <div className="thread-composer">
@@ -414,10 +414,10 @@ export function MessagesPage({ embedded = false, tab: controlledTab, onTabChange
           <button type="button" className="icon-button" aria-label="Dosya ekle" disabled={sending || recording} onClick={() => fileInput.current?.click()}><Paperclip size={18} /></button>
           <button type="button" className="icon-button" aria-label={recording ? 'Kaydı bitir ve gönder' : 'Sesli mesaj kaydet'} disabled={sending} onClick={() => void toggleRecording()}>{recording ? <Square size={18} /> : <Mic size={18} />}</button>
           {recording ? <span className="recording" style={{ flex: 1 }}>Kaydediliyor… bitirmek için kareye dokunun</span>
-            : <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Mesajınızı yazın…" maxLength={10000} rows={1} aria-label="Mesaj" />}
+            : <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Bir şey yaz…" maxLength={10000} rows={1} aria-label="Mesaj" />}
           <button type="button" className="button" aria-label="Gönder" disabled={sending || recording || !draft.trim()} onClick={() => void send()}><Send size={16} /></button>
-        </div> : <div className="thread-composer"><small className="muted">Bu kişiyle artık yazışma izniniz yok; konuşma yalnızca okunabilir.</small></div>}
-      </div> : <div className="thread" style={{ display: 'grid', placeItems: 'center' }}><p className="muted">Okumak için soldan bir konuşma seçin.</p></div>}
+        </div> : <div className="thread-composer"><small className="muted">Bu konuşma artık yalnızca okunabilir.</small></div>}
+      </div> : <div className="thread" style={{ display: 'grid', placeItems: 'center' }}><p className="muted">Bir konuşma seç.</p></div>}
     </div>}
 
     {groupDialog && <GroupDialog
@@ -509,10 +509,10 @@ function FriendsPanel({ onMessage, isOnline }: { onMessage: (id: string) => void
         <span><strong>{person.name}</strong>{isOnline(person.id) && <span className="online-dot" role="img" aria-label="çevrim içi" />}{person.username && <small className="muted"> @{person.username}</small>}</span>
         <span className="row" style={{ gap: 6 }}>
           <button className="button secondary small" onClick={() => onMessage(person.id)}><Send size={13} />Mesaj</button>
-          <button className="button secondary small danger" aria-label={`${person.name} arkadaşlıktan çıkar`} onClick={async () => { if (await confirm({ title: 'Arkadaşlıktan çıkar', message: `${person.name} arkadaş listenden çıkarılacak. Aranızdaki konuşma yalnızca okunabilir kalır (aynı hocanın talebesiyseniz yazışmaya devam edebilirsiniz).`, confirmLabel: 'Çıkar', danger: true })) void act({ action: 'remove', user_id: person.id }, 'Arkadaşlıktan çıkarıldı.'); }}><UserMinus size={13} /></button>
+          <button className="button secondary small danger" aria-label={`${person.name} arkadaşlıktan çıkar`} onClick={async () => { if (await confirm({ title: 'Arkadaşlıktan çıkar', message: `${person.name} arkadaş listenden çıkarılacak. Aranızdaki konuşma yalnızca okunabilir kalır (aynı hocanın talebesiyseniz yazışma sürer).`, confirmLabel: 'Çıkar', danger: true })) void act({ action: 'remove', user_id: person.id }, 'Arkadaşlıktan çıkarıldı.'); }}><UserMinus size={13} /></button>
         </span>
       </div>)}
-      {!data.friends.length && <p className="muted">Henüz arkadaşın yok. Yukarıdan arayıp istek gönderebilirsin.</p>}
+      {!data.friends.length && <p className="muted">Henüz arkadaşın yok.</p>}
       {data.outgoing.length > 0 && <>
         <h3 style={{ fontSize: 18, marginTop: 16 }}>Bekleyen isteklerim</h3>
         {data.outgoing.map((person) => <div className="row spread friend-row" key={person.request_id}>
@@ -540,7 +540,7 @@ export function NotificationsPage() {
     window.dispatchEvent(new Event('ahde:notifications-changed'));
     await load();
   }
-  if (!session.user) return <section className="readable-page"><h1>Bildirimlerin.</h1><p>Bildirimlerinizi görmek için giriş yapın.</p><Link className="button" href="/login">Giriş yap</Link></section>;
+  if (!session.user) return <section className="readable-page"><h1>Bildirimlerin.</h1><p>Bildirimler için giriş yap.</p><Link className="button" href="/login">Giriş yap</Link></section>;
   const unread = items.filter((item) => !item.read_at);
   return <section className="readable-page">
     <div className="eyebrow">HABERDAR OLMAK</div>
@@ -559,7 +559,7 @@ export function NotificationsPage() {
           <button type="button" className="icon-button" aria-label="Bildirimi sil" onClick={() => void update('DELETE', { ids: [item.id] })}><Trash2 size={14} /></button>
         </div>;
       })}
-      {loaded && !items.length && <div className="empty-state">Şimdilik yeni bir bildiriminiz yok.</div>}
+      {loaded && !items.length && <div className="empty-state">Yeni bir şey yok.</div>}
     </div>
   </section>;
 }

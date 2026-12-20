@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const input = parsed.data;
   if (input.action === 'subscribe') {
     if (!pushConfigured()) return apiError('Telefon bildirimleri sunucuda henüz etkin değil.', 503);

@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     client && user ? client.rpc('is_mektep_reviewer') : Promise.resolve({ data: false, error: null }),
     client && user ? client.from('mektep_progress').select('lesson_slug,read_at,assessed_at,practiced_at').eq('user_id', user.id) : Promise.resolve({ data: [], error: null }),
   ]);
-  if (reviewsResult.error && !isMissingSchemaError(reviewsResult.error)) return apiError('Mektep yüklenemedi.', 503);
+  if (reviewsResult.error && !isMissingSchemaError(reviewsResult.error)) return apiError('Meclis yüklenemedi.', 503);
   const schemaReady = !reviewsResult.error;
   const reviews = new Map(((reviewsResult.data ?? []) as Review[]).map((review) => [review.lesson_slug, review]));
   const reviewer = Boolean(reviewerResult.data);
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     if (!lesson) return apiError('Ders bulunamadı.', 404);
     const review = reviews.get(lesson.slug);
     const state = stateOf(lesson, review);
-    if (state !== 'published' && !reviewer) return apiError('Bu ders henüz incelemede; onaylandığında burada açılacak.', 403);
+    if (state !== 'published' && !reviewer) return apiError('Bu ders henüz incelemede.', 403);
     const [answers, reviewerProfile] = await Promise.all([
       client && user ? client.from('mektep_answers').select('question_key,body,updated_at').eq('user_id', user.id).eq('lesson_slug', lesson.slug) : Promise.resolve({ data: [] }),
       client && user && review?.reviewed_by ? client.rpc('public_profiles', { _ids: [review.reviewed_by] }) : Promise.resolve({ data: [] }),
@@ -110,14 +110,14 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const input = parsed.data;
   const lesson = loadCurriculum().lessons.find((item) => item.slug === input.slug);
   if (!lesson) return apiError('Ders bulunamadı.', 404);
 
   if (input.action === 'review') {
     // Approvals are bound to the exact text the reviewer read.
-    if (input.hash !== lesson.hash) return apiError('Ders metni siz okurken güncellenmiş. Sayfayı yenileyip yeni metni inceleyin.', 409);
+    if (input.hash !== lesson.hash) return apiError('Metin sen okurken güncellendi. Sayfayı yenile.', 409);
     const result = await client.rpc('mektep_review', { _slug: lesson.slug, _hash: lesson.hash, _publish: input.publish, _note: input.note });
     if (result.error) return apiError(result.error.message?.includes('not allowed') ? 'Dersleri yalnızca yöneticiler ve onaylı hocalar yayınlayabilir.' : 'İnceleme kaydedilemedi.', result.error.message?.includes('not allowed') ? 403 : 400);
     return json({ ok: true });
@@ -140,6 +140,6 @@ export async function POST(request: NextRequest) {
   const position = Number(input.key.slice(1));
   if (position < 1 || position > questionCount(lesson, prefix)) return apiError('Soru bulunamadı.', 404);
   const result = await client.rpc('mektep_save_answer', { _slug: lesson.slug, _key: input.key, _body: input.body });
-  if (result.error) return apiError(result.error.message?.includes('too many') ? 'Kayıt sınırına ulaştınız.' : 'Cevap kaydedilemedi.', 400);
+  if (result.error) return apiError(result.error.message?.includes('too many') ? 'Kayıt sınırına ulaştın.' : 'Cevap kaydedilemedi.', 400);
   return json({ ok: true });
 }

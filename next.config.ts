@@ -6,6 +6,10 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Lesson texts are read at runtime; ship them with the standalone server.
   outputFileTracingIncludes: { '/api/mektep': ['./content/mektep/**/*'] },
+  // The reading circle used to live at /mektep; keep old links and notifications working.
+  async redirects() {
+    return [{ source: '/mektep', destination: '/meclis', permanent: true }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

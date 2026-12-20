@@ -13,8 +13,8 @@ type Area = 'today' | 'records' | 'books' | 'lessons';
 const areas: Array<{ id: Area; label: string; hint: string; icon: typeof CalendarDays }> = [
   { id: 'today', label: 'Bugün', hint: 'Vakitler ve görevler', icon: CheckSquare },
   { id: 'records', label: 'Kayıtlarım', hint: 'Hâl ve ibadet', icon: CalendarDays },
-  { id: 'books', label: 'Kitaplığım', hint: 'Okuma ve düşünceler', icon: BookOpen },
-  { id: 'lessons', label: 'Derslerim', hint: 'Görevler ve ilerleme', icon: GraduationCap },
+  { id: 'books', label: 'Kitaplığım', hint: 'Okumalar', icon: BookOpen },
+  { id: 'lessons', label: 'Derslerim', hint: 'Hocanın verdikleri', icon: GraduationCap },
 ];
 
 export function UnifiedJourneyPage() {
@@ -28,23 +28,22 @@ export function UnifiedJourneyPage() {
       <div className="study-room-title">
         <p className="eyebrow">Çalışma odası</p>
         <h1>{firstName ? <>Hoş geldin, <em>{firstName}.</em></> : 'Yolculuğum'}</h1>
-        <p>Bugünün işleri, okumaların ve gönlünden geçenler aynı masada. Buradaki her şey yalnızca sana açıktır.</p>
       </div>
       {session.user && <dl className="study-room-ledger">
         <div><dt>Bugün</dt><dd>{today}</dd></div>
-        <div><dt>Hocam</dt><dd>{session.user ? data.connection?.active ? <Link href="/teacher">Bağlı · panele git</Link> : <Link href="/teacher">Henüz bağlı değil</Link> : '—'}</dd></div>
-        <div><dt>Mektep</dt><dd><Link href="/mektep">Derslere devam et</Link></dd></div>
+        <div><dt>Hocam</dt><dd>{session.user ? data.connection?.active ? <Link href="/teacher">Bağlı</Link> : <Link href="/teacher">Bir hoca bul</Link> : '—'}</dd></div>
+        <div><dt>Meclis</dt><dd><Link href="/meclis">Okumaya dön</Link></dd></div>
       </dl>}
     </header>
     {!session.user ? <section className="study-room-guest">
-      <p>Çalışma odası, giriş yaptığında açılan kişisel alanındır. İçinde dört bölüm var:</p>
+      <p>Yalnız sana ait bir oda.</p>
       <ul>{areas.map(({ id, label, hint, icon: Icon }) => <li key={id}><Icon size={18} /><strong>{label}</strong><span>{hint}</span></li>)}</ul>
       <div className="first-steps-actions"><Link href="/register" className="button">Hesap aç</Link><Link href="/login" className="text-link">Hesabım var, giriş yap</Link></div>
     </section> : <>
     <nav className="unified-journey-tabs" aria-label="Yolculuğum bölümleri">{areas.map(({ id, label, hint, icon: Icon }) => <button type="button" key={id} className={area === id ? 'active' : ''} onClick={() => setArea(id)}><Icon size={18} /><span><strong>{label}</strong><small>{hint}</small></span></button>)}</nav>
     <div className="unified-journey-content">
       {area === 'today' && <RoutinesPage />}
-      {area === 'records' && (dataError ? <section className="card unified-access-note"><h2>Kayıtların yüklenemedi</h2><p>{dataError}</p><button type="button" className="button" onClick={() => void refresh()}>Yeniden dene</button></section> : canShowRecords ? <JourneySection data={data} mutateAction={mutate} /> : <section className="card unified-access-note"><h2>Kayıtların için güvenli başlangıç</h2><p>Hâl ve ibadet kayıtları, hesabın ve kişisel alanın hazır olduğunda burada görünür.</p></section>)}
+      {area === 'records' && (dataError ? <section className="card unified-access-note"><h2>Kayıtların yüklenemedi</h2><p>{dataError}</p><button type="button" className="button" onClick={() => void refresh()}>Yeniden dene</button></section> : canShowRecords ? <JourneySection data={data} mutateAction={mutate} /> : <section className="card unified-access-note"><h2>Defterin henüz kapalı</h2><p>Bir hocaya bağlandığında açılır. <Link href="/teacher" className="text-link">Hocam</Link></p></section>)}
       {area === 'books' && <StudySection mode="books" />}
       {area === 'lessons' && <StudySection mode="lessons" />}
     </div>

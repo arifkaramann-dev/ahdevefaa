@@ -80,6 +80,6 @@ export async function POST(request: NextRequest) {
     if (!response.ok) return apiError(`Render yayını başlatamadı (${response.status}).`, 502);
     return json({ ok: true });
   } catch {
-    return apiError('Render’a ulaşılamadı. Biraz sonra tekrar deneyin.', 502);
+    return apiError('Render’a ulaşılamadı. Biraz sonra tekrar dene.', 502);
   }
 }

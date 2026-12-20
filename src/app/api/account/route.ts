@@ -19,7 +19,7 @@ export async function DELETE(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user?.email) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user?.email) return apiError('Önce giriş yap.', 401);
   const reauth = await client.auth.signInWithPassword({ email: user.email, password: parsed.data.password });
   if (reauth.error || reauth.data.user?.id !== user.id) return apiError('Şifre doğrulanamadı.', 401);
   // Storage objects cannot be removed with SQL, so clear the user's folders
@@ -34,5 +34,5 @@ export async function DELETE(request: NextRequest) {
     return apiError('Güvenli hesap silme işlemi veritabanında yapılandırılmamış veya tamamlanamadı. Hesap silinmedi.', 503);
   }
   await client.auth.signOut().catch(() => undefined);
-  return json({ message: 'Hesabınız ve ilişkili verileriniz silindi.' });
+  return json({ message: 'Hesabın ve verilerin silindi.' });
 }

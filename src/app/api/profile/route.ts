@@ -26,7 +26,7 @@ export async function PATCH(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const result = await client.from('profiles').update({ ...parsed.data, updated_at: new Date().toISOString() }).eq('id', user.id)
     .select('id,full_name,username,bio,avatar_path,notification_preferences').single();
   if (result.error) {

@@ -15,7 +15,7 @@ async function session() {
   const client = await createSupabaseServerClient();
   if (!client) return { error: apiError('Supabase bağlantısı yapılandırılmamış.', 503) } as const;
   const user = await verifiedUser(client);
-  if (!user) return { error: apiError('Oturum açmanız gerekiyor.', 401) } as const;
+  if (!user) return { error: apiError('Önce giriş yap.', 401) } as const;
   return { client, user } as const;
 }
 

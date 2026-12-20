@@ -16,7 +16,7 @@ async function session() {
   const client = await createSupabaseServerClient();
   if (!client) return { error: apiError('Supabase bağlantısı yapılandırılmamış.', 503) } as const;
   const user = await verifiedUser(client);
-  if (!user) return { error: apiError('Oturum açmanız gerekiyor.', 401) } as const;
+  if (!user) return { error: apiError('Önce giriş yap.', 401) } as const;
   return { client, user } as const;
 }
 
@@ -50,6 +50,6 @@ export async function POST(request: NextRequest) {
   const result = parsed.data.action === 'ping'
     ? await client.rpc('touch_presence')
     : await client.rpc('set_presence_visibility', { _show: parsed.data.show });
-  if (result.error) return apiError('Durumunuz güncellenemedi.', 503);
+  if (result.error) return apiError('Durumun güncellenemedi.', 503);
   return json({ ok: true });
 }

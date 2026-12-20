@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
   if (limited) return limited;
   const { client, user } = await auth();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const start = request.nextUrl.searchParams.get('start');
   const end = request.nextUrl.searchParams.get('end');
   let logs = client.from('routine_logs').select('id,user_id,routine_id,date,completed,note').eq('user_id', user.id).order('date', { ascending: false }).limit(1200);
@@ -72,9 +72,9 @@ export async function GET(request: NextRequest) {
     client.from('daily_plan_reviews').select('id,user_id,date,week_start,week_end,worked,friction,next_adjustment,created_at,updated_at').eq('user_id', user.id).order('week_start', { ascending: false }).limit(60),
   ]);
   if (routines.error || routineLogs.error || dailyPlans.error || prayers.error || starts.error || reviews.error) {
-    if (routinesSchemaError(routines.error) || routinesSchemaError(routineLogs.error)) return apiError('Rutin modülü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.', 503);
-    if (dailyPlans.error && (dailyPlans.error.code === 'PGRST205' || dailyPlans.error.code === '42P01')) return apiError('Destek programı henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.', 503);
-    if (starts.error?.code === 'PGRST205' || reviews.error?.code === 'PGRST205') return apiError('Uyarlanabilir destek bölümü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.', 503);
+    if (routinesSchemaError(routines.error) || routinesSchemaError(routineLogs.error)) return apiError('Rutin modülü henüz kurulmamış. Birazdan tekrar dene.', 503);
+    if (dailyPlans.error && (dailyPlans.error.code === 'PGRST205' || dailyPlans.error.code === '42P01')) return apiError('Destek programı henüz kurulmamış. Birazdan tekrar dene.', 503);
+    if (starts.error?.code === 'PGRST205' || reviews.error?.code === 'PGRST205') return apiError('Uyarlanabilir destek bölümü henüz kurulmamış. Birazdan tekrar dene.', 503);
     return apiError('Rutinler yüklenemedi.', 503);
   }
   return json({ routines: routines.data ?? [], logs: routineLogs.data ?? [], dailyPlans: dailyPlans.data ?? [], prayers: prayers.data ?? [], starts: starts.data ?? [], reviews: reviews.data ?? [] });
@@ -89,12 +89,12 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return apiError('Rutin işlemi veya alanları geçersiz.', 400);
   const { client, user } = await auth();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
 
   if (parsed.data.action === 'start_day') {
     const { action: _action, ...data } = parsed.data;
     const result = await client.from('daily_plans').upsert({ ...data, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id,date' }).select().single();
-    if (result.error) return apiError(result.error.code === 'PGRST205' || result.error.code === '42P01' ? 'Destek programı henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.' : 'Günün planı başlatılamadı.', 503);
+    if (result.error) return apiError(result.error.code === 'PGRST205' || result.error.code === '42P01' ? 'Destek programı henüz kurulmamış. Birazdan tekrar dene.' : 'Günün planı başlatılamadı.', 503);
     return json({ dailyPlan: result.data });
   }
   if (parsed.data.action === 'prayer') {
@@ -108,27 +108,27 @@ export async function POST(request: NextRequest) {
   if (parsed.data.action === 'start') {
     const { action: _action, ...data } = parsed.data;
     const routine = await client.from('routines').select('id').eq('id', data.routine_id).eq('user_id', user.id).maybeSingle();
-    if (routine.error || !routine.data) return apiError('Bu rutin size ait değil.', 403);
+    if (routine.error || !routine.data) return apiError('Bu rutin senin değil.', 403);
     const result = await client.from('routine_starts').insert({ ...data, user_id: user.id }).select().single();
-    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.' : 'Başlama kaydı saklanamadı.', 503);
+    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Birazdan tekrar dene.' : 'Başlama kaydı saklanamadı.', 503);
     return json({ start: result.data }, 201);
   }
   if (parsed.data.action === 'review') {
     const { action: _action, ...data } = parsed.data;
     if (data.week_end < data.week_start || addDays(data.week_start, 6) !== data.week_end) return apiError('Hafta aralığı geçersiz.', 400);
     const result = await client.from('daily_plan_reviews').upsert({ ...data, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id,week_start' }).select().single();
-    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.' : 'Değerlendirme saklanamadı.', 503);
+    if (result.error) return apiError(result.error.code === 'PGRST205' ? 'Uyarlanabilir destek bölümü henüz kurulmamış. Birazdan tekrar dene.' : 'Değerlendirme saklanamadı.', 503);
     return json({ review: result.data });
   }
   if (parsed.data.action === 'create') {
     const { action: _action, ...data } = parsed.data;
     const result = await client.from('routines').insert({ ...data, user_id: user.id }).select().single();
-    if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.' : 'Rutin oluşturulamadı.', 503);
+    if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Birazdan tekrar dene.' : 'Rutin oluşturulamadı.', 503);
     return json({ routine: result.data }, 201);
   }
   if (parsed.data.action === 'delete') {
     const result = await client.from('routines').update({ is_archived: true, updated_at: new Date().toISOString() }).eq('id', parsed.data.id).eq('user_id', user.id).select('id').maybeSingle();
-    if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.' : 'Rutin arşivlenemedi.', 503);
+    if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Birazdan tekrar dene.' : 'Rutin arşivlenemedi.', 503);
     if (!result.data) return apiError('Rutin bulunamadı.', 404);
     return json({ ok: true });
   }
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
   const result = data.completed
     ? await client.from('routine_logs').upsert({ user_id: user.id, routine_id: data.routine_id, date: data.date, completed: true, note: data.note, updated_at: new Date().toISOString() }, { onConflict: 'user_id,routine_id,date' }).select().single()
     : await client.from('routine_logs').delete().eq('user_id', user.id).eq('routine_id', data.routine_id).eq('date', data.date).select('id').maybeSingle();
-  if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.' : 'Tamamlanma kaydı saklanamadı.', 503);
+  if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Birazdan tekrar dene.' : 'Tamamlanma kaydı saklanamadı.', 503);
   return json({ ok: true, log: data.completed ? result.data : null });
 }
 
@@ -149,14 +149,14 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) return apiError('Rutin güncelleme alanları geçersiz.', 400);
   const { client, user } = await auth();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const { action: _action, id, ...parsedData } = parsed.data;
   // zod fills defaults for absent keys; only persist fields the client sent.
   const sentKeys = new Set(Object.keys(body.body as Record<string, unknown>));
   const data = Object.fromEntries(Object.entries(parsedData).filter(([key]) => sentKeys.has(key)));
   if (!Object.keys(data).length) return apiError('Güncellenecek alan yok.', 400);
   const result = await client.from('routines').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id).select().maybeSingle();
-  if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Veritabanı migration otomasyonunun tamamlanmasını bekleyin.' : 'Rutin güncellenemedi.', 503);
+  if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Birazdan tekrar dene.' : 'Rutin güncellenemedi.', 503);
   if (!result.data) return apiError('Rutin bulunamadı.', 404);
   return json({ routine: result.data });
 }

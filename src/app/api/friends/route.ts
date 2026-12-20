@@ -22,7 +22,7 @@ async function session() {
   const client = await createSupabaseServerClient();
   if (!client) return { error: apiError('Supabase bağlantısı yapılandırılmamış.', 503) } as const;
   const user = await verifiedUser(client);
-  if (!user) return { error: apiError('Oturum açmanız gerekiyor.', 401) } as const;
+  if (!user) return { error: apiError('Önce giriş yap.', 401) } as const;
   return { client, user } as const;
 }
 
@@ -77,8 +77,8 @@ export async function POST(request: NextRequest) {
       : await client.rpc('remove_friend', { _other: input.user_id });
   if (result.error) {
     const text = result.error.message ?? '';
-    if (text.includes('blocked')) return apiError('Bu kişiyle aranızda engel olduğu için istek gönderilemez.', 403);
-    if (text.includes('too many pending')) return apiError('Çok fazla bekleyen isteğiniz var. Önce bazılarının yanıtlanmasını bekleyin.', 429);
+    if (text.includes('blocked')) return apiError('Bu kişiye istek gönderilemiyor.', 403);
+    if (text.includes('too many pending')) return apiError('Bekleyen isteğin çok. Biraz bekle.', 429);
     if (text.includes('not found')) return apiError('İstek veya kişi bulunamadı.', 404);
     return apiError('Arkadaşlık işlemi tamamlanamadı.', 400);
   }

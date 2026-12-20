@@ -12,7 +12,7 @@ const sans = Instrument_Sans({ subsets: ['latin', 'latin-ext'], variable: '--fon
 
 export const metadata: Metadata = {
   title: { default: 'Ahde Vefa — Dijital Dergâh', template: '%s | Ahde Vefa' },
-  description: 'Yanlışlıktan değil, yalnızlıktan. Manevî yolculuğunuzu mahremiyetle sürdürdüğünüz, gönülden gönüle bir dijital dergâh.',
+  description: 'Yanlışlıktan değil, yalnızlıktan. Birlikte öğrenmek için buluşulan bir dijital dergâh.',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/mark.svg', apple: '/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'Ahde Vefa', statusBarStyle: 'default' },

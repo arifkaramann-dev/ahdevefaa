@@ -59,7 +59,7 @@ export function PersonalDialog({
   );
 }
 
-export function EmptyState({ title, children, icon = <BookOpen size={20} aria-hidden="true" /> }: { title: string; children: ReactNode; icon?: ReactNode }) {
+export function EmptyState({ title, children, icon = <BookOpen size={20} aria-hidden="true" /> }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return <div className="personal-empty"><span className="personal-empty-icon">{icon}</span><div><h3>{title}</h3><div className="personal-empty-copy">{children}</div></div></div>;
 }
 
@@ -95,8 +95,8 @@ export function PrivacyPermissionToggle({
   const toggle = async () => {
     if (!relationActive || pending) return;
     const message = activePermission
-      ? `Hocanızın ${label} bölümüne verdiğiniz erişimi kaldırmak istiyor musunuz?`
-      : `${label} bölümündeki mevcut ve gelecekteki kayıtlarınız seçili hocanızla paylaşılacak. Bu izni istediğiniz zaman geri alabilirsiniz. Devam edilsin mi?`;
+      ? `Hocanın ${label} erişimi kaldırılsın mı?`
+      : `${label} defterin hocanla paylaşılacak — şimdikiler de, sonrakiler de. İstediğin an geri alabilirsin.`;
     if (!await confirmDialog(message)) return;
     setPending(true);
     try {
@@ -109,8 +109,8 @@ export function PrivacyPermissionToggle({
     <aside className="personal-privacy-card" aria-label={`${label} paylaşım ayarları`}>
       <span className="personal-privacy-icon"><LockKeyhole size={18} aria-hidden="true" /></span>
       <div className="personal-privacy-copy">
-        <strong>{activePermission ? `${label} paylaşımı açık` : 'Bu bölüm yalnızca size ait'}</strong>
-        <p>{activePermission ? 'Bu bölümdeki kayıtlarınız, gelecekte ekleyecekleriniz dâhil, seçili hocanızla paylaşılır.' : 'Paylaşım isteğe bağlıdır; tüm kayıtlar varsayılan olarak size özeldir.'}</p>
+        <strong>{activePermission ? `${label} paylaşımı açık` : 'Yalnız sen görüyorsun'}</strong>
+        <p>{activePermission ? 'Bu defter hocanla paylaşılıyor.' : 'Sen açmadıkça kimse görmez.'}</p>
         {!relationActive && <p className="personal-muted">Aktif bir hoca bağlantısı bulunmadığı için paylaşım şu an kapalı.</p>}
       </div>
       <button type="button" className={`button ${activePermission ? 'secondary' : 'ghost'}`} disabled={!relationActive || pending} onClick={() => void toggle()}>

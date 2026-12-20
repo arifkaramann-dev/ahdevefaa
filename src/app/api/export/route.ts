@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const owned = (table: string, column = 'user_id') => client.from(table).select('*').eq(column, user.id);
   const results = await Promise.all([
     client.from('profiles').select('id,full_name,username,bio,avatar_path,notification_preferences,created_at,updated_at').eq('id', user.id).maybeSingle(),

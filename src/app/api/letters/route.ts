@@ -27,7 +27,7 @@ async function session() {
   const client = await createSupabaseServerClient();
   if (!client) return { error: apiError('Supabase bağlantısı yapılandırılmamış.', 503) } as const;
   const user = await verifiedUser(client);
-  if (!user) return { error: apiError('Oturum açmanız gerekiyor.', 401) } as const;
+  if (!user) return { error: apiError('Önce giriş yap.', 401) } as const;
   return { client, user } as const;
 }
 
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     status: data.send ? 'sent' : 'draft',
   }).select('id').single();
   if (result.error) {
-    return apiError(result.error.code === '42501' ? 'Bu kişiye mektup gönderemezsiniz; yalnızca kendinize veya aktif hoca/talebe bağlantınıza yazabilirsiniz.' : 'Mektup kaydedilemedi.', result.error.code === '42501' ? 403 : 400);
+    return apiError(result.error.code === '42501' ? 'Bu kişiye mektup yazamazsın; kendine ya da hocana/talebene yazabilirsin.' : 'Mektup kaydedilemedi.', result.error.code === '42501' ? 403 : 400);
   }
   return json({ letter: result.data }, 201);
 }

@@ -81,9 +81,9 @@ const actionSchema = z.discriminatedUnion('action', [
 
 function schemaMessage(error: { code?: string; message?: string } | null | undefined, fallback: string) {
   if (!error) return fallback;
-  if (error.code === '42501') return 'Bu işlem için yetkiniz bulunmuyor. Hoca bağlantınızı kontrol edin.';
-  if (error.code === 'PGRST205' || error.code === '42P01') return 'Hoca modülü henüz kurulmamış. Supabase migration dosyalarını sırayla uygulayın.';
-  if (error.code === 'PGRST204' || error.code === '42703') return 'Yeni görev alanları veritabanında hazır değil. GitHub migration otomasyonunun tamamlanmasını bekleyin.';
+  if (error.code === '42501') return 'Bunun için yetkin yok.';
+  if (error.code === 'PGRST205' || error.code === '42P01') return 'Hoca bölümü birazdan hazır.';
+  if (error.code === 'PGRST204' || error.code === '42703') return 'Birazdan tekrar dene.';
   if (error.code === '23514') return 'Girilen tarih veya hedef değerleri geçersiz.';
   return fallback;
 }
@@ -94,7 +94,7 @@ export async function GET() {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const [teachers, applications, incomingApplications, students, teacherProfile, teacherRequest, myConnection] = await Promise.all([
     client.from('teachers').select('id,display_name,bio').eq('approved', true),
     client.from('teacher_applications').select('id,teacher_id,status,message,created_at').eq('student_id', user.id).order('created_at', { ascending: false }),
@@ -174,14 +174,14 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const input = parsed.data;
 
   switch (input.action) {
     case 'apply_as_teacher': {
       const result = await client.rpc('apply_as_teacher', { _bio: input.bio });
       if (result.error) {
-        const message = result.error.message?.includes('already teacher') ? 'Zaten onaylı bir hocasınız.' : schemaMessage(result.error, 'Hoca başvurusu gönderilemedi.');
+        const message = result.error.message?.includes('already teacher') ? 'Zaten onaylı bir hocasın.' : schemaMessage(result.error, 'Hoca başvurusu gönderilemedi.');
         return apiError(message, result.error.code === 'PGRST202' ? 503 : 400);
       }
       return json({ teacherRequest: result.data }, 201);
@@ -190,8 +190,8 @@ export async function POST(request: NextRequest) {
       const result = await client.rpc('apply_teacher', { _teacher_id: input.teacher_id, _message: input.message });
       if (result.error) {
         const text = result.error.message ?? '';
-        const message = text.includes('pending application') ? 'Bu hocaya zaten bekleyen bir başvurunuz var.'
-          : text.includes('active teacher connection') ? 'Zaten aktif bir hoca bağlantınız var.'
+        const message = text.includes('pending application') ? 'Bu hocaya bekleyen bir başvurun var.'
+          : text.includes('active teacher connection') ? 'Zaten bir hocaya bağlısın.'
             : schemaMessage(result.error, 'Başvuru gönderilemedi.');
         return apiError(message, 400);
       }
@@ -239,7 +239,7 @@ export async function POST(request: NextRequest) {
       const teacher = await client.from('teachers').select('id').eq('id', user.id).eq('approved', true).maybeSingle();
       if (teacher.error || !teacher.data) return apiError('Onaylı hoca yetkisi gerekiyor.', 403);
       const connection = await client.from('teacher_students').select('id').eq('teacher_id', user.id).eq('student_id', data.student_id).eq('active', true).maybeSingle();
-      if (connection.error || !connection.data) return apiError('Bu talebe ile aktif bir bağlantınız yok.', 403);
+      if (connection.error || !connection.data) return apiError('Bu talebeyle bağlantın yok.', 403);
       // The student notification is created by a database trigger.
       const result = await client.from('assignments').insert({ ...data, teacher_id: user.id }).select().single();
       if (result.error) return apiError(schemaMessage(result.error, 'Vazife oluşturulamadı.'), result.error.code === '42501' ? 403 : 400);
@@ -251,7 +251,7 @@ export async function POST(request: NextRequest) {
       if (!Object.keys(changes).length) return apiError('Güncellenecek alan yok.', 400);
       const result = await client.from('assignments').update({ ...changes, updated_at: new Date().toISOString() }).eq('id', id).eq('teacher_id', user.id).select().maybeSingle();
       if (result.error) return apiError(schemaMessage(result.error, 'Vazife güncellenemedi.'), 400);
-      if (!result.data) return apiError('Vazife bulunamadı veya bu talebe ile bağlantınız sona ermiş.', 404);
+      if (!result.data) return apiError('Vazife bulunamadı.', 404);
       return json({ assignment: result.data });
     }
     case 'delete_assignment': {

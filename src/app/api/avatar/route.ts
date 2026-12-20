@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   let form: FormData;
   try { form = await request.formData(); } catch { return apiError('Dosya formu okunamadı.', 400); }
   const file = form.get('file');
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const profile = await client.from('profiles').select('avatar_path').eq('id', user.id).maybeSingle();
   if (profile.error) return apiError('Profil görseli alınamadı.', 503);
   const path = profile.data?.avatar_path;

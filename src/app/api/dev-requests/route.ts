@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
       }
     }
   } catch (error) {
-    if (error instanceof GitHubError && error.status === 405) return apiError('Değişiklik şu anda birleştirilemiyor (çakışma veya bekleyen kontroller). Biraz sonra tekrar deneyin.', 409);
+    if (error instanceof GitHubError && error.status === 405) return apiError('Değişiklik şu anda birleştirilemiyor (çakışma veya bekleyen kontroller). Biraz sonra tekrar dene.', 409);
     return apiError(error instanceof GitHubError ? error.message : 'GitHub işlemi tamamlanamadı.', 502);
   }
 }

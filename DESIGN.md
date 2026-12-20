@@ -76,7 +76,14 @@ Mobil: tek sütun, 20 px kenar, hâşiye başlığın üstüne iner.
 - Odak halkası her zaman görünür (altın, 3 px).
 - Yükleniyor: ince cetvel üzerinde akan çizgi; iskelet kutu yığını yok.
 
-## 8. Değişmez kurallar
+## 8. Ses
+
+- **Sen** diye konuşur, az konuşur. Bir yol arkadaşı gibi; rehber kitapçığı gibi değil.
+- Başlık ve düğme işi anlatır; altına açıklama cümlesi eklenmez. Boş durumlar tek satırdır ("İlk selamı sen ver.").
+- Derinlik uzunluktan değil, isabetten gelir: "Bir satırı tek başına okursun. Birlikte okuyunca, o satır seni okumaya başlar."
+- Kürsü yok, halka var: "öğretmek, ders vermek" değil "birlikte okumak". Dersler bölümü **Okuma Meclisi**, onun bölümleri **kapı**dır.
+
+## 9. Değişmez kurallar
 
 Puan, rozet, sıralama yok. Özel defterler yalnızca sahibine açık. Mevcut işlevler, adresler ve
 yetkiler korunur; tasarım değişikliği iş mantığına dokunmaz.

@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
     }
     if (!schemaReady) errorMessage = 'Supabase bağlantısı var ancak gerekli veritabanı şeması hazır değil. Migration durumunu kontrol edin.';
   } catch {
-    errorMessage = 'Supabase oturumu şu anda doğrulanamadı. Lütfen daha sonra yeniden deneyin.';
+    errorMessage = 'Oturum şu an doğrulanamadı. Biraz sonra tekrar dene.';
   }
   return json({ configured: true, user, profile, role, schemaReady, ...(errorMessage ? { error: errorMessage } : {}) });
 }

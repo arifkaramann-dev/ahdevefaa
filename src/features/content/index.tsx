@@ -103,7 +103,7 @@ export function ContentPage({ section }: { section: Section }) {
         </div>
         <div className="field"><label htmlFor="event-location">Yer veya bağlantı</label><input id="event-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={300} /></div>
       </>}
-      <label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /><span>Hemen yayımla (işaretlemezseniz yalnızca siz görürsünüz)</span></label>
+      <label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /><span>Hemen yayımla (yoksa yalnız sen görürsün)</span></label>
       <div className="row"><button className="button" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="button secondary" onClick={() => setShowForm(false)}>Vazgeç</button></div>
     </form>}
 
@@ -121,15 +121,15 @@ export function ContentPage({ section }: { section: Section }) {
         </div>}
         {(item.description || item.body) && <p style={{ whiteSpace: 'pre-wrap', marginTop: 10 }}>{item.description || item.body}</p>}
         <div className="row">
-          {section === 'events' && listing.signedIn && <button className={`button small${item.registered ? ' secondary' : ''}`} onClick={() => void act({ action: 'rsvp', event_id: item.id, enabled: !item.registered }, item.registered ? 'Katılımınız geri alındı.' : 'Katılımınız kaydedildi.')}>{item.registered ? 'Katılımı geri al' : 'Katılacağım'}</button>}
-          {section === 'events' && !listing.signedIn && <Link href="/login" className="text-link">Katılmak için giriş yapın</Link>}
+          {section === 'events' && listing.signedIn && <button className={`button small${item.registered ? ' secondary' : ''}`} onClick={() => void act({ action: 'rsvp', event_id: item.id, enabled: !item.registered }, item.registered ? 'Katılımın geri alındı.' : 'Katılımın kaydedildi.')}>{item.registered ? 'Katılımı geri al' : 'Katılacağım'}</button>}
+          {section === 'events' && !listing.signedIn && <Link href="/login" className="text-link">Katılmak için giriş yap</Link>}
           {(item.own || listing.isAdmin) && <>
             <button className="button secondary small" onClick={() => void act({ action: 'publish', kind: section, id: item.id, is_published: !item.is_published }, item.is_published ? 'Yayından kaldırıldı.' : 'Yayımlandı.')}>{item.is_published ? 'Yayından kaldır' : 'Yayımla'}</button>
             <button className="button secondary small danger" onClick={async () => { if (await confirm({ title: 'İçeriği sil', message: `“${item.title}” kalıcı olarak silinecek.`, confirmLabel: 'Sil', danger: true })) void act({ action: 'delete', kind: section, id: item.id }, 'Silindi.'); }}><Trash2 size={13} />Sil</button>
           </>}
         </div>
       </article>)}
-      {loaded && !visible.length && <div className="empty-state">{query ? 'Aramanıza uygun kayıt yok.' : copy.empty}{listing.canPublish && !query ? ' İlkini siz ekleyebilirsiniz.' : ''}</div>}
+      {loaded && !visible.length && <div className="empty-state">{query ? 'Aradığın bulunamadı.' : copy.empty}{listing.canPublish && !query ? ' İlkini sen ekle.' : ''}</div>}
     </div>
   </section>;
 }
@@ -170,7 +170,7 @@ export function LettersPage() {
       setError('');
       await load();
       setTab(send ? (recipient ? 'sent' : 'self') : 'self');
-      notify(!send ? 'Taslak saklandı.' : recipient ? 'Mektubunuz gönderildi.' : deliver ? 'Mektup, belirlediğiniz tarihe kadar mühürlendi.' : 'Mektup kaydedildi.');
+      notify(!send ? 'Taslak saklandı.' : recipient ? 'Mektubun gönderildi.' : deliver ? 'Mektup, o güne kadar mühürlendi.' : 'Mektup kaydedildi.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Mektup kaydedilemedi.');
     } finally {
@@ -185,13 +185,13 @@ export function LettersPage() {
     try { await apiRequest('/api/letters', 'DELETE', { id: letter.id }); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Taslak silinemedi.'); }
   }
 
-  if (!session.user) return <section className="readable-page"><h1>Mektuplarım.</h1><p>Mektup yazmak için giriş yapın.</p><Link className="button" href="/login">Giriş yap</Link></section>;
+  if (!session.user) return <section className="readable-page"><h1>Mektuplarım.</h1><p>Mektup yazmak için giriş yap.</p><Link className="button" href="/login">Giriş yap</Link></section>;
   const shown = letters.filter((letter) => tab === 'archive' ? letter.archived : !letter.archived && (tab === 'inbox' ? letter.direction === 'received' : letter.direction === tab));
   const unreadInbox = letters.filter((letter) => letter.direction === 'received' && !letter.archived).length;
   return <section className="readable-page">
     <div className="eyebrow">İÇE DÖNEN BİR SÖZ</div>
     <h1>Mektuplarım.</h1>
-    <p>Kendine ileri bir tarihte açılacak bir mektup bırakabilir ya da hocana veya talebene yazabilirsin.</p>
+    <p>Kendine, yarına ya da bir dosta.</p>
     {error && <div className="form-error" role="alert">{error}</div>}
     <div className="card">
       <div className="field"><label htmlFor="letter-recipient">Kime</label>
@@ -202,7 +202,7 @@ export function LettersPage() {
       </div>
       <div className="field"><label htmlFor="letter-subject">Konu</label><input id="letter-subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} /></div>
       <div className="field"><label htmlFor="letter-body">Mektup</label><textarea id="letter-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={20000} rows={7} required /></div>
-      <div className="field"><label htmlFor="letter-deliver">{recipient ? 'Teslim tarihi (isteğe bağlı)' : 'Ne zaman açılsın? (isteğe bağlı)'}</label><input id="letter-deliver" type="datetime-local" value={deliver} onChange={(e) => setDeliver(e.target.value)} /><small>{recipient ? 'Boş bırakırsanız hemen teslim edilir.' : 'Tarih verirseniz mektup o güne kadar mühürlü kalır, siz de okuyamazsınız.'}</small></div>
+      <div className="field"><label htmlFor="letter-deliver">{recipient ? 'Teslim tarihi (isteğe bağlı)' : 'Ne zaman açılsın? (isteğe bağlı)'}</label><input id="letter-deliver" type="datetime-local" value={deliver} onChange={(e) => setDeliver(e.target.value)} /><small>{recipient ? 'Boş bırakırsan hemen gider.' : 'Tarih verirsen o güne kadar mühürlü kalır; sen de açamazsın.'}</small></div>
       <div className="row"><button className="button secondary" disabled={busy} onClick={() => void create(false)}>Taslak sakla</button><button className="button" disabled={busy} onClick={() => void create(true)}>{recipient ? 'Gönder' : deliver ? 'Mühürle' : 'Kendime yaz'}</button></div>
     </div>
 
@@ -224,7 +224,7 @@ export function LettersPage() {
           {letter.status === 'draft' && <button className="button secondary small danger" onClick={() => void removeDraft(letter)}><Trash2 size={13} />Taslağı sil</button>}
         </div>
       </article>)}
-      {!shown.length && <div className="empty-state">{tab === 'inbox' ? 'Henüz size yazılmış bir mektup yok.' : tab === 'archive' ? 'Arşiviniz boş.' : tab === 'sent' ? 'Henüz kimseye mektup göndermediniz.' : 'Kendinize henüz bir mektup bırakmadınız.'}</div>}
+      {!shown.length && <div className="empty-state">{tab === 'inbox' ? 'Sana henüz mektup gelmedi.' : tab === 'archive' ? 'Arşivin boş.' : tab === 'sent' ? 'Henüz kimseye yazmadın.' : 'Kendine henüz mektup bırakmadın.'}</div>}
     </div>
   </section>;
 }

@@ -42,14 +42,14 @@ export async function POST(request: NextRequest) {
     });
     if (error) {
       if (error.message.toLowerCase().includes('email rate limit') || error.message.toLowerCase().includes('over_email_send_rate_limit')) {
-        return apiError('Supabase e-posta gönderim limiti doldu. Auth > Email ayarlarında SMTP kullanın veya limit yenilendikten sonra tekrar deneyin.', 429);
+        return apiError('Şu an e-posta gönderemiyoruz. Biraz sonra tekrar dene.', 429);
       }
       if (error.message.toLowerCase().includes('already registered') || error.message.toLowerCase().includes('user already registered')) {
-        return apiError('Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı deneyin.', 409);
+        return apiError('Bu e-postayla bir hesap var. Giriş yapmayı dene.', 409);
       }
-      return apiError('Kayıt tamamlanamadı. E-posta adresini, kullanıcı adını ve şifreyi kontrol edip yeniden deneyin.', 400);
+      return apiError('Kayıt olmadı. Bilgilerini kontrol edip tekrar dene.', 400);
     }
-    return json({ message: 'Kayıt isteğiniz alındı. E-posta doğrulaması gerekiyorsa gelen kutunuzu kontrol edin.' }, 201);
+    return json({ message: 'Hoş geldin. Gelen kutuna bir göz at.' }, 201);
   }
   if (input.action === 'resetPassword') {
     // Omitting redirectTo deliberately delegates to the configured Supabase Auth Site URL.
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
   }
 
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   if (input.action === 'signOut') {
     const { error } = await client.auth.signOut();
     if (error) return apiError('Oturum güvenli biçimde kapatılamadı.', 503);
@@ -67,5 +67,5 @@ export async function POST(request: NextRequest) {
   }
   const { error } = await client.auth.updateUser({ password: input.password });
   if (error) return apiError('Şifre güncellenemedi.', 400);
-  return json({ message: 'Şifreniz güncellendi.' });
+  return json({ message: 'Şifren güncellendi.' });
 }

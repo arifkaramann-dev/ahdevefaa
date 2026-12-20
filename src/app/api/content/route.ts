@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
   const user = await verifiedUser(client);
-  if (!user) return apiError('Oturum açmanız gerekiyor.', 401);
+  if (!user) return apiError('Önce giriş yap.', 401);
   const input = parsed.data;
 
   if (input.action === 'rsvp') {
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
 
   const permissions = await canPublish(client, user.id);
   if (input.kind === 'lessons' ? !permissions.teacher : !(permissions.teacher || permissions.admin)) {
-    return apiError(input.kind === 'lessons' ? 'Sohbet yayınlamak için onaylı hoca olmanız gerekir.' : 'Yayınlama yetkisi gerekiyor.', 403);
+    return apiError(input.kind === 'lessons' ? 'Sohbeti onaylı hocalar yayınlar.' : 'Yayınlama yetkisi gerekiyor.', 403);
   }
   let row: Record<string, unknown>;
   if (input.kind === 'lessons') {
