@@ -20,12 +20,12 @@ export function RulesPage() {
   return <section className="readable-page">
     <MakamHeader room="/rules" />
     <div className="adab-list">
-      <section><h2>Kıyaslamayız.</h2><p>Kimsenin hâlini, ibadetini ve yolunu bir başkasınınkiyle tartmayız. Hüküm vermek bize düşmez.</p></section>
-      <section><h2>Açılanı saklarız.</h2><p>Bir kardeşin sana açtığını başkasına açmayız; sesini, mesajını, kaydını izinsiz yaymayız.</p></section>
-      <section><h2>Dilimizi koruruz.</h2><p>Hakaret, baskı, tehdit ve nefret söylemine burada yer yoktur.</p></section>
-      <section><h2>Kaynağını söyleriz.</h2><p>Bir söz nakledersen sahibini ve kaynağını yaz. Ayet ve hadiste zayıfı sahih, uydurmayı sağlam gibi sunma.</p></section>
-      <section><h2>İradeye saygı duyarız.</h2><p>Hocalık kimsenin iradesini elinden almaz; hekimin ve hukukçunun yerini tutmaz.</p></section>
-      <section><h2>Rahatsız olursan söyle.</h2><p>Bir paylaşımı şikâyet edebilir, bir kişiyi engelleyebilirsin; yöneticiler bakar.</p></section>
+      <section><h2>Selamla gireriz.</h2><p>Bir sohbete de, bir yazışmaya da selamla başlarız; selam, muhabbetin kapısıdır.</p></section>
+      <section><h2>Hüsn-ü zan besleriz.</h2><p>Kardeşimizin sözünü en güzel manasına yorarız. Kimsenin hâlini, ibadetini bir başkasınınkiyle tartmayız.</p></section>
+      <section><h2>Sırrı emanet biliriz.</h2><p>Bir kardeşimizin bize açtığı gönül bize emanettir; izni olmadan kimseye açmayız.</p></section>
+      <section><h2>Sözü yumuşak söyleriz.</h2><p>Söz bir hediyedir. Söylenecekse tatlı dille söyleriz; incitecekse susmayı yeğleriz.</p></section>
+      <section><h2>Kaynağı anarız.</h2><p>Bir söz naklettiğimizde sahibini ve kaynağını da anarız; emin olmadığımızı kesinmiş gibi aktarmayız.</p></section>
+      <section><h2>Gönül kırılırsa haber veririz.</h2><p>Bir söz seni incittiyse paylaşımın yanındaki menüden bildirebilirsin; meseleye şefkatle bakılır.</p></section>
     </div>
   </section>;
 }
