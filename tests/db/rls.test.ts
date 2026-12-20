@@ -161,3 +161,76 @@ describe('ending a connection', () => {
     await denied(T, `select public.apply_as_teacher('tekrar')`);
   });
 });
+
+describe('friendships', () => {
+  let conversation = '';
+  it('requires an accepted request before two members can message', async () => {
+    await denied(X, `select public.create_direct_conversation($1)`, [ADMIN]);
+    const [{ send_friend_request: request }] = await q(X, `select public.send_friend_request($1)`, [ADMIN]);
+    expect(request.status).toBe('pending');
+    expect((await q(ADMIN, `select kind from public.notifications where kind='friend'`))).toHaveLength(1);
+    await denied(X, `select public.respond_friend_request($1, true)`, [request.id]);
+    await q(ADMIN, `select public.respond_friend_request($1, true)`, [request.id]);
+    [{ create_direct_conversation: conversation }] = await q(X, `select public.create_direct_conversation($1)`, [ADMIN]);
+    await q(X, `select public.send_direct_message($1, 'Selamün aleyküm', 'text')`, [conversation]);
+  });
+  it('sends one unread notification per conversation and clears it on read', async () => {
+    await q(X, `select public.send_direct_message($1, 'Nasılsın?', 'text')`, [conversation]);
+    const link = `/messages?c=${conversation}`;
+    expect(await q(ADMIN, `select id from public.notifications where link=$1 and read_at is null`, [link])).toHaveLength(1);
+    await q(ADMIN, `select public.mark_conversation_read($1)`, [conversation]);
+    expect(await q(ADMIN, `select id from public.notifications where link=$1 and read_at is null`, [link])).toHaveLength(0);
+    expect((await q(ADMIN, `select last_read_at from public.conversation_reads where conversation_id=$1`, [conversation]))).toHaveLength(1);
+  });
+  it('refuses requests across a block', async () => {
+    await denied(S, `select public.send_friend_request($1)`, [X]);
+  });
+  it('freezes the conversation when the friendship is removed', async () => {
+    await q(ADMIN, `select public.remove_friend($1)`, [X]);
+    await denied(X, `select public.send_direct_message($1, 'Orada mısın?', 'text')`, [conversation]);
+    expect((await q(X, `select id from public.messages where conversation_id=$1`, [conversation])).length).toBe(2);
+  });
+});
+
+describe('dervishes of the same teacher and circles', () => {
+  const Y = '00000000-0000-0000-0000-0000000000d1';
+  const Z = '00000000-0000-0000-0000-0000000000e1';
+  let circle = '';
+  beforeAll(async () => {
+    for (const [id, u] of [[Y, 'yusuf'], [Z, 'zeynep']]) {
+      await createUser(db, { id, email: `${u}@x.co`, username: u, fullName: u });
+      await q(id, `select public.apply_teacher($1, '')`, [T]);
+    }
+    for (const app of await q(T, `select id from public.teacher_applications where status='pending'`)) {
+      await q(T, `select public.decide_teacher_application($1, true)`, [app.id]);
+    }
+  });
+  it('lets fellow dervishes message without a friendship', async () => {
+    const contacts = await q(Y, `select id, relation from public.my_contacts()`);
+    expect(contacts).toEqual(expect.arrayContaining([{ id: T, relation: 'hoca' }, { id: Z, relation: 'yoldas' }]));
+    const [{ create_direct_conversation: id }] = await q(Y, `select public.create_direct_conversation($1)`, [Z]);
+    await q(Y, `select public.send_direct_message($1, 'Kardeşim selam', 'text')`, [id]);
+  });
+  it('lets a teacher open a circle with dervishes, but not with strangers', async () => {
+    await denied(T, `select public.create_group_conversation('Sabah halkası', array[$1, $2]::uuid[])`, [Y, X]);
+    [{ create_group_conversation: circle }] = await q(T, `select public.create_group_conversation('Sabah halkası', array[$1, $2]::uuid[])`, [Y, Z]);
+    await q(Y, `select public.send_direct_message($1, 'Aleyküm selam', 'text')`, [circle]);
+    expect((await q(Z, `select body from public.messages where conversation_id=$1`, [circle]))[0].body).toBe('Aleyküm selam');
+    expect(await q(X, `select id from public.messages where conversation_id=$1`, [circle])).toHaveLength(0);
+    // Group messages do not set the shared read_at column.
+    await q(Z, `select public.mark_conversation_read($1)`, [circle]);
+    expect((await q(Y, `select read_at from public.messages where conversation_id=$1`, [circle]))[0].read_at).toBeNull();
+  });
+  it('restricts management to the owner and hands ownership over on leave', async () => {
+    await denied(Y, `select public.rename_group($1, 'Benim halkam')`, [circle]);
+    await denied(Y, `select public.remove_group_member($1, $2)`, [circle, Z]);
+    await q(T, `select public.rename_group($1, 'Seher halkası')`, [circle]);
+    await q(T, `select public.leave_group($1)`, [circle]);
+    const owners = await q(Y, `select user_id from public.conversation_members where conversation_id=$1 and member_role='owner'`, [circle]);
+    expect(owners).toHaveLength(1);
+    await q(Y, `select public.leave_group($1)`, [circle]);
+    await q(Z, `select public.leave_group($1)`, [circle]);
+    await db.exec('reset role');
+    expect((await db.query(`select id from public.conversations where id=$1`, [circle])).rows).toHaveLength(0);
+  });
+});

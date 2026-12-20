@@ -524,3 +524,8 @@ input[type=checkbox] { accent-color: var(--forest); width: 16px; height: 16px; }
   .messages-layout.has-active .conversation-list { display: none; }
   .bubble { max-width: 88%; }
 }
+.group-panel { border-bottom: 1px solid #eeefe7; padding: 12px 18px; background: #fbfaf4; }
+.group-panel ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.group-panel li { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 12px; background: #fffdf7; }
+.friend-row { padding: 9px 0; border-bottom: 1px solid #f0f0e8; }
+.friend-row:last-child { border-bottom: 0; }
