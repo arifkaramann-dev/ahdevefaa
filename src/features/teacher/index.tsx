@@ -175,7 +175,7 @@ export function AdminPage() {
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'reports' | 'requests' | 'users'>('reports');
+  const [tab, setTab] = useState<'reports' | 'requests' | 'users' | 'dev'>('reports');
   const [busy, setBusy] = useState(false);
   async function load(search = query) {
     try {
@@ -209,7 +209,9 @@ export function AdminPage() {
       <button type="button" role="tab" className="chip" aria-selected={tab === 'reports'} onClick={() => setTab('reports')}>Şikâyetler ({openReports.length})</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'requests'} onClick={() => setTab('requests')}>Hoca başvuruları ({pendingRequests.length})</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'users'} onClick={() => setTab('users')}>Üyeler</button>
+      <button type="button" role="tab" className="chip" aria-selected={tab === 'dev'} onClick={() => setTab('dev')}>Geliştirme</button>
     </div>
+    {tab === 'dev' && <DevRequestsPanel />}
 
     {tab === 'reports' && <section className="stack">
       {openReports.map((report) => <article className="card" key={report.id}>
@@ -249,4 +251,81 @@ export function AdminPage() {
 function CheckinForm({ studentId, busy, onSave }: { studentId: string; busy: boolean; onSave: (body: Record<string, unknown>) => void }) {
   const [date, setDate] = useState(localDateKey()); const [summary, setSummary] = useState(''); const [nextStep, setNextStep] = useState('');
   return <form className="teacher-checkin-form" onSubmit={(event) => { event.preventDefault(); onSave({ action: 'create_checkin', student_id: studentId, meeting_date: date, summary, next_step: nextStep }); setSummary(''); setNextStep(''); }}><div className="teacher-form-row"><label className="field"><span>Görüşme tarihi</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label><label className="field"><span>Bir sonraki adım</span><input value={nextStep} onChange={(event) => setNextStep(event.target.value)} maxLength={2000} placeholder="Hâl hatır sormak…" /></label></div><label className="field"><span>Görüşme notu</span><textarea value={summary} onChange={(event) => setSummary(event.target.value)} maxLength={5000} rows={3} placeholder="Konuşulanlar ve dikkat edilecek nokta…" required /></label><button className="button secondary" disabled={busy}>Görüşme notunu kaydet</button></form>;
+}
+
+type DevRequest = { number: number; title: string; body: string; status: 'queued' | 'working' | 'awaiting_approval' | 'published' | 'failed' | 'closed'; created_at: string; updated_at: string; url: string; pull: { number: number; url: string } | null; comments: Array<{ body: string; created_at: string; fromAdmin: boolean }> };
+const DEV_STATUS: Record<DevRequest['status'], { label: string; tone: string }> = {
+  queued: { label: 'Sırada', tone: '' },
+  working: { label: 'Claude çalışıyor', tone: 'gold' },
+  awaiting_approval: { label: 'Onay bekliyor', tone: 'gold' },
+  published: { label: 'Yayında', tone: '' },
+  failed: { label: 'Tamamlanamadı', tone: 'alert' },
+  closed: { label: 'Kapatıldı', tone: '' },
+};
+
+function DevRequestsPanel() {
+  const { notify, confirm } = useWorkspace();
+  const [configured, setConfigured] = useState(true);
+  const [requests, setRequests] = useState<DevRequest[]>([]);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [followUps, setFollowUps] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  async function load() {
+    try { const result = await apiRequest('/api/dev-requests', 'GET'); setConfigured(result.configured); setRequests(result.requests ?? []); }
+    catch (error) { notify(error instanceof Error ? error.message : 'İstekler yüklenemedi.'); }
+  }
+  useEffect(() => {
+    void load();
+    // Requests take minutes; refresh while the tab is open.
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 30_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  async function act(payload: Record<string, unknown>, success: string) {
+    setBusy(true);
+    try { await apiRequest('/api/dev-requests', 'POST', payload); notify(success); await load(); return true; }
+    catch (error) { notify(error instanceof Error ? error.message : 'İşlem tamamlanamadı.'); return false; }
+    finally { setBusy(false); }
+  }
+  if (!configured) return <section className="card"><h2>Geliştirme istekleri</h2><p className="muted">Bu bölümün çalışması için sunucuda GitHub bağlantısı (AHDE_GITHUB_TOKEN) tanımlanmalı. Kurulum adımları README dosyasında.</p></section>;
+  return <section className="stack">
+    <form className="card" onSubmit={async (event) => { event.preventDefault(); if (await act({ action: 'create', title, body }, 'İstek Claude\'a iletildi. Birkaç dakika içinde burada durumunu görebilirsiniz.')) { setTitle(''); setBody(''); } }}>
+      <h2 style={{ fontSize: 26 }}>Claude'a geliştirme isteği gönder</h2>
+      <p className="muted">Bir hatayı veya istediğiniz değişikliği açıkça anlatın. Veritabanına dokunmayan değişiklikler testlerden geçerse otomatik yayınlanır; veritabanı değişiklikleri sizin onayınızı bekler. İstekler GitHub deposunda issue olarak saklanır{' '}<strong>— kişisel veri veya şifre yazmayın.</strong></p>
+      <div className="field"><label htmlFor="dev-title">Kısa başlık</label><input id="dev-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required placeholder="Ör. Mektuplar sayfasında tarih yanlış görünüyor" /></div>
+      <div className="field"><label htmlFor="dev-body">Ne olmalı?</label><textarea id="dev-body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={6000} rows={6} required placeholder="Hangi sayfada, ne oluyor, ne olmasını bekliyorsunuz? Örnek verirseniz daha iyi olur." /></div>
+      <button className="button" disabled={busy}>{busy ? 'Gönderiliyor…' : 'İsteği gönder'}</button>
+    </form>
+    {requests.map((item) => <article className="card" key={item.number}>
+      <div className="row spread">
+        <button type="button" className="text-link" style={{ fontSize: 17, fontWeight: 600, textAlign: 'left' }} onClick={() => setOpen(open === item.number ? null : item.number)}>#{item.number} · {item.title}</button>
+        <span className={`tag ${DEV_STATUS[item.status].tone}`}>{DEV_STATUS[item.status].label}</span>
+      </div>
+      <small className="muted">{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.created_at))}</small>
+      {item.status === 'awaiting_approval' && <div className="schema-alert" style={{ marginTop: 10 }}>
+        Bu değişiklik veritabanını da etkiliyor. Onayladığınızda migration canlı veritabanına uygulanır ve yeni sürüm yayınlanır.
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="button small" disabled={busy} onClick={async () => { if (await confirm({ title: 'Onayla ve yayınla', message: `#${item.number} numaralı değişiklik canlıya alınacak ve veritabanı değişikliği uygulanacak. Emin misiniz?`, confirmLabel: 'Onayla ve yayınla' })) void act({ action: 'approve', number: item.number }, 'Onaylandı; yayına alınıyor.'); }}>Onayla ve yayınla</button>
+          {item.pull && <a className="text-link" href={item.pull.url} target="_blank" rel="noreferrer">Değişikliği GitHub'da incele</a>}
+        </div>
+      </div>}
+      {open === item.number && <div style={{ marginTop: 12 }}>
+        <p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p>
+        <div className="stack" style={{ gap: 8 }}>
+          {item.comments.map((comment, index) => <div key={index} className="comment-item"><header><strong>{comment.fromAdmin ? 'Siz' : 'Claude / sistem'}</strong><time>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(comment.created_at))}</time></header><div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{comment.fromAdmin ? comment.body.replace(/^@claude\s*/, '') : comment.body}</div></div>)}
+        </div>
+        {item.status !== 'closed' && <form className="comment-form" onSubmit={async (event) => { event.preventDefault(); const text = followUps[item.number]?.trim(); if (text && await act({ action: 'comment', number: item.number, body: text }, 'Mesajınız Claude\'a iletildi.')) setFollowUps({ ...followUps, [item.number]: '' }); }}>
+          <input value={followUps[item.number] ?? ''} onChange={(event) => setFollowUps({ ...followUps, [item.number]: event.target.value })} placeholder="Claude'a ek açıklama veya düzeltme yaz…" maxLength={4000} aria-label="Ek mesaj" />
+          <button className="button secondary small" disabled={busy}>Gönder</button>
+        </form>}
+        <div className="row" style={{ marginTop: 10 }}>
+          <a className="text-link" href={item.url} target="_blank" rel="noreferrer">GitHub'da aç</a>
+          {item.status !== 'published' && item.status !== 'closed' && <button className="text-link" onClick={async () => { if (await confirm({ title: 'İsteği iptal et', message: 'Bu istek kapatılacak ve bekleyen değişiklik yayınlanmayacak.', confirmLabel: 'İptal et', danger: true })) void act({ action: 'cancel', number: item.number }, 'İstek iptal edildi.'); }}>İsteği iptal et</button>}
+        </div>
+      </div>}
+    </article>)}
+    {!requests.length && <div className="empty-state">Henüz bir geliştirme isteği gönderilmedi.</div>}
+  </section>;
 }

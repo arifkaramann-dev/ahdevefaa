@@ -1,0 +1,158 @@
+name: Claude development requests
+
+# Admins submit requests from the in-app "Geliştirme" tab. The app opens an
+# issue and labels it `gelistirme`; follow-ups are issue comments containing
+# "@claude". Claude commits to a `claude/issue-<n>-*` branch, then the
+# `deliver` job verifies the branch and either publishes it to main (no
+# migrations) or opens a pull request that waits for admin approval.
+#
+# Required repository secrets:
+#   CLAUDE_CODE_OAUTH_TOKEN  — from `claude setup-token` (Claude Pro/Max)
+#   AHDE_BOT_TOKEN           — fine-grained PAT for this repo with Contents,
+#                              Issues and Pull requests read/write. Pushes made
+#                              with it trigger CI, migrations and Render.
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: claude-dev-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    if: >-
+      github.event.issue.pull_request == null &&
+      contains(github.event.issue.labels.*.name, 'gelistirme') &&
+      (
+        (github.event_name == 'issues' && github.event.label.name == 'gelistirme') ||
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Mark as in progress
+        env:
+          GH_TOKEN: ${{ secrets.AHDE_BOT_TOKEN }}
+        run: |
+          gh issue edit ${{ github.event.issue.number }} --repo ${{ github.repository }} --add-label calisiyor
+          gh issue edit ${{ github.event.issue.number }} --repo ${{ github.repository }} --remove-label hata,yayinda,onay-bekliyor || true
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.AHDE_BOT_TOKEN }}
+          label_trigger: gelistirme
+          trigger_phrase: '@claude'
+          branch_prefix: claude/
+          claude_args: |
+            --max-turns 100
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(pnpm typecheck),Bash(pnpm test),Bash(pnpm test *),Bash(pnpm build),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git add *),Bash(git commit *),Bash(git push *),Bash(git checkout *),Bash(git branch *)"
+            --append-system-prompt "Bu istek Ahde Vefa yönetim panelinden geldi. CLAUDE.md kurallarına uy. İşi bitirmeden önce pnpm typecheck, pnpm test ve pnpm build çalıştır. Issue'ya kullanıcıya yönelik kısa Türkçe bir özet yaz."
+
+  deliver:
+    needs: claude
+    if: always() && needs.claude.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.AHDE_BOT_TOKEN }}
+      ISSUE: ${{ github.event.issue.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # The verification step runs generated code; keep the token out of git config.
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Find Claude's branch
+        id: branch
+        run: |
+          git fetch --quiet origin '+refs/heads/claude/*:refs/remotes/origin/claude/*' || true
+          branch=""
+          newest=0
+          for ref in $(git for-each-ref --format='%(refname:short)' "refs/remotes/origin/claude/issue-${ISSUE}-*"); do
+            ts=$(git log -1 --format=%ct "$ref")
+            if [ "$ts" -gt "$newest" ]; then newest=$ts; branch=${ref#origin/}; fi
+          done
+          if [ -z "$branch" ] || git merge-base --is-ancestor "origin/$branch" origin/main; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "name=$branch" >> "$GITHUB_OUTPUT"
+            if git diff --name-only "origin/main...origin/$branch" | grep -q '^supabase/'; then
+              echo "migration=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "migration=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: No code changes
+        if: steps.branch.outputs.found != 'true'
+        run: |
+          gh issue edit "$ISSUE" --repo "$REPO" --remove-label calisiyor || true
+          if [ "${{ needs.claude.result }}" != "success" ]; then
+            gh issue edit "$ISSUE" --repo "$REPO" --add-label hata
+            gh issue comment "$ISSUE" --repo "$REPO" --body "⚠️ Claude bu isteği tamamlayamadı. Ayrıntılar için Actions kaydına bakın; isteği netleştirip yeniden deneyebilirsiniz."
+          fi
+      - name: Verify the branch
+        id: verify
+        if: steps.branch.outputs.found == 'true'
+        run: |
+          git checkout --quiet "origin/${{ steps.branch.outputs.name }}"
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      - name: Publish to main
+        if: steps.branch.outputs.found == 'true' && steps.branch.outputs.migration == 'false' && steps.verify.outcome == 'success'
+        run: |
+          git config user.name "ahde-vefa-bot"
+          git config user.email "ahde-vefa-bot@users.noreply.github.com"
+          git checkout --quiet -B main origin/main
+          git merge --no-ff "origin/${{ steps.branch.outputs.name }}" -m "Geliştirme isteği #${ISSUE}: ${{ steps.branch.outputs.name }}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" main
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" --delete "${{ steps.branch.outputs.name }}" || true
+          gh issue edit "$ISSUE" --repo "$REPO" --remove-label calisiyor --add-label yayinda
+          gh issue comment "$ISSUE" --repo "$REPO" --body "✅ Testler geçti ve değişiklik yayına alındı. Render birkaç dakika içinde yeni sürümü yayınlar."
+          gh issue close "$ISSUE" --repo "$REPO"
+      - name: Open a pull request for approval
+        if: steps.branch.outputs.found == 'true' && steps.branch.outputs.migration == 'true' && steps.verify.outcome == 'success'
+        run: |
+          existing=$(gh pr list --repo "$REPO" --head "${{ steps.branch.outputs.name }}" --json number --jq '.[0].number')
+          if [ -z "$existing" ]; then
+            gh pr create --repo "$REPO" --base main --head "${{ steps.branch.outputs.name }}" \
+              --title "Geliştirme isteği #${ISSUE} (veritabanı değişikliği)" \
+              --body "Closes #${ISSUE}
+
+          Bu değişiklik bir veritabanı migration'ı içerdiği için otomatik yayınlanmadı. Birleştirildiğinde migration canlı veritabanına uygulanır. Yönetim panelindeki **Geliştirme** sekmesinden onaylayabilirsiniz."
+          fi
+          gh issue edit "$ISSUE" --repo "$REPO" --remove-label calisiyor --add-label onay-bekliyor
+          gh issue comment "$ISSUE" --repo "$REPO" --body "🟡 Testler geçti. Değişiklik veritabanını da etkilediği için yönetici onayı bekliyor."
+      - name: Report a failure
+        if: failure() && steps.branch.outputs.found == 'true'
+        run: |
+          gh issue edit "$ISSUE" --repo "$REPO" --remove-label calisiyor --add-label hata || true
+          gh issue comment "$ISSUE" --repo "$REPO" --body "⚠️ Claude'un değişikliği testlerden veya derlemeden geçmedi (ya da main ile çakıştı), bu yüzden yayınlanmadı. Yorumda @claude yazarak düzeltmesini isteyebilirsiniz."

@@ -35,3 +35,24 @@ PWA service worker yalnız statik offline sayfa ve ikonları cache eder. Özel s
 ## Yapı
 
 `src/app` rotaları ve API'leri; `src/components` ortak uygulama çerçevesini; `src/features` kişisel oda, Auth, profil ve bilgi ekranlarını; `src/lib` veri sözleşmesi ve Supabase yardımcılarını içerir. `supabase/migrations` sürümlü veritabanı şemasını, `public` PWA ve marka varlıklarını, `docs` kurulum/güvenlik belgelerini tutar. Rutinlerim; namaz omurgası, günlük enerji/kapasite seçimi, sonraki küçük adım ve şefkatli ritim takibiyle yürütücü işlev destek programı olarak çalışır. Onaylanan kapsam `plan.md`, açık teslim koşulları `TODO.md` dosyasındadır.
+
+## Uygulama içinden geliştirme istekleri (Claude)
+
+Yönetim alanındaki **Geliştirme** sekmesinden yöneticiler Claude'a hata veya değişiklik isteği gönderebilir. Akış:
+
+1. Uygulama isteği GitHub'da `gelistirme` etiketli bir issue olarak açar.
+2. `.github/workflows/claude-dev.yml` içindeki Claude Code Action isteği uygular, `claude/issue-<no>-…` dalına commit'ler ve issue'ya Türkçe özet yazar.
+3. `deliver` adımı dalı typecheck, test ve build ile doğrular.
+   - Migration içermiyorsa değişikliği doğrudan `main`'e alır; Render yeni sürümü yayınlar.
+   - Migration içeriyorsa bir Pull Request açar; yönetici sekmedeki **Onayla ve yayınla** düğmesiyle birleştirir.
+4. Takip mesajları sekmeden yazılır (issue'ya `@claude` yorumu olarak gider).
+
+Kurulum (bir kez):
+
+- **GitHub secret `CLAUDE_CODE_OAUTH_TOKEN`:** Claude Pro/Max hesabıyla kendi bilgisayarınızda `claude setup-token` çalıştırıp çıkan değeri ekleyin.
+- **Fine-grained GitHub token:** Yalnızca bu depo için; *Contents*, *Issues* ve *Pull requests* izinleri okuma/yazma. Aynı token'ı iki yere ekleyin:
+  - GitHub secret `AHDE_BOT_TOKEN` (iş akışı dal/PR/merge işlemleri için),
+  - Render ortam değişkeni `AHDE_GITHUB_TOKEN` (uygulamanın issue açabilmesi için). İsteğe bağlı `AHDE_GITHUB_REPO` (varsayılan `arifkaramann-dev/ahdevefaa`).
+- Render'da **Auto-Deploy** açık olmalı.
+
+Not: Depo herkese açıksa issue'lar, yani istek metinleri de herkese açıktır. İsteklere kişisel veri veya şifre yazılmamalıdır; depoyu özel yapmak önerilir.
