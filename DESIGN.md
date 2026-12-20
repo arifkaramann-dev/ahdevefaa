@@ -80,8 +80,8 @@ Mobil: tek sütun, 20 px kenar, hâşiye başlığın üstüne iner.
 
 - **Sen** diye konuşur, az konuşur. Bir yol arkadaşı gibi; rehber kitapçığı gibi değil.
 - Başlık ve düğme işi anlatır; altına açıklama cümlesi eklenmez. Boş durumlar tek satırdır ("İlk selamı sen ver.").
-- Derinlik uzunluktan değil, isabetten gelir: "Bir satırı tek başına okursun. Birlikte okuyunca, o satır seni okumaya başlar."
-- Kürsü yok, halka var: "öğretmek, ders vermek" değil "birlikte okumak". Dersler bölümü **Okuma Meclisi**, onun bölümleri **kapı**dır.
+- Slogan üretilmez. Söz gerekiyorsa gelenekten, kaynağıyla gelir (ayet, hadis, ehl-i tasavvufun sözü); uydurma vecize yazılmaz.
+- Dersler bölümü **Okuma Meclisi**, onun bölümleri **kapı**dır.
 
 ## 9. Değişmez kurallar
 

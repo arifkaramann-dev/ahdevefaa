@@ -102,8 +102,6 @@ function MektepOverview() {
   return <section className="readable-page" style={{ maxWidth: 980 }}>
     <div className="eyebrow"><span />{groups.length} KAPI · {data.lessons.length} DERS</div>
     <h1>Okuma Meclisi.</h1>
-    <p className="lesson-lead">Bir satırı tek başına okursun. Birlikte okuyunca, o satır seni okumaya başlar.</p>
-    <blockquote className="mektep-principle">Maksat öğretmek değil, beraber öğrenmek.</blockquote>
     {!data.schemaReady && <div className="schema-alert">Meclis birazdan açılıyor.</div>}
     {data.reviewer && waiting > 0 && <div className="schema-alert"><ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> {waiting} ders onayını bekliyor.</div>}
     {!data.reviewer && published === 0 && <div className="empty-state" style={{ marginTop: 18 }}>Dersler, kaynakları gözden geçirildikçe açılacak.</div>}
