@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useWorkspace } from '@/components/providers';
-import { EntrancePlate, Semse } from '@/components/brand/semse';
+import { Semse } from '@/components/brand/semse';
+import { DergahScene } from '@/components/brand/dergah-scene';
 import { SourcedQuote } from '@/components/makam';
 import { PRINCIPLES } from '@/lib/principles';
 import { PRAYERS } from '@/lib/types';
@@ -40,7 +41,7 @@ export function HomePage() {
           {session.user ? <a href="#ilkeler" className="text-link">Sekiz ilke <ArrowDown size={15} /></a> : <Link href="/login" className="text-link">Hesabım var, giriş yap</Link>}
         </div>
       </div>
-      <figure className="entrance-figure"><EntrancePlate /></figure>
+      <DergahScene />
     </section>
 
     <section className="principles" id="ilkeler" aria-labelledby="principles-title">
