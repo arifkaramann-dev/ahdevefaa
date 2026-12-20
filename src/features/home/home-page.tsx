@@ -41,7 +41,7 @@ export function HomePage() {
           {session.user ? <a href="#ilkeler" className="text-link">Sekiz ilke <ArrowDown size={15} /></a> : <Link href="/login" className="text-link">Hesabım var, giriş yap</Link>}
         </div>
       </div>
-      <DergahScene />
+      <DergahScene doorHref={primary.href} doorLabel={primary.label} />
     </section>
 
     <section className="principles" id="ilkeler" aria-labelledby="principles-title">
