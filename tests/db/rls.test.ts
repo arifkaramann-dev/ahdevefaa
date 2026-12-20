@@ -178,6 +178,12 @@ describe('friendships', () => {
     await q(X, `select public.send_direct_message($1, 'Nasılsın?', 'text')`, [conversation]);
     const link = `/messages?c=${conversation}`;
     expect(await q(ADMIN, `select id from public.notifications where link=$1 and read_at is null`, [link])).toHaveLength(1);
+    // A later message refreshes the same notification so the phone is notified again.
+    await db.exec(`reset role; update public.notifications set push_sent_at = now() - interval '5 minutes' where link = '${link}'`);
+    await q(X, `select public.send_direct_message($1, 'Bir şey daha', 'text')`, [conversation]);
+    const refreshed = await q(ADMIN, `select push_sent_at from public.notifications where link=$1 and read_at is null`, [link]);
+    expect(refreshed).toHaveLength(1);
+    expect(refreshed[0].push_sent_at).toBeNull();
     await q(ADMIN, `select public.mark_conversation_read($1)`, [conversation]);
     expect(await q(ADMIN, `select id from public.notifications where link=$1 and read_at is null`, [link])).toHaveLength(0);
     expect((await q(ADMIN, `select last_read_at from public.conversation_reads where conversation_id=$1`, [conversation]))).toHaveLength(1);
@@ -188,7 +194,7 @@ describe('friendships', () => {
   it('freezes the conversation when the friendship is removed', async () => {
     await q(ADMIN, `select public.remove_friend($1)`, [X]);
     await denied(X, `select public.send_direct_message($1, 'Orada mısın?', 'text')`, [conversation]);
-    expect((await q(X, `select id from public.messages where conversation_id=$1`, [conversation])).length).toBe(2);
+    expect((await q(X, `select id from public.messages where conversation_id=$1`, [conversation])).length).toBe(3);
   });
 });
 
