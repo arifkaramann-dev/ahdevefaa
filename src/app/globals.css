@@ -1138,3 +1138,25 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
   .entrance-head .entrance-actions .text-link { align-self: center; }
 }
 .brand span .beta-badge { margin-left: 6px; padding: 1px 6px 0; font-size: 9px; letter-spacing: .12em; vertical-align: 1px; }
+
+/* Bize yaz: köşedeki geri bildirim düğmesi */
+.feedback-fab { position: fixed; z-index: 40; right: 22px; bottom: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px 10px 13px; border: 1px solid color-mix(in srgb, var(--brand) 70%, #000); border-radius: 999px; background: var(--brand); color: #fff; font: 600 14px/1 var(--sans); box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 55%, transparent); cursor: pointer; transition: transform .2s ease, box-shadow .2s ease; }
+.feedback-fab:hover { transform: translateY(-2px); box-shadow: 0 12px 28px color-mix(in srgb, var(--shadow-color) 65%, transparent); }
+.feedback-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.feedback-panel { position: fixed; z-index: 41; right: 22px; bottom: 78px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto; padding: 16px 18px 18px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 50px color-mix(in srgb, var(--shadow-color) 70%, transparent); animation: feedback-in .22s ease-out; }
+@keyframes feedback-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.feedback-panel header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.feedback-panel h2 { margin: 0; font-family: var(--heading-font); font-size: 1.35rem; font-weight: 500; }
+.feedback-panel form { display: grid; gap: 10px; }
+.feedback-lead { margin: 0; color: var(--muted); font-size: .9rem; }
+.feedback-kinds { margin: 0; gap: 6px; }
+.feedback-panel textarea { resize: vertical; min-height: 110px; }
+.feedback-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.feedback-thanks { display: grid; gap: 12px; justify-items: start; padding: 10px 0 2px; }
+.feedback-thanks p { margin: 0; }
+@media (max-width: 760px) {
+  .feedback-fab { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 9px 13px 9px 11px; font-size: 13px; }
+  .feedback-panel { right: 12px; left: 12px; width: auto; bottom: calc(128px + env(safe-area-inset-bottom)); max-height: calc(100vh - 190px); }
+}
+@media print { .feedback-fab, .feedback-panel { display: none; } }
+.feedback-item.is-new { border-left: 3px solid var(--accent); }

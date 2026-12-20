@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Bell, Check, CirclePlus, ClipboardList, MessageCircle, Moon, Pencil, Pin, ShieldCheck, Trash2, UserMinus, UsersRound, X } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
@@ -178,7 +178,8 @@ export function AdminPage() {
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'reports' | 'requests' | 'users' | 'notifications' | 'dev'>('reports');
+  const [tab, setTab] = useState<'reports' | 'requests' | 'users' | 'notifications' | 'dev' | 'feedback'>('reports');
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('tab') === 'feedback') setTab('feedback'); }, []);
   const [busy, setBusy] = useState(false);
   async function load(search = query) {
     try {
@@ -209,6 +210,7 @@ export function AdminPage() {
     <p>Defterler ve özel mesajlar burada görünmez. Her işlem kayda geçer.</p>
     <div className="stat-grid" style={{ margin: '18px 0' }}>{Object.entries(STAT_LABELS).map(([key, label]) => <div className="stat" key={key}><strong>{stats[key] ?? 0}</strong><span>{label}</span></div>)}</div>
     <div className="chip-row" role="tablist">
+      <button type="button" role="tab" className="chip" aria-selected={tab === 'feedback'} onClick={() => setTab('feedback')}>Bize yazılanlar</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'reports'} onClick={() => setTab('reports')}>Şikâyetler ({openReports.length})</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'requests'} onClick={() => setTab('requests')}>Hoca başvuruları ({pendingRequests.length})</button>
       <button type="button" role="tab" className="chip" aria-selected={tab === 'users'} onClick={() => setTab('users')}>Üyeler</button>
@@ -217,6 +219,7 @@ export function AdminPage() {
     </div>
     {tab === 'dev' && <><DeploymentsPanel /><DevRequestsPanel /></>}
     {tab === 'notifications' && <AnnouncementsPanel />}
+    {tab === 'feedback' && <FeedbackInbox />}
 
     {tab === 'reports' && <section className="stack">
       {openReports.map((report) => <article className="card" key={report.id}>
@@ -470,5 +473,50 @@ function DevRequestsPanel() {
       </div>}
     </article>)}
     {!requests.length && <div className="empty-state">Henüz bir geliştirme isteği gönderilmedi.</div>}
+  </section>;
+}
+
+type FeedbackItem = { id: string; kind: 'oneri' | 'sikayet' | 'hata' | 'gelistirme'; message: string; page: string; contact: string; status: 'new' | 'read' | 'done'; created_at: string; name: string | null; username: string };
+const FEEDBACK_KIND: Record<FeedbackItem['kind'], { label: string; tone: string }> = {
+  oneri: { label: 'Öneri', tone: '' }, sikayet: { label: 'Şikâyet', tone: 'alert' }, hata: { label: 'Hata', tone: 'alert' }, gelistirme: { label: 'Geliştirme isteği', tone: 'gold' },
+};
+
+// "Bize yaz" ile gelen mesajlar. Yeni olanlar üstte; okundu / tamamlandı olarak işaretlenir.
+function FeedbackInbox() {
+  const { notify } = useWorkspace();
+  const [items, setItems] = useState<FeedbackItem[]>([]);
+  const [filter, setFilter] = useState<'open' | 'done'>('open');
+  const [loaded, setLoaded] = useState(false);
+  const load = useCallback(async () => {
+    try { setItems((await apiRequest('/api/feedback', 'GET')).items ?? []); }
+    catch (error) { notify(error instanceof Error ? error.message : 'Mesajlar yüklenemedi.'); }
+    finally { setLoaded(true); }
+  }, [notify]);
+  useEffect(() => { void load(); }, [load]);
+  async function mark(item: FeedbackItem, status: FeedbackItem['status']) {
+    setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, status } : entry));
+    try { await apiRequest('/api/feedback', 'PATCH', { id: item.id, status }); }
+    catch (error) { notify(error instanceof Error ? error.message : 'Güncellenemedi.'); await load(); }
+  }
+  const shown = items.filter((item) => filter === 'done' ? item.status === 'done' : item.status !== 'done');
+  const fresh = items.filter((item) => item.status === 'new').length;
+  return <section className="stack" style={{ marginTop: 14 }}>
+    <div className="chip-row" role="tablist">
+      <button type="button" role="tab" className="chip" aria-selected={filter === 'open'} onClick={() => setFilter('open')}>Bekleyen{fresh ? ` (${fresh} yeni)` : ''}</button>
+      <button type="button" role="tab" className="chip" aria-selected={filter === 'done'} onClick={() => setFilter('done')}>Tamamlanan</button>
+    </div>
+    {shown.map((item) => <article className={`card feedback-item${item.status === 'new' ? ' is-new' : ''}`} key={item.id}>
+      <div className="row spread">
+        <span className="row" style={{ gap: 8 }}><span className={`tag ${FEEDBACK_KIND[item.kind].tone}`}>{FEEDBACK_KIND[item.kind].label}</span>{item.status === 'new' && <span className="tag">Yeni</span>}</span>
+        <small className="muted">{item.name ? `${item.name}${item.username ? ` (@${item.username})` : ''}` : 'İsimsiz'} · {new Date(item.created_at).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</small>
+      </div>
+      <p style={{ whiteSpace: 'pre-wrap', margin: '10px 0 6px' }}>{item.message}</p>
+      <small className="muted">{[item.page && `Sayfa: ${item.page}`, item.contact && `İletişim: ${item.contact}`].filter(Boolean).join(' · ')}</small>
+      <div className="row" style={{ marginTop: 10 }}>
+        {item.status === 'new' && <button className="button secondary small" onClick={() => void mark(item, 'read')}>Okundu</button>}
+        {item.status !== 'done' ? <button className="button small" onClick={() => void mark(item, 'done')}>Tamamlandı</button> : <button className="button secondary small" onClick={() => void mark(item, 'read')}>Geri aç</button>}
+      </div>
+    </article>)}
+    {loaded && !shown.length && <div className="empty-state">{filter === 'done' ? 'Henüz tamamlanan yok.' : 'Bekleyen mesaj yok.'}</div>}
   </section>;
 }

@@ -414,3 +414,20 @@ describe('routine templates', () => {
     expect(await q(S, `select id from public.routine_templates where id = $1`, [saved.id])).toHaveLength(0);
   });
 });
+
+describe('feedback', () => {
+  it('takes notes from anyone and shows them only to admins', async () => {
+    await q(null, `select public.submit_feedback('oneri', 'Gece teması biraz daha koyu olsun.', '/', '')`);
+    await q(S, `select public.submit_feedback('hata', 'Rüya defteri açılmıyor.', '/dreams', '')`);
+    await denied(S, `select public.submit_feedback('baska', 'Geçersiz tür', '', '')`);
+    await denied(null, `insert into public.feedback(kind, message) values ('oneri', 'Doğrudan')`);
+    expect(await q(S, `select id from public.feedback`)).toHaveLength(0);
+    expect(await q(null, `select id from public.feedback`).catch(() => [])).toHaveLength(0);
+    const rows = await q(ADMIN, `select kind, user_id from public.feedback order by created_at`);
+    expect(rows.map((row) => row.kind)).toEqual(['oneri', 'hata']);
+    expect(rows[1].user_id).toBe(S);
+    expect((await q(ADMIN, `select count(*)::int as n from public.notifications where user_id = $1 and kind = 'feedback'`, [ADMIN]))[0].n).toBe(2);
+    await q(ADMIN, `update public.feedback set status = 'done'`);
+    expect(await q(S, `update public.feedback set status = 'new' returning id`)).toHaveLength(0);
+  });
+});
