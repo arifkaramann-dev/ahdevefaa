@@ -53,6 +53,9 @@ async function run(): Promise<number> {
       sent += 1;
     } catch (cause) {
       const status = (cause as { statusCode?: number }).statusCode;
+      const body = String((cause as { body?: unknown }).body ?? '').slice(0, 200);
+      // Host and status only: the endpoint itself is a capability URL.
+      console.warn(`[push] delivery failed host=${new URL(item.endpoint).host} status=${status ?? 'network'} ${body}`);
       if (status === 404 || status === 410) await client.rpc('push_remove_endpoint', { _secret: secret, _endpoint: item.endpoint });
     }
   }));
