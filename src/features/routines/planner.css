@@ -109,6 +109,9 @@
 .planner-week dd small { color: var(--muted); font-size: .78rem; }
 
 /* Pencereler */
+.planner-preset-tabs { margin-bottom: .9rem; }
+.planner-preset-section + .planner-preset-section { margin-top: 1rem; }
+.planner-preset-section .planner-label { margin-bottom: .2rem; }
 .planner-dialog { width: min(460px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; }
 .planner-dialog.is-wide { width: min(580px, 100%); }
 .planner-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }

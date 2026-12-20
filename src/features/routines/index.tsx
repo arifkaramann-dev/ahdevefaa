@@ -32,18 +32,43 @@ const TONE_LABELS: Record<Tone, string> = { forest: 'Yeşil', gold: 'Altın', st
 const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const DAY_NUMBERS = [1, 2, 3, 4, 5, 6, 0];
 
-type EvradItem = { key: string; title: string; description: string; frequency: Frequency; days?: number[]; anchor: PrayerSlot };
-const EVRAD: EvradItem[] = [
-  { key: 'tesbihat', title: 'Namaz sonrası tesbihat', description: '33 Sübhânallah · 33 Elhamdülillah · 33 Allâhu ekber', frequency: 'daily', anchor: 'none' },
-  { key: 'tilavet', title: 'Kur’an-ı Kerîm tilaveti', description: '', frequency: 'daily', anchor: 'Sabah' },
-  { key: 'istigfar', title: 'İstiğfar', description: '100 defa Estağfirullah', frequency: 'daily', anchor: 'none' },
-  { key: 'salavat', title: 'Salavât-ı şerîfe', description: '100 defa', frequency: 'daily', anchor: 'none' },
-  { key: 'tevhid', title: 'Kelime-i tevhîd', description: '100 defa Lâ ilâhe illallah', frequency: 'daily', anchor: 'none' },
-  { key: 'kusluk', title: 'Kuşluk namazı', description: '', frequency: 'daily', anchor: 'Sabah' },
-  { key: 'teheccud', title: 'Teheccüd namazı', description: '', frequency: 'daily', anchor: 'Yatsı' },
-  { key: 'mulk', title: 'Mülk sûresi', description: '', frequency: 'daily', anchor: 'Yatsı' },
-  { key: 'kehf', title: 'Kehf sûresi', description: 'Cuma günü', frequency: 'weekly', days: [5], anchor: 'none' },
-  { key: 'oruc', title: 'Nafile oruç', description: 'Pazartesi ve perşembe', frequency: 'weekly', days: [1, 4], anchor: 'none' },
+type PresetItem = { key: string; title: string; description: string; frequency: Frequency; days?: number[]; anchor: PrayerSlot; time?: string; category: string };
+const EVRAD: PresetItem[] = [
+  { key: 'tesbihat', title: 'Namaz sonrası tesbihat', description: '33 Sübhânallah · 33 Elhamdülillah · 33 Allâhu ekber', frequency: 'daily', anchor: 'none', category: 'İbadet' },
+  { key: 'tilavet', title: 'Kur’an-ı Kerîm tilaveti', description: '', frequency: 'daily', anchor: 'Sabah', category: 'İbadet' },
+  { key: 'istigfar', title: 'İstiğfar', description: '100 defa Estağfirullah', frequency: 'daily', anchor: 'none', category: 'İbadet' },
+  { key: 'salavat', title: 'Salavât-ı şerîfe', description: '100 defa', frequency: 'daily', anchor: 'none', category: 'İbadet' },
+  { key: 'tevhid', title: 'Kelime-i tevhîd', description: '100 defa Lâ ilâhe illallah', frequency: 'daily', anchor: 'none', category: 'İbadet' },
+  { key: 'kusluk', title: 'Kuşluk namazı', description: '', frequency: 'daily', anchor: 'Sabah', category: 'İbadet' },
+  { key: 'teheccud', title: 'Teheccüd namazı', description: '', frequency: 'daily', anchor: 'Yatsı', category: 'İbadet' },
+  { key: 'mulk', title: 'Mülk sûresi', description: '', frequency: 'daily', anchor: 'Yatsı', category: 'İbadet' },
+  { key: 'kehf', title: 'Kehf sûresi', description: 'Cuma günü', frequency: 'weekly', days: [5], anchor: 'none', category: 'İbadet' },
+  { key: 'oruc', title: 'Nafile oruç', description: 'Pazartesi ve perşembe', frequency: 'weekly', days: [1, 4], anchor: 'none', category: 'İbadet' },
+];
+
+// Gündelik işler: kategori adları varsayılan kategorilerle eşleşir; kişi adlarını değiştirdiyse iş kategorisiz eklenir.
+const GUNDELIK: PresetItem[] = [
+  { key: 'plan', title: 'Günün işlerini planla', description: '', frequency: 'daily', anchor: 'Sabah', category: 'İş' },
+  { key: 'eposta', title: 'E-postalara bak', description: '', frequency: 'weekdays', anchor: 'Öğle', category: 'İş' },
+  { key: 'haftalik', title: 'Haftanın işlerini gözden geçir', description: '', frequency: 'weekly', days: [5], anchor: 'İkindi', category: 'İş' },
+  { key: 'kitap', title: 'Kitap oku', description: '20 sayfa', frequency: 'daily', anchor: 'Akşam', category: 'İlim' },
+  { key: 'ders', title: 'Ders çalış', description: '', frequency: 'weekdays', anchor: 'Akşam', category: 'İlim' },
+  { key: 'sofra', title: 'Aileyle sofra', description: '', frequency: 'daily', anchor: 'Akşam', category: 'Ev ve aile' },
+  { key: 'cocuk', title: 'Çocuklarla vakit', description: '', frequency: 'daily', anchor: 'Akşam', category: 'Ev ve aile' },
+  { key: 'anne', title: 'Anne babayı ara', description: '', frequency: 'weekly', days: [0], anchor: 'none', category: 'Ev ve aile' },
+  { key: 'akraba', title: 'Akraba ziyareti', description: '', frequency: 'monthly', anchor: 'none', category: 'Ev ve aile' },
+  { key: 'temizlik', title: 'Ev temizliği', description: '', frequency: 'weekly', days: [6], anchor: 'none', category: 'Ev ve aile' },
+  { key: 'alisveris', title: 'Haftalık alışveriş', description: '', frequency: 'weekly', days: [6], anchor: 'none', category: 'Ev ve aile' },
+  { key: 'fatura', title: 'Faturaları öde', description: '', frequency: 'monthly', anchor: 'none', category: 'Ev ve aile' },
+  { key: 'su', title: 'Su iç', description: 'Günde 8 bardak', frequency: 'daily', anchor: 'none', category: 'Sağlık' },
+  { key: 'yuruyus', title: 'Yürüyüş', description: '30 dakika', frequency: 'daily', anchor: 'İkindi', category: 'Sağlık' },
+  { key: 'spor', title: 'Egzersiz', description: '', frequency: 'weekly', days: [1, 3, 5], anchor: 'Sabah', category: 'Sağlık' },
+  { key: 'ilac', title: 'İlaç / vitamin', description: '', frequency: 'daily', anchor: 'Sabah', category: 'Sağlık' },
+  { key: 'uyku', title: 'Erken yat', description: '', frequency: 'daily', anchor: 'Yatsı', category: 'Sağlık' },
+];
+const PRESET_GROUPS: Array<{ id: 'evrad' | 'gundelik'; title: string; items: PresetItem[] }> = [
+  { id: 'evrad', title: 'Evrad', items: EVRAD },
+  { id: 'gundelik', title: 'Gündelik', items: GUNDELIK },
 ];
 
 function scheduled(routine: Routine, date: string) {
@@ -124,7 +149,7 @@ export function RoutinesPage() {
   const [view, setView] = useState<View>('day');
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState<{ routine?: Routine; date: string } | null>(null);
-  const [evradOpen, setEvradOpen] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const today = localDateKey();
@@ -166,16 +191,16 @@ export function RoutinesPage() {
     if (!await confirmDialog(`“${routine.title}” kaldırılsın mı?`)) return;
     if (await post({ action: 'delete', id: routine.id }, 'İş kaldırılamadı.')) setEditing(null);
   }
-  async function addEvrad(items: EvradItem[]) {
-    const ibadet = categories.find((category) => category.name === 'İbadet')?.id ?? null;
+  async function addPresets(items: PresetItem[]) {
+    const categoryId = (name: string) => categories.find((category) => category.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))?.id ?? null;
     setBusy(true);
     try {
       for (const item of items) {
-        await apiRequest('/api/routines', 'POST', { action: 'create', title: item.title, description: item.description, kind: 'habit', frequency: item.frequency, days_of_week: item.days ?? [], start_date: today, due_date: null, anchor_prayer: item.anchor, scheduled_time: null, priority: 2, category_id: ibadet });
+        await apiRequest('/api/routines', 'POST', { action: 'create', title: item.title, description: item.description, kind: 'habit', frequency: item.frequency, days_of_week: item.days ?? [], start_date: today, due_date: null, anchor_prayer: item.anchor, scheduled_time: item.time ?? null, priority: 2, category_id: categoryId(item.category) });
       }
-      setEvradOpen(false);
+      setPresetsOpen(false);
       await load();
-    } catch (error) { notify(errorText(error, 'Evrad eklenemedi.')); await load(); }
+    } catch (error) { notify(errorText(error, 'Şablon eklenemedi.')); await load(); }
     finally { setBusy(false); }
   }
 
@@ -203,7 +228,7 @@ export function RoutinesPage() {
         <button className="icon-button planner-tags" onClick={() => setCategoriesOpen(true)} aria-label="Kategorileri düzenle" title="Kategoriler"><Tags size={16} /></button>
       </div>
       <div className="planner-actions">
-        <button className="button secondary" onClick={() => setEvradOpen(true)}>Evrad</button>
+        <button className="button secondary" onClick={() => setPresetsOpen(true)}>Şablonlar</button>
         <button className="button" onClick={() => setEditing({ date: today })}><Plus size={16} /> Yeni iş</button>
       </div>
     </div>
@@ -224,7 +249,7 @@ export function RoutinesPage() {
     <WeekSummary today={today} prayerLogs={prayerLogs} logs={logs} wirdLogs={data?.wirdLogs ?? []} assignmentLogs={assignmentLogs} />
 
     {editing && <RoutineDialog routine={editing.routine} date={editing.date} categories={categories} onClose={() => setEditing(null)} onArchive={(routine) => void archive(routine)} onSaved={async () => { setEditing(null); await load(); }} />}
-    {evradOpen && <EvradDialog existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setEvradOpen(false)} onAdd={(items) => void addEvrad(items)} />}
+    {presetsOpen && <PresetsDialog existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setPresetsOpen(false)} onAdd={(items) => void addPresets(items)} />}
     {categoriesOpen && <CategoriesDialog categories={categories} onClose={() => setCategoriesOpen(false)} onChanged={load} onRemoved={(id) => { if (filter === id) setFilter('all'); }} />}
   </section>;
 }
@@ -459,26 +484,36 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
   </Dialog>;
 }
 
-function EvradDialog({ existing, busy, onClose, onAdd }: { existing: string[]; busy: boolean; onClose: () => void; onAdd: (items: EvradItem[]) => void }) {
+function PresetsDialog({ existing, busy, onClose, onAdd }: { existing: string[]; busy: boolean; onClose: () => void; onAdd: (items: PresetItem[]) => void }) {
+  const [tab, setTab] = useState<'evrad' | 'gundelik'>('evrad');
   const [picked, setPicked] = useState<string[]>([]);
   const has = new Set(existing.map((title) => title.toLocaleLowerCase('tr')));
-  const detail = (item: EvradItem) => [item.frequency === 'weekly' ? null : FREQUENCY_LABELS[item.frequency], item.anchor !== 'none' ? item.anchor : null, item.description].filter(Boolean).join(' · ');
-  return <Dialog title="Evrad" onClose={onClose}>
-    <ul className="planner-evrad">
-      {EVRAD.map((item) => {
-        const added = has.has(item.title.toLocaleLowerCase('tr'));
-        const on = picked.includes(item.key);
-        return <li key={item.key}>
-          <label className={added ? 'is-added' : ''}>
-            <input type="checkbox" checked={added || on} disabled={added || busy} onChange={() => setPicked((current) => on ? current.filter((key) => key !== item.key) : [...current, item.key])} />
-            <span><strong>{item.title}</strong><small>{added ? 'Ekli' : detail(item)}</small></span>
-          </label>
-        </li>;
-      })}
-    </ul>
+  const all = PRESET_GROUPS.flatMap((group) => group.items);
+  const group = PRESET_GROUPS.find((item) => item.id === tab) ?? PRESET_GROUPS[0];
+  const sections = tab === 'evrad' ? [{ name: '', items: group.items }] : Array.from(new Set(group.items.map((item) => item.category))).map((name) => ({ name, items: group.items.filter((item) => item.category === name) }));
+  const detail = (item: PresetItem) => [item.frequency === 'weekly' ? null : FREQUENCY_LABELS[item.frequency], item.anchor !== 'none' ? item.anchor : null, item.description].filter(Boolean).join(' · ');
+  return <Dialog title="Şablonlar" onClose={onClose}>
+    <div className="planner-views is-small planner-preset-tabs" role="tablist" aria-label="Şablon türü">
+      {PRESET_GROUPS.map((item) => <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.title}</button>)}
+    </div>
+    {sections.map((section) => <div key={section.name || 'all'} className="planner-preset-section">
+      {section.name && <p className="planner-label">{section.name}</p>}
+      <ul className="planner-evrad">
+        {section.items.map((item) => {
+          const added = has.has(item.title.toLocaleLowerCase('tr'));
+          const on = picked.includes(item.key);
+          return <li key={item.key}>
+            <label className={added ? 'is-added' : ''}>
+              <input type="checkbox" checked={added || on} disabled={added || busy} onChange={() => setPicked((current) => on ? current.filter((key) => key !== item.key) : [...current, item.key])} />
+              <span><strong>{item.title}</strong><small>{added ? 'Ekli' : detail(item)}</small></span>
+            </label>
+          </li>;
+        })}
+      </ul>
+    </div>)}
     <div className="dialog-actions">
       <button type="button" className="button secondary" onClick={onClose}>Vazgeç</button>
-      <button className="button" disabled={busy || !picked.length} onClick={() => onAdd(EVRAD.filter((item) => picked.includes(item.key)))}>{busy ? 'Ekleniyor…' : picked.length ? `Ekle (${picked.length})` : 'Ekle'}</button>
+      <button className="button" disabled={busy || !picked.length} onClick={() => onAdd(all.filter((item) => picked.includes(item.key)))}>{busy ? 'Ekleniyor…' : picked.length ? `Ekle (${picked.length})` : 'Ekle'}</button>
     </div>
   </Dialog>;
 }
