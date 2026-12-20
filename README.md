@@ -8,7 +8,9 @@ Ahde Vefa, Next.js App Router, TypeScript, Tailwind CSS ve Supabase üzerinde mo
 
 Node.js 22 ve `pnpm@11.25.0` ile `pnpm install --frozen-lockfile`, ardından `pnpm dev` kullanılır. Uygulama `0.0.0.0:3000` üzerinde dinler. Üretim için `pnpm build` ve `pnpm start` veya standalone `Dockerfile` kullanılır. `pnpm typecheck` kaynak kodu doğrular.
 
-Manus Önizleme sunucusu `runtime/dev-commands` üzerinden yönetilir. Yayınlama, kaydedilen checkpoint'ten ayrı bir adımdır.
+`pnpm test` birim testlerini ve RLS senaryolarını çalıştırır: tüm migrationlar PGlite (WASM PostgreSQL) içinde sırayla uygulanır ve mesajlaşma, mektup, bildirim, paylaşım izinleri ve moderasyon kuralları gerçek politikalara karşı denenir. Yeni bir migration yazdığınızda önce bu testleri çalıştırın.
+
+Canlı sürüm Render üzerinde `Dockerfile` ile çalışır ve `main` dalından otomatik yayınlanır. GitHub Actions'taki **CI** iş akışı her push'ta typecheck, test ve build çalıştırır; **Apply Supabase migrations** iş akışı ise `supabase/migrations/` değiştiğinde yeni migrationları canlı veritabanına uygular. Bu nedenle migration içeren bir push doğrudan canlı veritabanını değiştirir.
 
 ## Supabase kurulumu
 

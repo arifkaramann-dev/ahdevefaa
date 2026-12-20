@@ -7,7 +7,7 @@
 ## Uygulama yaklaşımı
 
 - Next.js App Router, TypeScript ve Tailwind CSS ile modüler responsive web uygulaması; mobilde alt navigasyon, masaüstünde sol menü.
-- PostgreSQL, kimlik doğrulama, dosya depolama ve gerçek zamanlı iletişim için kullanıcının seçtiği Supabase kullanılır. Manus yönetilen MySQL veya farklı bir kimlik sağlayıcısı yerine geçirilmez.
+- PostgreSQL, kimlik doğrulama, dosya depolama ve gerçek zamanlı iletişim için kullanıcının seçtiği Supabase kullanılır. Başka bir veritabanı veya kimlik sağlayıcısı kullanılmaz.
 - Supabase Auth e-posta/şifre akışları, oturum yenileme, giriş/çıkış ve oturumsuz görünüm; rol kaynağı istemci veya kullanıcı tarafından değiştirilebilir profil alanı değil güvenli veritabanı yetkilendirmesidir.
 - Tüm uygulama tabloları için başlangıçtan RLS, foreign key ve indeksler içeren migration dosyaları hazırlanır. İstemciye hiçbir service-role anahtarı gönderilmez.
 - Hassas kayıtlar varsayılan olarak sahibine özeldir. Hoca erişimi hem aktif hoca–derviş bağlantısına hem kayıt/modül bazında geri alınabilir izne bağlıdır. Yönetici rolü özel günlük ve mesajlara genel okuma izni vermez.
@@ -60,7 +60,7 @@ Hocaların yazılı/sesli/video sohbet, hikâye, menkıbe, kıssa, duyuru ve der
 - `src/lib/supabase/`: browser/server istemcileri, oturum ve güvenli veri erişimi.
 - `src/lib/`: doğrulama, tarih ve ortak yardımcılar.
 - `supabase/migrations/`: sürümlenmiş PostgreSQL şema ve RLS migrationları.
-- `public/`: marka görselleri, PWA ikonları, manifest ve güncel `manus-routes.json`.
+- `public/`: marka görselleri, PWA ikonları, manifest.
 - `docs/`: Supabase kurulum talimatları, güvenlik kararları ve teslim edilen/henüz açık özellikler.
 - `plan.md`, `TODO.md`: onaylanan kapsam ve teslim durumları.
 

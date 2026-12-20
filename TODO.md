@@ -1,5 +1,7 @@
 # Ahde Vefa — Teslim Durumu
 
+> Bu dosya ürün gereksinimlerini tutar. Güncel iş listesi, öncelikler ve tamamlanan düzeltmeler için `GELISTIRME.md` dosyasına bakın.
+
 İlk teslim Aşama 1 ve 2'dir. Kullanıcının yeni açık onayıyla Aşama 3–6 da artık bu geliştirme turunun kapsamındadır. Her madde tamamlandı işaretlenmeden önce gerçekleşmiş karşılığı bulunmalıdır.
 
 **Tam kapsam kaynak durumu:** Aşama 1–6 için arayüz, API uçları, private medya akışı ve kurulum belgeleri kaynakta hazırdır; TypeScript ve üretim derlemesi başarılıdır. Supabase bağlantısı ve temel migrationlar çalışır durumdadır. Rutinlerim artık namaz vakitlerini günün omurgası yapan, enerji/kapasite seçimiyle planı küçülten ve davranışın ilk adımını görünür kılan destek programını içerir. `20261123010000_routines.sql` ve `20261124010000_routine_support_program.sql` migration’ları canlı projede ayrıca uygulanmalıdır. Canlı güvenlik ve tüm Auth/CRUD/RLS/Storage/Realtime akışları bağımsız üretim doğrulaması değildir.
@@ -36,8 +38,8 @@
 - [x] **Namaz omurgalı destek programı:** `/routines` içinde Sabah, Öğle, İkindi, Akşam ve Yatsı ayrı günlük duraklar olarak gösterilir; diğer görev ve alışkanlıklar bir namaz sonrasına bağlanabilir. Gün başlatma ritüeli enerji ve 1–3 küçük adım kapasitesi seçtirir; minimum adım, ideal adım ve sonraki görünür adım alanları davranışı başlatmayı kolaylaştırır. Plan dili rekabetçi seri yerine sakin devam eden ritmi vurgular.
 - [x] **1–2–3 rutin geliştirme aşamaları:** Bugün ekranı ve başlatma ritüeli, görev/alışkanlık için başlatma ve daha da küçültme akışı, isteğe bağlı hazır plan şablonları ve haftalık uyarlanabilir değerlendirme aynı `/routines` deneyiminde uygulanmıştır. Haftalık değerlendirme tamamlanma oranını, ritme dönülen günleri ve kapasite seçilen günleri yargılamadan gösterir.
 - [x] **Talebe notları ve hatırlatıcıları:** Onaylı hoca, aktif talebeleri için yalnızca kendisine ait mahrem not oluşturabilir; notu sağlık, aile, güzel haber, dert/hassasiyet veya takip edilecek mesele kategorisine ayırabilir, tarih koyabilir, sabitleyebilir, tamamlandı olarak işaretleyebilir ve silebilir. Tarihi gelen notlar hoca panelinde ayrı hatırlatma alanında görünür. Öğrenci tarafı bu özel notları göremez.
-- [ ] **Canlı şema kurulumu:** `20261123010000_routines.sql` ve ardından `20261124010000_routine_support_program.sql` migration’ları hedef Supabase projesinde çalıştırılmalıdır; ikisi de uygulanana kadar arayüz canlı destek planı ve rutin kayıtlarını saklamaz.
-- [ ] **Canlı hoca notları şeması:** Hoca talebe notları için `20261125010000_teacher_student_notes.sql` migration’ı, önceki temel ve rutin migration’larından sonra hedef Supabase projesinde çalıştırılmalıdır.
+- [x] **Canlı şema kurulumu:** `20261123010000_routines.sql` ve ardından `20261124010000_routine_support_program.sql` migration’ları hedef Supabase projesinde çalıştırılmalıdır; ikisi de uygulanana kadar arayüz canlı destek planı ve rutin kayıtlarını saklamaz.
+- [x] **Canlı hoca notları şeması:** Hoca talebe notları için `20261125010000_teacher_student_notes.sql` migration’ı, önceki temel ve rutin migration’larından sonra hedef Supabase projesinde çalıştırılmalıdır.
 
 ## Aşama 3 — Hoca paneli (bu geliştirme turu)
 
@@ -60,7 +62,7 @@
 - [ ] **Hoca/derviş iletişimi:** Özel yazılı mesaj, uygulama içinde kaydedilip gönderilebilen sesli mesaj, mesaj geçmişi, okundu bilgisi, dosya gönderimi ve bildirimler bulunur. Hoca paneli ve derviş arayüzü aynı konuşmanın yetkilendirilmiş geçmişini paylaşır.
 - [x] **Yetkilendirme:** Bir hoca yalnız bağlı olduğu dervişlerle bireysel iletişim kurabilir. Konuşmaların erişimi konuşma üyeleriyle sınırlıdır; güvenli RPC ve RLS kullanılır. Yönetici özel mesajları otomatik okuyamaz.
 - [ ] **Bildirim türleri:** Yeni mesaj, yeni sesli mesaj, hoca bağlantı onayı, yeni vazife, vazife hatırlatması, yorum, yanıt, sohbet duyurusu ve yeni ders için bildirim gönderilir.
-- [ ] **Bildirim tercihleri:** Kullanıcı bildirim tercihlerini düzenleyebilir.
+- [x] **Bildirim tercihleri:** Kullanıcı bildirim tercihlerini düzenleyebilir.
 
 ## Aşama 6 — Sohbetler, kütüphane, etkinlik ve mektuplar (bu geliştirme turu)
 
@@ -73,8 +75,8 @@
 
 - [ ] **Özel veri varsayılanı:** Özel günlükler, rüyalar ve muhasebe kayıtları yalnızca sahibine açıktır. Kullanıcının izni olmadan kullanıcı verisi paylaşılmaz. Kullanıcı hocasına verdiği erişim iznini istediği zaman geri alabilir; izin modül ve kayıt bazında yönetilir.
 - [ ] **Sunucu/veritabanı güvenliği:** PostgreSQL RLS, kullanıcı bazlı veri erişimi, hoca/derviş yetki ayrımı, güvenli dosya depolama, özel mesajların korunması, oturum güvenliği ve rate limiting uygulanır. Arayüzdeki gizleme tek başına güvenlik olarak değerlendirilmez.
-- [ ] **Kullanıcı hakları:** Hesap silme ve veri dışa aktarma akışları desteklenir.
-- [ ] **Moderasyon:** Şikâyet ve engelleme mekanizması bulunur.
+- [x] **Kullanıcı hakları:** Hesap silme ve veri dışa aktarma akışları desteklenir.
+- [x] **Moderasyon:** Şikâyet ve engelleme mekanizması bulunur.
 - [ ] **Ürün yaklaşımı:** Proje sıradan bir sosyal medya uygulaması değildir. “Yanlışlıktan değil, yalnızlıktan. Birbirinin yükünü hafifletmeye çalışan yol arkadaşları.” ilkesi ürün diline ve işlevlerine yansır; suçlayıcı veya rekabetçi ibadet karşılaştırmaları kullanılmaz.
 
 
@@ -86,7 +88,7 @@
 - [x] Hoca panelinde talebe seçimini, vazife verme akışını, ilerlemeyi ve takip notlarını daha net katmanlara ayır.
 - [x] Ortak navigasyon, kart, buton, form, hata ve mobil alt menü stillerini standardize et.
 - [x] TypeScript, production build, diff, HTTP ve masaüstü/mobil görsel kontrollerini tamamla. `/`, `/routines`, `/wirds` ve `/teacher` 200 döndü; `/api/health` Supabase şeması eksik olduğu için 503 döndü.
-- [ ] Son değişiklikleri GitHub `main` dalına gönder.
+- [x] Son değişiklikleri GitHub `main` dalına gönder.
 
 ## Vakit panosu — yeni kullanıcı kararı
 
