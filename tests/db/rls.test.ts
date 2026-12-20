@@ -234,3 +234,41 @@ describe('dervishes of the same teacher and circles', () => {
     expect((await db.query(`select id from public.conversations where id=$1`, [circle])).rows).toHaveLength(0);
   });
 });
+
+describe('mektep', () => {
+  const HASH = 'a'.repeat(64);
+
+  it('lets only admins and approved teachers publish lessons', async () => {
+    await denied(S, `select public.mektep_review('ders-01', $1, true, '')`, [HASH]);
+    await denied(null, `select public.mektep_review('ders-01', $1, true, '')`, [HASH]);
+    await q(T, `select public.mektep_review('ders-01', $1, true, 'Kaynaklar kontrol edildi')`, [HASH]);
+    await q(ADMIN, `select public.mektep_review('ders-02', $1, false, '')`, [HASH]);
+    expect((await q(null, `select lesson_slug, status from public.mektep_reviews order by lesson_slug`)).map((r) => `${r.lesson_slug}:${r.status}`)).toEqual(['ders-01:published', 'ders-02:withdrawn']);
+    expect((await q(S, `select public.is_mektep_reviewer()`))[0].is_mektep_reviewer).toBe(false);
+    expect((await q(T, `select public.is_mektep_reviewer()`))[0].is_mektep_reviewer).toBe(true);
+    await denied(S, `insert into public.mektep_reviews(lesson_slug, content_hash, status) values ('ders-03', $1, 'published')`, [HASH]);
+  });
+
+  it('keeps progress and answers private to their owner', async () => {
+    await q(S, `select public.mektep_mark('ders-01', 'read', true)`);
+    await q(S, `select public.mektep_mark('ders-01', 'practiced', true)`);
+    await q(S, `select public.mektep_mark('ders-01', 'practiced', false)`);
+    const [row] = await q(S, `select read_at, assessed_at, practiced_at from public.mektep_progress where lesson_slug='ders-01'`);
+    expect(row.read_at).not.toBeNull();
+    expect(row.assessed_at).toBeNull();
+    expect(row.practiced_at).toBeNull();
+
+    await q(S, `select public.mektep_save_answer('ders-01', 'm1', 'Özel cevabım')`);
+    await q(S, `select public.mektep_save_answer('ders-01', 'm1', 'Güncel cevabım')`);
+    expect((await q(S, `select body from public.mektep_answers`)).map((r) => r.body)).toEqual(['Güncel cevabım']);
+    // Neither the admin nor the teacher can read a member's answers or progress.
+    expect(await q(ADMIN, `select * from public.mektep_answers`)).toHaveLength(0);
+    expect(await q(T, `select * from public.mektep_answers`)).toHaveLength(0);
+    expect(await q(T, `select * from public.mektep_progress`)).toHaveLength(0);
+    await denied(S, `insert into public.mektep_answers(user_id, lesson_slug, question_key, body) values ($1, 'ders-01', 'm2', 'x')`, [S]);
+    await denied(S, `select public.mektep_save_answer('ders-01', 'x1', 'geçersiz')`);
+    await denied(S, `select public.mektep_mark('ders-01', 'score', true)`);
+    await q(S, `select public.mektep_save_answer('ders-01', 'm1', '   ')`);
+    expect(await q(S, `select * from public.mektep_answers`)).toHaveLength(0);
+  });
+});

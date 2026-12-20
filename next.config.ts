@@ -4,6 +4,8 @@ const config: NextConfig = {
   output: 'standalone',
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   poweredByHeader: false,
+  // Lesson texts are read at runtime; ship them with the standalone server.
+  outputFileTracingIncludes: { '/api/mektep': ['./content/mektep/**/*'] },
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
