@@ -53,7 +53,6 @@ export function HomePage() {
         <p className="entrance-kicker">{firstName ? `Hoş geldin, ${firstName}.` : 'Ahde Vefa'}</p>
         <h1 id="entrance-title"><span className="line-quiet">Başımıza ne geldiyse</span><span className="line-strong">yanlışlıkla değil,</span><em>yalnızlıkla geldi.</em></h1>
         <div className="entrance-body">
-          <p>Burası bir halka. Kimse kürsüde oturmaz; <strong>aynı satırı birlikte okur, aynı yükü birlikte taşırız.</strong></p>
           <div className="entrance-actions">
             <Link href={primary.href} className="button">{primary.label}<ArrowRight size={17} /></Link>
             {session.user ? <a href="#bugun" className="text-link">Bugüne bak <ArrowDown size={15} /></a> : <Link href="/login" className="text-link">Hesabım var, giriş yap</Link>}
