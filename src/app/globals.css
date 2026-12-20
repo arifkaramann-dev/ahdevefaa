@@ -1110,3 +1110,31 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .day-opening-copy h2 { margin: 0; font-family: var(--heading-font); font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.2; }
 .day-opening-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
 @media (max-width: 760px) { .day-opening { grid-template-columns: 1fr; padding: 12px; } }
+
+/* Beta işareti */
+.beta-badge { display: inline-block; margin-left: 6px; padding: 2px 7px 1px; border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 999px; color: var(--accent); font-family: var(--sans); font-size: 10px; font-style: normal; font-weight: 600; letter-spacing: .12em; line-height: 1.4; text-transform: uppercase; vertical-align: 5px; }
+.breadcrumb-brand .beta-badge { margin-left: 4px; padding: 1px 6px 0; font-size: 9px; vertical-align: 2px; }
+
+/* Ana sayfa girişi: motto ve düğmeler bir satırda, sahne hemen altında */
+.home { gap: clamp(48px, 6vw, 88px); }
+.entrance { display: block; padding-bottom: 0; border-bottom: 0; }
+.entrance::after { display: none; }
+.entrance-meta { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 0 0 clamp(18px, 2.4vw, 28px); padding-top: 10px; border-top: 1px solid var(--accent); font-size: var(--fs-xs); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.entrance-meta span + span::before { content: '·'; margin: 0 .7em; color: var(--accent); }
+.entrance-meta span:last-child { color: var(--accent-ink); }
+.entrance-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px clamp(24px, 4vw, 64px); margin-bottom: clamp(24px, 3vw, 40px); }
+.entrance-head h1 { margin: 0; }
+.entrance-head .entrance-actions { flex-direction: column; align-items: flex-end; gap: 14px; padding-bottom: .5em; }
+.today-grid { align-items: center; }
+.today-grid > .reflection-quote.makam-quote { align-self: center; }
+@media (max-width: 1100px) {
+  .entrance-head { grid-template-columns: 1fr; }
+  .entrance-head .entrance-actions { flex-direction: row; align-items: center; padding-bottom: 0; }
+}
+@media (max-width: 760px) {
+  .entrance-meta { letter-spacing: .1em; }
+  .entrance-head h1 { font-size: clamp(42px, 12.5vw, 64px); }
+  .entrance-head .entrance-actions { flex-direction: column; align-items: stretch; }
+  .entrance-head .entrance-actions .text-link { align-self: center; }
+}
+.brand span .beta-badge { margin-left: 6px; padding: 1px 6px 0; font-size: 9px; letter-spacing: .12em; vertical-align: 1px; }

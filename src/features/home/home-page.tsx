@@ -29,12 +29,8 @@ export function HomePage() {
 
   return <div className="home">
     <section className="entrance" aria-labelledby="entrance-title">
-      <aside className="entrance-margin" aria-label="Bugün">
-        <span className="margin-label">{firstName ? `Hoş geldin, ${firstName}` : 'Hoş geldin'}</span>
-        <p className="margin-date">{gregorian}{hijri && <><br /><span>{hijri}</span></>}</p>
-      </aside>
-      <div className="entrance-text">
-        <p className="entrance-kicker">Ahde Vefa</p>
+      <p className="entrance-meta"><span>{firstName ? `Hoş geldin, ${firstName}` : 'Hoş geldin'}</span><span>{gregorian}</span>{hijri && <span>{hijri}</span>}</p>
+      <div className="entrance-head">
         <h1 id="entrance-title"><span className="line-quiet">Başımıza ne geldiyse</span><span className="line-strong">yanlışlıkla değil,</span><em>yalnızlıkla geldi.</em></h1>
         <div className="entrance-actions">
           <Link href={primary.href} className="button">{primary.label}<ArrowRight size={17} /></Link>

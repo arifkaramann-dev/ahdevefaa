@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`} aria-label="Ana menü">
       <Link href="/" className="brand" onClick={() => setMenuOpen(false)}>
         <Logo size={40} />
-        <div><strong>Ahde Vefa</strong><span>Dijital dergâh</span></div>
+        <div><strong>Ahde Vefa</strong><span>Dijital dergâh <em className="beta-badge" title="Yapım aşamasında; aksayan bir şey görürsen haber ver.">Beta</em></span></div>
       </Link>
       <button className="close-menu icon-button" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat"><X size={21} /></button>
       <nav className="main-navigation makam-nav" aria-label="Ana menü">
@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </aside>
     <div className="app-main">
       <header className="topbar">
-        <div className="topbar-left"><button className="mobile-menu-button icon-button" onClick={() => setMenuOpen(true)} aria-label="Ana menüyü aç"><Menu size={22} /></button><Link href="/" className="breadcrumb-brand">Ahde Vefa</Link><span className="breadcrumb-divider" aria-hidden="true">—</span><span className="breadcrumb-title">{current}</span></div>
+        <div className="topbar-left"><button className="mobile-menu-button icon-button" onClick={() => setMenuOpen(true)} aria-label="Ana menüyü aç"><Menu size={22} /></button><Link href="/" className="breadcrumb-brand">Ahde Vefa <em className="beta-badge">Beta</em></Link><span className="breadcrumb-divider" aria-hidden="true">—</span><span className="breadcrumb-title">{current}</span></div>
         <div className="topbar-right"><span className="header-date">{date}</span><NotificationsButton /><Link href="/privacy" className="privacy-badge" aria-label="Mahremiyet ilkeleri"><LockKeyhole size={14} /><span>Güvenle, yan yana</span></Link></div>
       </header>
       <main id="main-content" className="page-container"><div key={path} className="page-enter">{children}</div></main>
