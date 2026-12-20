@@ -1,0 +1,163 @@
+// Row-level-security scenarios replayed against every migration in PGlite.
+// These guard the database rules the API relies on (messaging, letters,
+// notifications, moderation, sharing) without needing a live Supabase project.
+import { beforeAll, describe, expect, it } from 'vitest';
+import path from 'node:path';
+import { as, createDb, createUser } from '../db/harness.mjs';
+
+type Db = { exec: (sql: string) => Promise<unknown>; query: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
+const MIGRATIONS = path.resolve(__dirname, '../../supabase/migrations');
+const ADMIN = '00000000-0000-0000-0000-0000000000ad';
+const T = '00000000-0000-0000-0000-0000000000a1';
+const S = '00000000-0000-0000-0000-0000000000b1';
+const X = '00000000-0000-0000-0000-0000000000c1';
+let db: Db;
+const q = async (user: string | null, sql: string, params: unknown[] = []) => (await as(db, user, sql, params)).rows as Array<Record<string, any>>;
+async function denied(user: string | null, sql: string, params: unknown[] = []) {
+  await expect(as(db, user, sql, params)).rejects.toThrow();
+}
+
+beforeAll(async () => {
+  ({ db } = await createDb(MIGRATIONS));
+  for (const [id, u] of [[ADMIN, 'admin'], [T, 'hoca'], [S, 'talebe'], [X, 'yabanci']]) {
+    await createUser(db, { id, email: `${u}@x.co`, username: u, fullName: u.toUpperCase() });
+  }
+  await db.exec(`reset role;
+    update public.roles set role='admin' where user_id='${ADMIN}';
+    update public.roles set role='teacher' where user_id='${T}';
+    insert into public.teachers(id, display_name, approved) values ('${T}', 'Hoca', true);`);
+});
+
+describe('teacher connection and messaging', () => {
+  let conversation = '';
+
+  it('notifies the teacher about an application and the student about approval', async () => {
+    await q(S, `select public.apply_teacher($1, 'Merhaba')`, [T]);
+    expect((await q(T, `select link from public.notifications`))[0]?.link).toBe('/teacher');
+    const [app] = await q(T, `select id from public.teacher_applications where status='pending'`);
+    await q(T, `select public.decide_teacher_application($1, true)`, [app.id]);
+    expect((await q(S, `select role from public.roles`))[0].role).toBe('dervish');
+    expect((await q(S, `select title from public.notifications`)).some((n) => String(n.title).includes('onaylandı'))).toBe(true);
+  });
+
+  it('lets both members read a conversation without recursive policy errors', async () => {
+    [{ create_direct_conversation: conversation }] = await q(T, `select public.create_direct_conversation($1)`, [S]);
+    await q(T, `select public.send_direct_message($1, 'Selam', 'text')`, [conversation]);
+    expect(await q(S, `select id from public.conversations`)).toHaveLength(1);
+    expect(await q(S, `select user_id from public.conversation_members`)).toHaveLength(2);
+    expect((await q(S, `select body from public.messages`))[0].body).toBe('Selam');
+  });
+
+  it('hides conversations from strangers and blocks unlinked chats', async () => {
+    expect(await q(X, `select id from public.conversations`)).toHaveLength(0);
+    expect(await q(X, `select id from public.messages`)).toHaveLength(0);
+    await denied(X, `select public.create_direct_conversation($1)`, [S]);
+  });
+
+  it('prevents editing the other side\'s messages', async () => {
+    await denied(S, `update public.messages set body='hacked'`);
+  });
+
+  it('respects notification preferences', async () => {
+    await db.exec(`reset role; update public.profiles set notification_preferences='{"message": false}' where id='${S}'`);
+    const before = (await q(S, `select id from public.notifications`)).length;
+    await q(T, `select public.send_direct_message($1, 'Sessiz', 'text')`, [conversation]);
+    expect(await q(S, `select id from public.notifications`)).toHaveLength(before);
+    await db.exec(`reset role; update public.profiles set notification_preferences='{}' where id='${S}'`);
+  });
+
+  it('shares attachments only with conversation members', async () => {
+    const path = `${T}/note.pdf`;
+    await q(T, `insert into public.media_files(owner_id, path, mime_type, size_bytes) values ($1, $2, 'application/pdf', 10)`, [T, path]);
+    await q(T, `select public.send_direct_attachment($1, $2, 'file', 'Ders notu.pdf')`, [conversation, path]);
+    expect((await q(S, `select private.can_read_media($1) as ok`, [path]))[0].ok).toBe(true);
+    expect((await q(X, `select private.can_read_media($1) as ok`, [path]))[0].ok).toBe(false);
+    await db.exec(`reset role; insert into public.media_files(owner_id, path, mime_type, size_bytes) values ('${X}', '${X}/other.pdf', 'application/pdf', 10)`);
+    await denied(S, `select public.send_direct_attachment($1, $2, 'file', 'x')`, [conversation, `${X}/other.pdf`]);
+  });
+
+  it('notifies the student when an assignment is created', async () => {
+    await q(T, `insert into public.assignments(teacher_id, student_id, title) values ($1, $2, 'Yasin oku')`, [T, S]);
+    expect((await q(S, `select body from public.notifications where kind='assignment'`))[0]?.body).toContain('Yasin');
+    await denied(S, `insert into public.notifications(user_id, kind, title) values ($1, 'x', 'x')`, [X]);
+  });
+
+  it('shows shared dreams to the teacher only after permission', async () => {
+    await q(S, `insert into public.dreams(user_id, title, narrative, date) values ($1, 'R', 'n', current_date)`, [S]);
+    expect(await q(T, `select id from public.dreams`)).toHaveLength(0);
+    await q(S, `insert into public.privacy_permissions(owner_id, teacher_id, module) values ($1, $2, 'dreams')`, [S, T]);
+    expect(await q(T, `select id from public.dreams`)).toHaveLength(1);
+  });
+});
+
+describe('letters', () => {
+  it('allows letters to yourself and to an active connection only', async () => {
+    await q(S, `insert into public.letters(sender_id, recipient_id, body, status) values ($1, $1, 'kendime', 'sent')`, [S]);
+    await q(S, `insert into public.letters(sender_id, recipient_id, body, status) values ($1, $2, 'hocama', 'sent')`, [S, T]);
+    await denied(S, `insert into public.letters(sender_id, recipient_id, body, status) values ($1, $2, 'spam', 'sent')`, [S, X]);
+  });
+  it('keeps future letters hidden from the recipient', async () => {
+    await q(T, `insert into public.letters(sender_id, recipient_id, body, status, deliver_at) values ($1, $2, 'gelecek', 'sent', now() + interval '2 days')`, [T, S]);
+    await q(T, `insert into public.letters(sender_id, recipient_id, body, status, deliver_at) values ($1, $2, 'simdi', 'sent', now() - interval '1 minute')`, [T, S]);
+    const visible = await q(S, `select body from public.letters where sender_id=$1`, [T]);
+    expect(visible.map((row) => row.body)).toEqual(['simdi']);
+  });
+  it('lets senders archive but not rewrite sent letters', async () => {
+    await denied(S, `update public.letters set body='changed'`);
+    await q(S, `update public.letters set archived_at=now() where sender_id=$1`, [S]);
+    const deleted = await q(T, `delete from public.letters where status='sent' returning id`);
+    expect(deleted).toHaveLength(0);
+  });
+});
+
+describe('community and content', () => {
+  let postId = '';
+  it('gives anonymous visitors public like counts', async () => {
+    [{ create_post: { id: postId } }] = await q(S, `select public.create_post('{"body":"Merhaba","area":"dergah","visibility":"public"}'::jsonb)`);
+    await q(T, `insert into public.likes(post_id, user_id) values ($1, $2) on conflict (post_id, user_id) do nothing`, [postId, T]);
+    await q(X, `insert into public.likes(post_id, user_id) values ($1, $2) on conflict (post_id, user_id) do nothing`, [postId, X]);
+    expect(Number((await q(null, `select likes from public.post_like_counts(array[$1]::uuid[])`, [postId]))[0].likes)).toBe(2);
+  });
+  it('supports saves and blocks for the signed-in user', async () => {
+    await q(X, `insert into public.post_saves(post_id, user_id) values ($1, $2) on conflict (user_id, post_id) do nothing`, [postId, X]);
+    await q(X, `insert into public.user_blocks(blocker_id, blocked_id) values ($1, $2) on conflict do nothing`, [X, S]);
+    expect(await q(X, `select blocked_id from public.user_blocks`)).toHaveLength(1);
+  });
+  it('notifies the owner of an anonymous post about comments', async () => {
+    const [{ create_post: post }] = await q(S, `select public.create_post('{"body":"Dua","area":"community","visibility":"public","anonymous":true}'::jsonb)`);
+    await q(X, `insert into public.comments(post_id, author_id, body) values ($1, $2, 'Amin')`, [post.id, X]);
+    expect((await q(S, `select link from public.notifications where kind='comment'`))[0]?.link).toBe('/community');
+  });
+  it('lets approved teachers publish lessons but not dervishes', async () => {
+    await q(T, `insert into public.lessons(teacher_id, title, body, is_published) values ($1, 'Edep', 'Metin', true)`, [T]);
+    expect(await q(null, `select title from public.lessons`)).toHaveLength(1);
+    await denied(S, `insert into public.lessons(teacher_id, title) values ($1, 'x')`, [S]);
+  });
+  it('lets admins create events with public registration counts', async () => {
+    const [{ id }] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published) values ($1, 'Sohbet', now() + interval '1 day', true) returning id`, [ADMIN]);
+    await q(S, `insert into public.event_registrations(event_id, user_id) values ($1, $2) on conflict do nothing`, [id, S]);
+    expect(Number((await q(null, `select registrations from public.event_registration_counts(array[$1]::uuid[])`, [id]))[0].registrations)).toBe(1);
+  });
+  it('resolves reports through the admin queue only', async () => {
+    await q(X, `insert into public.reports(reporter_id, target_type, target_id, reason) values ($1, 'post', $2, 'uygunsuz')`, [X, postId]);
+    expect(await q(S, `select * from public.admin_report_queue()`)).toHaveLength(0);
+    const queue = await q(ADMIN, `select id, target_excerpt from public.admin_report_queue()`);
+    expect(queue[0].target_excerpt).toBe('Merhaba');
+    await q(ADMIN, `select public.admin_resolve_report($1, 'resolved', true)`, [queue[0].id]);
+    expect(await q(null, `select id from public.posts where id=$1`, [postId])).toHaveLength(0);
+  });
+});
+
+describe('ending a connection', () => {
+  it('removes permissions, notifies the other side and freezes the conversation', async () => {
+    await q(S, `select public.end_teacher_connection($1)`, [T]);
+    expect(await q(S, `select id from public.privacy_permissions`)).toHaveLength(0);
+    expect((await q(T, `select title from public.notifications where title like 'Rehberlik%'`)).length).toBeGreaterThan(0);
+    expect((await q(S, `select id from public.messages`)).length).toBeGreaterThan(0);
+    const [conversation] = await q(S, `select id from public.conversations`);
+    await denied(T, `select public.send_direct_message($1, 'Hâlâ orada mısın?', 'text')`, [conversation.id]);
+  });
+  it('keeps approved teachers from resetting their request', async () => {
+    await denied(T, `select public.apply_as_teacher('tekrar')`);
+  });
+});
