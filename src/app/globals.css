@@ -101,6 +101,10 @@ button svg, a svg { flex-shrink: 0; }
 .app-footer { padding: 22px 46px; max-width: 1410px; margin: auto; display: flex; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--muted); }
 .app-footer div { display: flex; gap: 20px; }
 .app-footer a:hover { color: var(--forest); }
+.app-footer div { align-items: center; flex-wrap: wrap; }
+.social-links { display: inline-flex; align-items: center; gap: 4px; }
+.social-links a { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--muted); transition: color 160ms, background 160ms; }
+.social-links a:hover, .social-links a:focus-visible { color: var(--forest); background: color-mix(in srgb, var(--forest) 8%, transparent); }
 .eyebrow { display: flex; align-items: center; gap: 9px; color: var(--accent-ink); font-size: 13px; font-weight: 600; letter-spacing: 2px; }
 .eyebrow > span { width: 19px; height: 1px; display: block; background: var(--gold); }
 .home-hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 30px; padding-bottom: 42px; border-bottom: 1px solid var(--border); }

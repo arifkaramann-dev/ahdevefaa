@@ -10,6 +10,7 @@ import { ThemePicker } from '@/components/theme-picker';
 import { Logo } from '@/components/brand/semse';
 import { FeedbackButton } from '@/components/feedback-button';
 import { GenderPrompt } from '@/components/gender-prompt';
+import { SocialLinks } from '@/components/social-links';
 import { PRINCIPLES, placeOf } from '@/lib/principles';
 
 // Daily rooms for the phone's bottom bar; the full index is grouped by the eight principles.
@@ -69,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main id="main-content" className="page-container"><div key={path} className="page-enter">{children}</div></main>
       <FeedbackButton />
       <GenderPrompt />
-      <footer className="app-footer"><span>Ahde Vefa · Gönülden gönüle bir yol</span><div><Link href="/rules">Adab</Link><Link href="/privacy">Mahremiyet</Link></div></footer>
+      <footer className="app-footer"><span>Ahde Vefa · Gönülden gönüle bir yol</span><div><Link href="/rules">Adab</Link><Link href="/privacy">Mahremiyet</Link><SocialLinks /></div></footer>
     </div>
     <nav className="bottom-nav" aria-label="Mobil ana menü">{BOTTOM.map(item => <Link key={item.href} href={item.href} className={isActive(item.href) ? 'active' : ''} aria-current={isActive(item.href) ? 'page' : undefined}><item.icon size={21} strokeWidth={1.7} /><span>{item.title}</span></Link>)}<button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={21} /><span>Menü</span></button></nav>
   </div>;
