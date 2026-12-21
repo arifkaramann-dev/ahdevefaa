@@ -176,7 +176,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
           </div>}
         </article>;
       })}
-      {loaded && !feed.posts.length && <div className="empty-state">{view === 'saved' ? 'Kaydettiğin bir şey yok.' : 'İlk sözü sen söyle.'}</div>}
+      {!session.user ? <div className="empty-state">Akış üyelere açık. <Link href="/login">Giriş yap</Link></div> : loaded && !feed.posts.length && <div className="empty-state">{view === 'saved' ? 'Kaydettiğin bir şey yok.' : 'İlk sözü sen söyle.'}</div>}
     </div>
   </section>;
 }

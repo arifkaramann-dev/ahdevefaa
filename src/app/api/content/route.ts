@@ -14,7 +14,7 @@ const TABLE: Record<Kind, 'lessons' | 'library_items' | 'events'> = { lessons: '
 const COLUMNS: Record<Kind, string> = {
   lessons: 'id,teacher_id,title,body,category,source,kind,work_title,is_published,created_at,video_id,featured_on',
   library: 'id,owner_id,title,description,category,source,is_published,created_at',
-  events: 'id,created_by,host_teacher_id,title,description,starts_at,ends_at,location,is_published,created_at',
+  events: 'id,created_by,host_teacher_id,title,description,starts_at,ends_at,location,is_published,created_at,audience',
 };
 const ownerColumn: Record<Kind, string> = { lessons: 'teacher_id', library: 'owner_id', events: 'created_by' };
 const kindSchema = z.enum(['lessons', 'library', 'events']);
@@ -29,6 +29,7 @@ const actionSchema = z.discriminatedUnion('action', [
     category: z.string().trim().max(100).default(''),
     source: z.string().trim().max(500).default(''),
     location: z.string().trim().max(300).default(''),
+    audience: z.enum(['herkes', 'kadin', 'erkek']).default('herkes'),
     starts_at: optionalDate,
     ends_at: optionalDate,
     is_published: z.boolean().default(true),
@@ -149,7 +150,7 @@ export async function POST(request: NextRequest) {
   } else {
     if (!input.starts_at) return apiError('Buluşmanın başlangıç zamanı gerekli.', 400);
     if (input.ends_at && input.ends_at < input.starts_at) return apiError('Bitiş zamanı başlangıçtan önce olamaz.', 400);
-    row = { created_by: user.id, host_teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, location: input.location, starts_at: input.starts_at, ends_at: input.ends_at ?? null, is_published: input.is_published };
+    row = { created_by: user.id, host_teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, location: input.location, audience: input.audience, starts_at: input.starts_at, ends_at: input.ends_at ?? null, is_published: input.is_published };
   }
   const result = await client.from(TABLE[input.kind]).insert(row).select('id').single();
   if (result.error) return apiError('İçerik kaydedilemedi.', result.error.code === '42501' ? 403 : 400);

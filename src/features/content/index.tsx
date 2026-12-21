@@ -10,7 +10,7 @@ import { YoutubeLink, YoutubePlayer } from '@/components/youtube-player';
 type Section = 'lessons' | 'library' | 'events';
 type Item = {
   id: string; title: string; description?: string; body?: string; category?: string; source?: string;
-  starts_at?: string; ends_at?: string | null; location?: string; is_published: boolean; created_at: string;
+  starts_at?: string; ends_at?: string | null; location?: string; audience?: 'herkes' | 'kadin' | 'erkek'; is_published: boolean; created_at: string;
   own: boolean; registrations: number; registered: boolean; video_id?: string | null; featured_on?: string | null;
 };
 type Listing = { items: Item[]; canPublish: boolean; isAdmin: boolean; signedIn: boolean };
@@ -32,7 +32,7 @@ export function ContentPage({ section }: { section: Section }) {
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', body: '', category: '', source: '', location: '', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
+  const [form, setForm] = useState({ title: '', body: '', category: '', source: '', location: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
   const [busy, setBusy] = useState(false);
   const copy = COPY[section];
 
@@ -64,10 +64,10 @@ export function ContentPage({ section }: { section: Section }) {
     try {
       await apiRequest('/api/content', 'POST', {
         action: 'create', kind: section, title: form.title, body: form.body, category: form.category, source: form.source,
-        location: form.location, starts_at: localInputToIso(form.starts_at), ends_at: localInputToIso(form.ends_at), is_published: form.is_published,
+        location: form.location, audience: form.audience, starts_at: localInputToIso(form.starts_at), ends_at: localInputToIso(form.ends_at), is_published: form.is_published,
         ...(section === 'lessons' ? { video: form.video, featured_on: form.video.trim() && form.featured_on ? form.featured_on : null } : {}),
       });
-      setForm({ title: '', body: '', category: '', source: '', location: '', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
+      setForm({ title: '', body: '', category: '', source: '', location: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
       setShowForm(false);
       await load();
       notify(form.is_published ? 'Yayımlandı.' : 'Taslak olarak saklandı.');
@@ -109,6 +109,7 @@ export function ContentPage({ section }: { section: Section }) {
           <div className="field"><label htmlFor="event-end">Bitiş (isteğe bağlı)</label><input id="event-end" type="datetime-local" value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} /></div>
         </div>
         <div className="field"><label htmlFor="event-location">Yer veya bağlantı</label><input id="event-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={300} /></div>
+        <div className="field"><label htmlFor="event-audience">Kimler için</label><select id="event-audience" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}><option value="herkes">Herkese</option><option value="kadin">Hanımlara</option><option value="erkek">Beylere</option></select></div>
       </>}
       <label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /><span>Hemen yayımla (yoksa yalnız sen görürsün)</span></label>
       <div className="row"><button className="button" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="button secondary" onClick={() => setShowForm(false)}>Vazgeç</button></div>
@@ -123,7 +124,7 @@ export function ContentPage({ section }: { section: Section }) {
         {(item.category || item.source) && <span className="muted">{item.category || 'Kaynak'}{item.source ? ` · ${item.source}` : ''}</span>}
         {section === 'events' && item.starts_at && <div className="row muted" style={{ margin: '8px 0' }}>
           <span className="row" style={{ gap: 4 }}><CalendarDays size={14} />{new Date(item.starts_at).toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span>
-          {item.location && <span className="row" style={{ gap: 4 }}><MapPin size={14} />{item.location}</span>}
+          {item.location && <span className="row" style={{ gap: 4 }}><MapPin size={14} />{item.location}</span>}{item.audience && item.audience !== 'herkes' && <span className="tag">{item.audience === 'kadin' ? 'Hanımlara' : 'Beylere'}</span>}
           <span className="row" style={{ gap: 4 }}><Users size={14} />{item.registrations} katılımcı</span>
         </div>}
         {item.video_id && <div className="lesson-video"><YoutubePlayer id={item.video_id} title={item.title} /><div className="row spread" style={{ marginTop: 6 }}>{item.featured_on ? <span className="muted">Güne başlarken: {new Date(`${item.featured_on}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</span> : <span />}<YoutubeLink id={item.video_id} /></div></div>}
