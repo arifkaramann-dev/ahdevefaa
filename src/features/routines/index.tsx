@@ -199,6 +199,8 @@ export function RoutinesPage() {
     <WeeklyPrinciple compact onAdded={() => void load()} />
     <Intention note={intention} busy={busy} onSave={saveIntention} />
 
+    {loaded && <PrayerStrip settings={vakit} today={today} onOpen={() => setRemindersOpen(true)} />}
+
     <div className="planner-toolbar">
       <div className="planner-views" role="tablist" aria-label="Görünüm">
         <button role="tab" aria-selected={view === 'day'} className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}>Gün</button>
@@ -210,7 +212,6 @@ export function RoutinesPage() {
         <button className="icon-button planner-tags" onClick={() => setCategoriesOpen(true)} aria-label="Kategorileri düzenle" title="Kategoriler"><Tags size={16} /></button>
       </div>
       <div className="planner-actions">
-        <button className="icon-button" onClick={() => setRemindersOpen(true)} aria-label="Vakitler ve hatırlatıcılar" title="Vakitler ve hatırlatıcılar"><Bell size={16} /></button>
         <button className="button secondary" onClick={() => setPresetsOpen(true)}>Şablonlar</button>
         <button className="button" onClick={() => setEditing({ date: today })}><Plus size={16} /> Yeni iş</button>
       </div>
@@ -542,7 +543,7 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
       {frequency !== 'once' && <div className="field"><label htmlFor="pf-end">Bitiş <small>isteğe bağlı</small></label><input id="pf-end" className="input" type="date" value={dueDate} min={startDate} onChange={(event) => setDueDate(event.target.value)} /></div>}
       <div className="field"><label htmlFor="pf-remind">Hatırlat</label><select id="pf-remind" className="input" value={remind} onChange={(event) => setRemind(event.target.value)}>
         <option value="">Kapalı</option><option value="0">Vaktinde</option>{[5, 10, 15, 30, 60].map((value) => <option key={value} value={value}>{value} dk önce</option>)}
-      </select>{remind !== '' && anchor === 'none' && !time && <small>Saat ya da vakit seç.</small>}{remind !== '' && !time && anchor !== 'none' && <small>Vakte göre hatırlatma için konumunu seç (zil simgesi).</small>}</div>
+      </select>{remind !== '' && anchor === 'none' && !time && <small>Saat ya da vakit seç.</small>}{remind !== '' && !time && anchor !== 'none' && <small>Vakte göre hatırlatma için yukarıdaki vakitler şeridinden ilini seç.</small>}</div>
       <div className="field"><label htmlFor="pf-note">Not <small>isteğe bağlı</small></label><textarea id="pf-note" className="input" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={2} /></div>
       <div className="dialog-actions">
         {routine && <button type="button" className="button ghost planner-remove" onClick={() => onArchive(routine)}><Trash2 size={15} /> Kaldır</button>}
@@ -784,4 +785,37 @@ export function RemindersDialog({ settings, onClose, onSaved }: { settings: Remi
       </div>
     </div>
   </Dialog>;
+}
+
+/** Günün ezan saatleri, sıradaki vakte kalan süre ve hatırlatıcıların durumu. */
+function PrayerStrip({ settings, today, onOpen }: { settings: ReminderSettings | null; today: string; onOpen: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
+  if (settings?.latitude == null || settings?.longitude == null) {
+    return <section className="prayer-strip is-empty" aria-label="Ezan saatleri">
+      <div><h2>Ezan saatleri</h2><p>İlini seç; saatler burada dursun, istersen ezandan önce haber verelim.</p></div>
+      <button type="button" className="button" onClick={onOpen}><Bell size={16} /> İlini seç</button>
+    </section>;
+  }
+  const lat = Number(settings.latitude);
+  const lon = Number(settings.longitude);
+  const times = prayerTimes(lat, lon, today);
+  const upcoming = PRAYER_SLOTS.find((slot) => times[slot].getTime() > now);
+  const target = upcoming ? times[upcoming] : prayerTimes(lat, lon, addDays(today, 1)).Sabah;
+  const left = Math.max(0, Math.ceil((target.getTime() - now) / 60_000));
+  const remaining = [left >= 60 ? `${Math.floor(left / 60)} sa` : '', left % 60 || left < 60 ? `${left % 60} dk` : ''].filter(Boolean).join(' ');
+  const anyOn = PRAYER_SLOTS.some((slot) => settings.prayer_minutes?.[slot] != null);
+  return <section className="prayer-strip" aria-label="Ezan saatleri">
+    <header>
+      <div><h2>{upcoming ?? 'Sabah'} ezanına {remaining}</h2><p>{settings.place || 'Konumun'} · yaklaşık saatler</p></div>
+      <button type="button" className={`button${anyOn ? ' secondary' : ''}`} onClick={onOpen}><Bell size={16} /> {anyOn ? 'Hatırlatıcılar' : 'Hatırlatıcı kur'}</button>
+    </header>
+    <ol>{PRAYER_SLOTS.map((slot) => {
+      const minutes = settings.prayer_minutes?.[slot];
+      return <li key={slot} className={slot === upcoming ? 'is-next' : ''}>
+        <span>{slot}</span><strong>{formatTime(times[slot], settings.timezone)}</strong>
+        <small>{minutes == null ? 'Kapalı' : <><Bell size={11} aria-hidden="true" /> {minutes === 0 ? 'Vaktinde' : `${minutes} dk önce`}</>}</small>
+      </li>;
+    })}</ol>
+  </section>;
 }

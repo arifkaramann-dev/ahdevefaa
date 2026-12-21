@@ -191,3 +191,21 @@
 .reminder-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .reminder-list li small { color: var(--muted); }
 .reminder-list select { max-width: 160px; }
+/* Ezan saatleri şeridi */
+.prayer-strip { margin: 18px 0 22px; padding: 18px 20px; border: 1px solid var(--line-strong); border-top: 3px solid var(--accent); }
+.prayer-strip header, .prayer-strip.is-empty { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.prayer-strip h2 { margin: 0; font-family: var(--heading-font); font-size: 1.45rem; }
+.prayer-strip p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+.prayer-strip ol { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.prayer-strip li { display: grid; gap: 3px; justify-items: center; align-content: start; padding: 10px 2px; border-bottom: 2px solid var(--line); text-align: center; }
+.prayer-strip li strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.prayer-strip li small { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: .72rem; }
+.prayer-strip li.is-next { border-bottom-color: var(--accent); }
+.prayer-strip li.is-next span { font-weight: 700; }
+@media (max-width: 560px) {
+  .prayer-strip { padding: 14px 12px; }
+  .prayer-strip .button { width: 100%; justify-content: center; }
+  .prayer-strip li strong { font-size: 1.02rem; }
+  .prayer-strip li span { font-size: .82rem; }
+  .prayer-strip li small { font-size: .64rem; }
+}
