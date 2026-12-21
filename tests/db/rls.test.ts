@@ -23,6 +23,7 @@ beforeAll(async () => {
     await createUser(db, { id, email: `${u}@x.co`, username: u, fullName: u.toUpperCase() });
   }
   await db.exec(`reset role;
+    update public.profiles set gender='erkek';
     update public.roles set role='admin' where user_id='${ADMIN}';
     update public.roles set role='teacher' where user_id='${T}';
     insert into public.teachers(id, display_name, approved) values ('${T}', 'Hoca', true);`);
@@ -208,6 +209,7 @@ describe('dervishes of the same teacher and circles', () => {
   beforeAll(async () => {
     for (const [id, u] of [[Y, 'yusuf'], [Z, 'zeynep']]) {
       await createUser(db, { id, email: `${u}@x.co`, username: u, fullName: u });
+      await db.exec(`reset role; update public.profiles set gender='erkek' where id='${id}'`);
       await q(id, `select public.apply_teacher($1, '')`, [T]);
     }
     for (const app of await q(T, `select id from public.teacher_applications where status='pending'`)) {
@@ -429,5 +431,75 @@ describe('feedback', () => {
     expect((await q(ADMIN, `select count(*)::int as n from public.notifications where user_id = $1 and kind = 'feedback'`, [ADMIN]))[0].n).toBe(2);
     await q(ADMIN, `update public.feedback set status = 'done'`);
     expect(await q(S, `update public.feedback set status = 'new' returning id`)).toHaveLength(0);
+  });
+});
+
+describe('haremlik-selamlık', () => {
+  const K = '00000000-0000-0000-0000-0000000000f1';
+  const K2 = '00000000-0000-0000-0000-0000000000f2';
+  const N = '00000000-0000-0000-0000-0000000000f3';
+  beforeAll(async () => {
+    await db.exec('reset role');
+    await db.query(`insert into auth.users(id, email, encrypted_password, raw_user_meta_data)
+      values ($1, 'k@x.co', 'x', '{"username":"kadin1","full_name":"Kadın","gender":"kadin"}'::jsonb)`, [K]);
+    await db.query(`insert into auth.users(id, email, encrypted_password, raw_user_meta_data)
+      values ($1, 'k2@x.co', 'x', '{"username":"kadin2","full_name":"Kadın 2","gender":"kadin"}'::jsonb)`, [K2]);
+    await createUser(db, { id: N, email: 'n@x.co', username: 'yeniuye', fullName: 'Yeni' });
+  });
+
+  it('takes gender at sign-up and lets a member choose it only once', async () => {
+    expect((await q(K, `select gender from public.profiles where id = $1`, [K]))[0].gender).toBe('kadin');
+    expect((await q(N, `select gender from public.profiles where id = $1`, [N]))[0].gender).toBeNull();
+    await denied(N, `select public.set_my_gender('baska')`);
+    await denied(N, `update public.profiles set gender = 'erkek' where id = $1`, [N]);
+    await q(N, `select public.set_my_gender('kadin')`);
+    await denied(N, `select public.set_my_gender('erkek')`);
+    await denied(S, `select public.admin_set_gender($1, 'erkek')`, [N]);
+    await q(ADMIN, `select public.admin_set_gender($1, 'kadin')`, [N]);
+  });
+
+  it('keeps men and women apart in friendship, search and messaging', async () => {
+    await denied(K, `select public.send_friend_request($1)`, [S]);
+    await denied(S, `select public.send_friend_request($1)`, [K]);
+    expect(await q(K, `select id from public.search_members('talebe')`)).toHaveLength(0);
+    expect((await q(K, `select id from public.search_members('kadin2')`))).toHaveLength(1);
+    await q(K, `select public.send_friend_request($1)`, [K2]);
+    const [request] = await q(K2, `select id from public.friendships where status = 'pending'`);
+    await q(K2, `select public.respond_friend_request($1, true)`, [request.id]);
+    expect((await q(K, `select relation from public.my_contacts()`)).map((row) => row.relation)).toEqual(['arkadas']);
+    await q(K, `select public.create_direct_conversation($1)`, [K2]);
+    await denied(K, `select public.create_direct_conversation($1)`, [S]);
+    await denied(K, `select public.create_group_conversation('Halka', array[$1, $2]::uuid[])`, [K2, S]);
+  });
+
+  it('shows the community feed only to the same side', async () => {
+    const [{ create_post: post }] = await q(K, `select public.create_post('{"body":"Hanımlar halkası","area":"dergah","visibility":"public"}'::jsonb)`);
+    expect(await q(K2, `select id from public.posts where id = $1`, [post.id])).toHaveLength(1);
+    expect(await q(S, `select id from public.posts where id = $1`, [post.id])).toHaveLength(0);
+    expect(await q(null, `select id from public.posts where id = $1`, [post.id])).toHaveLength(0);
+    await denied(S, `insert into public.comments(post_id, author_id, body) values ($1, $2, 'x')`, [post.id, S]);
+    await q(K2, `insert into public.comments(post_id, author_id, body) values ($1, $2, 'Amin')`, [post.id, K2]);
+    expect(await q(S, `select id from public.comments where post_id = $1`, [post.id])).toHaveLength(0);
+  });
+
+  it('lets a member without a gender neither post nor write', async () => {
+    const M = '00000000-0000-0000-0000-0000000000f4';
+    await createUser(db, { id: M, email: 'm@x.co', username: 'secmemis', fullName: 'Seçmemiş' });
+    await denied(M, `select public.create_post('{"body":"x","area":"dergah","visibility":"public"}'::jsonb)`);
+    await denied(M, `select public.send_friend_request($1)`, [S]);
+    expect(await q(M, `select id from public.posts where side is not null`)).toHaveLength(0);
+  });
+
+  it('connects a hoca only with dervishes of the same side', async () => {
+    await denied(K, `select public.apply_teacher($1, '')`, [T]);
+  });
+
+  it('shows meetings for women, men or everyone', async () => {
+    const [women] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published, audience) values ($1, 'Hanımlar sohbeti', now() + interval '1 day', true, 'kadin') returning id`, [ADMIN]);
+    expect(await q(K, `select id from public.events where id = $1`, [women.id])).toHaveLength(1);
+    expect(await q(S, `select id from public.events where id = $1 and created_by <> $2`, [women.id, S])).toHaveLength(0);
+    expect(await q(null, `select id from public.events where id = $1`, [women.id])).toHaveLength(0);
+    await q(K, `insert into public.event_registrations(event_id, user_id) values ($1, $2)`, [women.id, K]);
+    await denied(S, `insert into public.event_registrations(event_id, user_id) values ($1, $2)`, [women.id, S]);
   });
 });

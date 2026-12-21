@@ -166,7 +166,7 @@ function StudentPracticeSummary({ studentId, prayers, worships, wirds, wirdLogs 
 }
 
 type AdminReport = { id: string; reporter_name: string; target_type: string; target_id: string; target_excerpt: string; reason: string; status: string; created_at: string };
-type AdminUser = { id: string; full_name: string; username: string; email: string; role: 'member' | 'dervish' | 'teacher' | 'admin'; suspended: boolean; created_at: string };
+type AdminUser = { id: string; full_name: string; username: string; email: string; role: 'member' | 'dervish' | 'teacher' | 'admin'; suspended: boolean; created_at: string; gender?: 'kadin' | 'erkek' | null };
 type AdminRequest = { id: string; user_id: string; name: string; username: string; bio: string; status: string; created_at: string };
 const ROLE_LABELS: Record<AdminUser['role'], string> = { member: 'Üye', dervish: 'Derviş', teacher: 'Hoca', admin: 'Yönetici' };
 const STAT_LABELS: Record<string, string> = { users: 'Üye', teachers: 'Onaylı hoca', posts: 'Paylaşım', reports: 'Şikâyet', lessons: 'Sohbet', library_items: 'Kaynak' };
@@ -242,11 +242,12 @@ export function AdminPage() {
 
     {tab === 'users' && <section className="card">
       <form className="row" style={{ marginBottom: 12 }} onSubmit={(event) => { event.preventDefault(); void load(query); }}><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ad veya kullanıcı adı ara…" style={{ flex: 1 }} aria-label="Üye ara" /><button className="button secondary">Ara</button></form>
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>Üye</th><th>E-posta</th><th>Rol</th><th>Durum</th><th /></tr></thead><tbody>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Üye</th><th>E-posta</th><th>Rol</th><th>Taraf</th><th>Durum</th><th /></tr></thead><tbody>
         {users.map((user) => <tr key={user.id}>
           <td><strong>{user.full_name}</strong><br /><small className="muted">@{user.username}</small></td>
           <td><small>{user.email}</small></td>
           <td><select value={user.role} disabled={busy || user.id === session.user?.id} aria-label="Rol" onChange={async (event) => { const role = event.target.value as AdminUser['role']; if (await confirm({ title: 'Rolü değiştir', message: `${user.full_name} adlı üyenin rolü “${ROLE_LABELS[role]}” olacak.`, confirmLabel: 'Değiştir' })) void act({ action: 'setRole', user_id: user.id, role }, 'Rol güncellendi.'); }} style={{ minHeight: 34, padding: '4px 8px' }}>{Object.entries(ROLE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></td>
+          <td><select value={user.gender ?? ''} disabled={busy} aria-label="Haremlik-selamlık" onChange={async (event) => { const gender = event.target.value; if (!gender) return; try { await apiRequest('/api/profile/gender', 'POST', { gender, user_id: user.id }); setUsers((list) => list.map((u) => u.id === user.id ? { ...u, gender: gender as 'kadin' | 'erkek' } : u)); } catch (error) { notify(error instanceof Error ? error.message : 'Değiştirilemedi.'); } }}><option value="">Seçilmedi</option><option value="kadin">Hanım</option><option value="erkek">Bey</option></select></td>
           <td>{user.suspended ? <span className="tag alert">Askıda</span> : <span className="tag">Aktif</span>}</td>
           <td>{user.id !== session.user?.id && <button className="button secondary small" disabled={busy} onClick={async () => { if (await confirm({ title: user.suspended ? 'Askıyı kaldır' : 'Üyeyi askıya al', message: user.suspended ? `${user.full_name} yeniden paylaşım yapabilecek.` : `${user.full_name} askıya alınacak; paylaşım ve yorum yapamayacak.`, confirmLabel: 'Onayla', danger: !user.suspended })) void act({ action: 'setSuspension', user_id: user.id, suspended: !user.suspended }, user.suspended ? 'Askı kaldırıldı.' : 'Üye askıya alındı.'); }}>{user.suspended ? 'Askıyı kaldır' : 'Askıya al'}</button>}</td>
         </tr>)}

@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
     schemaReady = probes.every((probe) => !isMissingSchemaError(probe.error));
     if (verified && schemaReady) {
       const [profileResult, roleResult] = await Promise.all([
-        client.from('profiles').select('id,full_name,username,bio,avatar_path,notification_preferences').eq('id', verified.id).maybeSingle(),
+        client.from('profiles').select('id,full_name,username,bio,avatar_path,notification_preferences,gender').eq('id', verified.id).maybeSingle(),
         client.from('roles').select('role').eq('user_id', verified.id).maybeSingle(),
       ]);
       if (profileResult.error || roleResult.error) {

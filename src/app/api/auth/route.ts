@@ -12,7 +12,7 @@ const email = z.string().trim().email().max(254);
 const password = z.string().min(8).max(72);
 const schemas = z.discriminatedUnion('action', [
   z.object({ action: z.literal('signIn'), email, password: z.string().min(1).max(72) }).strict(),
-  z.object({ action: z.literal('signUp'), email, password, full_name: z.string().trim().min(1).max(100), username: z.string().trim().regex(/^[a-zA-Z0-9_]{3,24}$/), bio: z.string().trim().max(400).optional() }).strict(),
+  z.object({ action: z.literal('signUp'), email, password, full_name: z.string().trim().min(1).max(100), username: z.string().trim().regex(/^[a-zA-Z0-9_]{3,24}$/), gender: z.enum(['kadin', 'erkek']), bio: z.string().trim().max(400).optional() }).strict(),
   z.object({ action: z.literal('signOut') }).strict(),
   z.object({ action: z.literal('resetPassword'), email }).strict(),
   z.object({ action: z.literal('updatePassword'), password }).strict(),
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     const { error } = await client.auth.signUp({
       email: input.email,
       password: input.password,
-      options: { data: { full_name: input.full_name, username: input.username.toLowerCase(), bio: input.bio ?? '' } },
+      options: { data: { full_name: input.full_name, username: input.username.toLowerCase(), gender: input.gender, bio: input.bio ?? '' } },
     });
     if (error) {
       if (error.message.toLowerCase().includes('email rate limit') || error.message.toLowerCase().includes('over_email_send_rate_limit')) {

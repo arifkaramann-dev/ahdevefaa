@@ -1,5 +1,5 @@
 export type Role = 'member' | 'dervish' | 'teacher' | 'admin';
-export type Profile = { id: string; full_name: string; username: string; bio: string | null; avatar_path: string | null; notification_preferences?: Record<string, boolean> };
+export type Profile = { id: string; full_name: string; username: string; bio: string | null; avatar_path: string | null; notification_preferences?: Record<string, boolean>; gender?: 'kadin' | 'erkek' | null };
 export type SessionState = { configured: boolean; user: { id: string; email?: string } | null; profile: Profile | null; role: Role; schemaReady: boolean; error?: string };
 export type MoodEntry = { id: string; user_id: string; mood: string; note: string; recorded_at: string };
 export type PrayerEntry = { id: string; user_id: string; date: string; prayer: string; completed: boolean };
