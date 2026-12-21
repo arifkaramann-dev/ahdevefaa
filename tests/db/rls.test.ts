@@ -594,3 +594,37 @@ describe('reminders', () => {
     expect((await db.query(`select private.queue_due_reminders($1) as n`, ['2026-12-23T17:50:00Z'])).rows[0].n).toBe(0);
   });
 });
+
+describe('table grants match what the app writes', () => {
+  // PostgREST upsert'i gönderilen bütün sütunları günceller; anahtar sütunlar da dahil.
+  it('saves a prayer, a wird log and a reflection twice', async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await q(S, `insert into public.prayer_entries(user_id, date, prayer, completed) values ($1, '2027-02-01', 'Sabah', true)
+        on conflict (user_id, date, prayer) do update set user_id = excluded.user_id, date = excluded.date, prayer = excluded.prayer, completed = excluded.completed`, [S]);
+    }
+    expect(await q(S, `select id from public.prayer_entries where date = '2027-02-01'`)).toHaveLength(1);
+    const [wird] = await q(S, `insert into public.wirds(user_id, name, target, start_date, frequency) values ($1, 'Salavat', 100, '2027-02-01', 'daily') returning id`, [S]);
+    for (let i = 0; i < 2; i += 1) {
+      await q(S, `insert into public.wird_logs(user_id, wird_id, date, amount) values ($1, $2, '2027-02-01', 50)
+        on conflict (user_id, wird_id, date) do update set user_id = excluded.user_id, wird_id = excluded.wird_id, date = excluded.date, amount = excluded.amount`, [S, wird.id]);
+    }
+    await q(S, `update public.self_reflections set user_id = $1 where user_id = $1`, [S]);
+    await denied(S, `update public.prayer_entries set user_id = $1 where date = '2027-02-01'`, [T]);
+    await denied(S, `update public.wird_logs set user_id = $1 where wird_id = $2`, [T, wird.id]);
+  });
+
+  it('gives members the tables they use and visitors none of the private ones', async () => {
+    await db.exec('reset role');
+    const can = async (role: string, table: string, privilege: string) =>
+      (await db.query(`select has_any_column_privilege($1, $2, $3) or has_table_privilege($1, $2, $3) as ok`, [role, `public.${table}`, privilege])).rows[0].ok;
+    for (const table of ['post_saves', 'user_blocks', 'letter_archives', 'media_files']) {
+      expect(await can('authenticated', table, 'select'), table).toBe(true);
+      expect(await can('authenticated', table, 'insert'), table).toBe(true);
+      expect(await can('anon', table, 'select'), table).toBe(false);
+    }
+    await q(S, `insert into public.user_blocks(blocker_id, blocked_id) values ($1, $2) on conflict do nothing`, [S, X]);
+    expect(await q(X, `select * from public.user_blocks where blocker_id = $1`, [S])).toHaveLength(0);
+    await q(S, `delete from public.user_blocks where blocker_id = $1`, [S]);
+    await denied(S, `insert into public.user_blocks(blocker_id, blocked_id) values ($1, $2)`, [X, S]);
+  });
+});
