@@ -569,6 +569,18 @@ describe('reminders', () => {
     expect((await q(S, `select title from public.notifications where kind = 'reminder'`))[0].title).toBe('Akşam vakti yaklaşıyor');
   });
 
+  it('reminds a task after its prayer and lets templates cover all five', async () => {
+    const [routine] = await q(S, `insert into public.routines(user_id, title, frequency, start_date, anchor_prayer, remind_minutes) values ($1, 'Tesbihat', 'daily', '2027-01-01', 'Akşam', -15) returning id`, [S]);
+    await db.exec('reset role');
+    const [{ at }] = (await db.query(`select at from private.prayer_utc(41.01, 28.98, '2027-01-05') where slot = 'Akşam'`)).rows as Array<{ at: Date }>;
+    const after = (minutes: number) => new Date(new Date(at).getTime() + minutes * 60_000).toISOString();
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, [after(5)])).rows[0].n).toBe(0);
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, [after(16)])).rows[0].n).toBe(1);
+    await q(S, `delete from public.routines where id = $1`, [routine.id]);
+    expect((await q(S, `select anchor_prayer from public.routine_templates where title = 'Namaz sonrası tesbihat'`))[0].anchor_prayer).toBe('Beş vakit');
+    await denied(S, `insert into public.routines(user_id, title, start_date, anchor_prayer) values ($1, 'x', '2027-01-01', 'Beş vakit')`, [S]);
+  });
+
   it('reminds a task before its time unless it is done or turned off', async () => {
     const [routine] = await q(S, `insert into public.routines(user_id, title, frequency, start_date, scheduled_time, remind_minutes) values ($1, 'Kitap oku', 'daily', '2026-12-01', '21:00', 15) returning id`, [S]);
     await db.exec('reset role');

@@ -13,6 +13,9 @@ function addDays(date: string, amount: number) { const value = new Date(`${date}
 const frequency = z.enum(['once', 'daily', 'weekdays', 'weekly', 'monthly']);
 const color = z.enum(['forest', 'gold', 'stone', 'plum', 'blue']);
 const anchorPrayer = z.enum(['none', 'Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']);
+const FIVE_PRAYERS = ['Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'] as const;
+// 'Beş vakit' yalnızca eklerken geçerlidir: her vakte ayrı bir iş açılır.
+const anchorOrAll = z.enum(['none', ...FIVE_PRAYERS, 'Beş vakit']);
 const scheduledTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null);
 const energy = z.enum(['low', 'gentle', 'steady', 'good']);
 const routineFields = {
@@ -30,13 +33,13 @@ const routineFields = {
   ideal_step: z.string().trim().max(500).default(''),
   anchor_prayer: anchorPrayer.default('none'),
   scheduled_time: scheduledTime,
-  remind_minutes: z.number().int().min(0).max(180).nullable().default(null),
+  remind_minutes: z.number().int().min(-180).max(180).nullable().default(null),
   priority: z.number().int().min(1).max(3).default(2),
   category_id: z.string().uuid().nullable().default(null),
 };
 const tone = z.enum(['forest', 'gold', 'stone', 'plum', 'blue']);
 const categoryName = z.string().trim().min(1).max(40);
-const createSchema = z.object({ action: z.literal('create'), ...routineFields }).strict();
+const createSchema = z.object({ action: z.literal('create'), ...routineFields, anchor_prayer: anchorOrAll.default('none') }).strict();
 const updateSchema = z.object({ action: z.literal('update'), id: z.string().uuid(), ...Object.fromEntries(Object.entries(routineFields).map(([key, schema]) => [key, (schema as z.ZodTypeAny).optional()])) }).strict();
 const deleteSchema = z.object({ action: z.literal('delete'), id: z.string().uuid() }).strict();
 const toggleSchema = z.object({ action: z.literal('toggle'), routine_id: z.string().uuid(), date: dateKey, completed: z.boolean(), note: z.string().trim().max(500).default('') }).strict();
@@ -53,7 +56,7 @@ const templateFields = {
   description: z.string().trim().max(500),
   frequency,
   days_of_week: z.array(z.number().int().min(0).max(6)).max(7),
-  anchor_prayer: anchorPrayer,
+  anchor_prayer: anchorOrAll,
   category: z.string().trim().max(40),
 };
 const templateCreateSchema = z.object({ action: z.literal('template_create'), shared: z.boolean(), ...templateFields }).strict();
@@ -206,6 +209,12 @@ export async function POST(request: NextRequest) {
   }
   if (parsed.data.action === 'create') {
     const { action: _action, ...data } = parsed.data;
+    if (data.anchor_prayer === 'Beş vakit') {
+      const rows = FIVE_PRAYERS.map((prayer) => ({ ...data, anchor_prayer: prayer, scheduled_time: null, user_id: user.id }));
+      const added = await client.from('routines').insert(rows).select();
+      if (added.error) return apiError('Rutin oluşturulamadı.', 503);
+      return json({ routines: added.data }, 201);
+    }
     const result = await client.from('routines').insert({ ...data, user_id: user.id }).select().single();
     if (result.error) return apiError(routinesSchemaError(result.error) ? 'Rutin modülü henüz kurulmamış. Birazdan tekrar dene.' : 'Rutin oluşturulamadı.', 503);
     return json({ routine: result.data }, 201);

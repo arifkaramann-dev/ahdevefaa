@@ -36,8 +36,9 @@ const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const DAY_NUMBERS = [1, 2, 3, 4, 5, 6, 0];
 
 type TemplateKind = 'evrad' | 'gundelik';
-type Template = { id: string; owner_id: string | null; kind: TemplateKind; title: string; description: string; frequency: Frequency; days_of_week: number[]; anchor_prayer: PrayerSlot; category: string; position: number };
-type Draft = { description: string; anchor: PrayerSlot; frequency: Frequency; days: number[] };
+type Template = { id: string; owner_id: string | null; kind: TemplateKind; title: string; description: string; frequency: Frequency; days_of_week: number[]; anchor_prayer: SlotChoice; category: string; position: number };
+type SlotChoice = PrayerSlot | 'Beş vakit';
+type Draft = { description: string; anchor: SlotChoice; frequency: Frequency; days: number[] };
 const TEMPLATE_KINDS: Array<{ id: TemplateKind; title: string }> = [{ id: 'evrad', title: 'Evrad' }, { id: 'gundelik', title: 'Gündelik' }];
 
 function scheduled(routine: Routine, date: string) {
@@ -494,7 +495,7 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
   const [title, setTitle] = useState(routine?.title ?? '');
   const [description, setDescription] = useState(routine?.description ?? '');
   const [categoryId, setCategoryId] = useState(routine?.category_id ?? '');
-  const [anchor, setAnchor] = useState<PrayerSlot>(routine?.anchor_prayer ?? 'none');
+  const [anchor, setAnchor] = useState<SlotChoice>(routine?.anchor_prayer ?? 'none');
   const [time, setTime] = useState(routine?.scheduled_time?.slice(0, 5) ?? '');
   const [frequency, setFrequency] = useState<Frequency>(routine?.frequency ?? 'once');
   const [days, setDays] = useState<number[]>(routine?.days_of_week ?? []);
@@ -532,8 +533,8 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
         <div className="field"><label htmlFor="pf-priority">Öncelik</label><select id="pf-priority" className="input" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="1">Önemli</option><option value="2">Normal</option><option value="3">Bekleyebilir</option></select></div>
       </div>
       <div className="field-row">
-        <div className="field"><label htmlFor="pf-anchor">Vakit</label><select id="pf-anchor" className="input" value={anchor} onChange={(event) => setAnchor(event.target.value as PrayerSlot)}>{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.id === 'none' ? 'Esnek' : `${lane.title} – ${lane.until.toLocaleLowerCase('tr')}`}</option>)}</select></div>
-        <div className="field"><label htmlFor="pf-time">Saat <small>isteğe bağlı</small></label><input id="pf-time" className="input" type="time" value={time} onChange={(event) => setTime(event.target.value)} /></div>
+        <div className="field"><label htmlFor="pf-anchor">Vakit</label><select id="pf-anchor" className="input" value={anchor} onChange={(event) => { const next = event.target.value as SlotChoice; setAnchor(next); if (next === 'Beş vakit') { setTime(''); if (frequency === 'once') setFrequency('daily'); } }}>{!routine && <option value="Beş vakit">Beş vakit sonrası</option>}{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.id === 'none' ? 'Esnek' : `${lane.title} – ${lane.until.toLocaleLowerCase('tr')}`}</option>)}</select></div>
+        <div className="field"><label htmlFor="pf-time">Saat <small>isteğe bağlı</small></label><input id="pf-time" className="input" type="time" value={time} disabled={anchor === 'Beş vakit'} onChange={(event) => setTime(event.target.value)} /></div>
       </div>
       <div className="field-row">
         <div className="field"><label htmlFor="pf-frequency">Tekrar</label><select id="pf-frequency" className="input" value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>{frequencies.map((value) => <option key={value} value={value}>{FREQUENCY_LABELS[value]}</option>)}</select></div>
@@ -542,7 +543,7 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
       {frequency === 'weekly' && <div className="field"><span className="planner-field-label">Günler</span><div className="planner-days" role="group" aria-label="Günler">{WEEKDAYS.map((label, index) => { const day = DAY_NUMBERS[index]; const on = days.includes(day); return <button type="button" key={label} className={`chip${on ? ' is-active' : ''}`} aria-pressed={on} onClick={() => setDays((current) => on ? current.filter((item) => item !== day) : [...current, day].sort())}>{label}</button>; })}</div></div>}
       {frequency !== 'once' && <div className="field"><label htmlFor="pf-end">Bitiş <small>isteğe bağlı</small></label><input id="pf-end" className="input" type="date" value={dueDate} min={startDate} onChange={(event) => setDueDate(event.target.value)} /></div>}
       <div className="field"><label htmlFor="pf-remind">Hatırlat</label><select id="pf-remind" className="input" value={remind} onChange={(event) => setRemind(event.target.value)}>
-        <option value="">Kapalı</option><option value="0">Vaktinde</option>{[5, 10, 15, 30, 60].map((value) => <option key={value} value={value}>{value} dk önce</option>)}
+        <option value="">Kapalı</option><option value="0">Vaktinde</option>{[5, 10, 15, 30, 60].map((value) => <option key={value} value={value}>{value} dk önce</option>)}{[5, 10, 15, 30, 60].map((value) => <option key={-value} value={-value}>{value} dk sonra</option>)}
       </select>{remind !== '' && anchor === 'none' && !time && <small>Saat ya da vakit seç.</small>}{remind !== '' && !time && anchor !== 'none' && <small>Vakte göre hatırlatma için yukarıdaki vakitler şeridinden ilini seç.</small>}</div>
       <div className="field"><label htmlFor="pf-note">Not <small>isteğe bağlı</small></label><textarea id="pf-note" className="input" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={2} /></div>
       <div className="dialog-actions">
@@ -557,7 +558,7 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
 function draftOf(template: Template): Draft {
   return { description: template.description, anchor: template.anchor_prayer, frequency: template.frequency, days: template.days_of_week };
 }
-function templateDetail(template: { frequency: Frequency; days_of_week: number[]; anchor_prayer: PrayerSlot; description: string }) {
+function templateDetail(template: { frequency: Frequency; days_of_week: number[]; anchor_prayer: SlotChoice; description: string }) {
   const days = template.frequency === 'weekly' ? DAY_NUMBERS.filter((day) => template.days_of_week.includes(day)).map((day) => WEEKDAYS[DAY_NUMBERS.indexOf(day)]).join(', ') : FREQUENCY_LABELS[template.frequency];
   return [days, template.anchor_prayer !== 'none' ? template.anchor_prayer : null, template.description].filter(Boolean).join(' · ');
 }
@@ -569,7 +570,7 @@ function DaysPicker({ days, onChange }: { days: number[]; onChange: (days: numbe
 function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
   return <div className="planner-draft">
     <input className="input" value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} maxLength={500} placeholder="Adet veya not" aria-label="Adet veya not" />
-    <select className="input" value={draft.anchor} onChange={(event) => onChange({ ...draft, anchor: event.target.value as PrayerSlot })} aria-label="Vakit">{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.title}</option>)}</select>
+    <select className="input" value={draft.anchor} onChange={(event) => onChange({ ...draft, anchor: event.target.value as SlotChoice })} aria-label="Vakit"><option value="Beş vakit">Beş vakit sonrası</option>{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.title}</option>)}</select>
     <select className="input" value={draft.frequency} onChange={(event) => onChange({ ...draft, frequency: event.target.value as Frequency })} aria-label="Tekrar">{(['daily', 'weekdays', 'weekly', 'monthly', 'once'] as Frequency[]).map((value) => <option key={value} value={value}>{FREQUENCY_LABELS[value]}</option>)}</select>
     {draft.frequency === 'weekly' && <DaysPicker days={draft.days} onChange={(days) => onChange({ ...draft, days })} />}
   </div>;
@@ -627,7 +628,7 @@ function TemplateEditor({ template, kind, categories, isAdmin, onBack, onSaved }
   const [description, setDescription] = useState(template?.description ?? '');
   const [templateKind, setTemplateKind] = useState<TemplateKind>(template?.kind ?? kind);
   const [category, setCategory] = useState(template?.category ?? (kind === 'evrad' ? 'İbadet' : ''));
-  const [anchor, setAnchor] = useState<PrayerSlot>(template?.anchor_prayer ?? 'none');
+  const [anchor, setAnchor] = useState<SlotChoice>(template?.anchor_prayer ?? 'none');
   const [frequency, setFrequency] = useState<Frequency>(template?.frequency ?? 'daily');
   const [days, setDays] = useState<number[]>(template?.days_of_week ?? []);
   const [shared, setShared] = useState(template ? template.owner_id === null : false);
@@ -664,7 +665,7 @@ function TemplateEditor({ template, kind, categories, isAdmin, onBack, onSaved }
       <div className="field"><label htmlFor="tf-category">Kategori</label><select id="tf-category" className="input" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Kategorisiz</option>{categoryNames.map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
     </div>
     <div className="field-row">
-      <div className="field"><label htmlFor="tf-anchor">Vakit</label><select id="tf-anchor" className="input" value={anchor} onChange={(event) => setAnchor(event.target.value as PrayerSlot)}>{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.title}</option>)}</select></div>
+      <div className="field"><label htmlFor="tf-anchor">Vakit</label><select id="tf-anchor" className="input" value={anchor} onChange={(event) => setAnchor(event.target.value as SlotChoice)}><option value="Beş vakit">Beş vakit sonrası</option>{LANES.map((lane) => <option key={lane.id} value={lane.id}>{lane.title}</option>)}</select></div>
       <div className="field"><label htmlFor="tf-frequency">Tekrar</label><select id="tf-frequency" className="input" value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>{(['daily', 'weekdays', 'weekly', 'monthly', 'once'] as Frequency[]).map((value) => <option key={value} value={value}>{FREQUENCY_LABELS[value]}</option>)}</select></div>
     </div>
     {frequency === 'weekly' && <div className="field"><span className="planner-field-label">Günler</span><DaysPicker days={days} onChange={setDays} /></div>}
