@@ -12,9 +12,9 @@ export const dynamic = 'force-dynamic';
 type Kind = 'lessons' | 'library' | 'events';
 const TABLE: Record<Kind, 'lessons' | 'library_items' | 'events'> = { lessons: 'lessons', library: 'library_items', events: 'events' };
 const COLUMNS: Record<Kind, string> = {
-  lessons: 'id,teacher_id,title,body,category,source,kind,work_title,is_published,created_at,video_id,featured_on',
-  library: 'id,owner_id,title,description,category,source,is_published,created_at',
-  events: 'id,created_by,host_teacher_id,title,description,starts_at,ends_at,location,is_published,created_at,audience',
+  lessons: 'id,teacher_id,title,body,category,source,kind,work_title,is_published,created_at,video_id,featured_on,principle',
+  library: 'id,owner_id,title,description,category,source,is_published,created_at,principle',
+  events: 'id,created_by,host_teacher_id,title,description,starts_at,ends_at,location,is_published,created_at,audience,principle',
 };
 const ownerColumn: Record<Kind, string> = { lessons: 'teacher_id', library: 'owner_id', events: 'created_by' };
 const kindSchema = z.enum(['lessons', 'library', 'events']);
@@ -30,6 +30,7 @@ const actionSchema = z.discriminatedUnion('action', [
     source: z.string().trim().max(500).default(''),
     location: z.string().trim().max(300).default(''),
     audience: z.enum(['herkes', 'kadin', 'erkek']).default('herkes'),
+    principle: z.enum(['vefa', 'ilim', 'irfan', 'edep', 'muhabbet', 'tezkiye', 'istikamet', 'hizmet']).nullable().optional(),
     starts_at: optionalDate,
     ends_at: optionalDate,
     is_published: z.boolean().default(true),
@@ -74,6 +75,8 @@ export async function GET(request: NextRequest) {
   const user = await verifiedUser(client);
   // Published rows are public; authors (and admins) additionally see their drafts via RLS.
   let query = client.from(TABLE[kind]).select(COLUMNS[kind]);
+  const principle = request.nextUrl.searchParams.get('principle');
+  if (principle && /^[a-z]{3,10}$/.test(principle)) query = query.eq('principle', principle).eq('is_published', true);
   query = kind === 'events' ? query.order('starts_at', { ascending: true }) : query.order('created_at', { ascending: false });
   const result = await query.limit(100);
   if (result.error) return apiError('İçerik yüklenemedi.', 503);
@@ -144,13 +147,13 @@ export async function POST(request: NextRequest) {
   if (input.kind === 'lessons') {
     const videoId = input.video ? youtubeId(input.video) : null;
     if (input.video && !videoId) return apiError('YouTube bağlantısı tanınmadı.', 400);
-    row = { teacher_id: user.id, title: input.title, body: input.body, category: input.category, source: input.source, is_published: input.is_published, video_id: videoId, featured_on: videoId ? input.featured_on ?? null : null };
+    row = { teacher_id: user.id, title: input.title, body: input.body, category: input.category, source: input.source, is_published: input.is_published, video_id: videoId, featured_on: videoId ? input.featured_on ?? null : null, principle: input.principle ?? null };
   } else if (input.kind === 'library') {
-    row = { owner_id: user.id, teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, category: input.category, source: input.source, is_published: input.is_published };
+    row = { owner_id: user.id, teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, category: input.category, source: input.source, is_published: input.is_published, principle: input.principle ?? null };
   } else {
     if (!input.starts_at) return apiError('Buluşmanın başlangıç zamanı gerekli.', 400);
     if (input.ends_at && input.ends_at < input.starts_at) return apiError('Bitiş zamanı başlangıçtan önce olamaz.', 400);
-    row = { created_by: user.id, host_teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, location: input.location, audience: input.audience, starts_at: input.starts_at, ends_at: input.ends_at ?? null, is_published: input.is_published };
+    row = { created_by: user.id, host_teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, location: input.location, audience: input.audience, starts_at: input.starts_at, ends_at: input.ends_at ?? null, is_published: input.is_published, principle: input.principle ?? null };
   }
   const result = await client.from(TABLE[input.kind]).insert(row).select('id').single();
   if (result.error) return apiError('İçerik kaydedilemedi.', result.error.code === '42501' ? 403 : 400);

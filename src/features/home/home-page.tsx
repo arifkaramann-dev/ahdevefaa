@@ -1,5 +1,6 @@
 'use client';
 
+import { WeeklyPrinciple } from '@/features/principles';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useWorkspace } from '@/components/providers';
@@ -47,6 +48,8 @@ export function HomePage() {
         <ul className="principle-rooms">{p.rooms.map((room) => <li key={room.href}><Link href={room.href}>{room.title}</Link></li>)}</ul>
       </li>)}</ol>
     </section>
+
+    <WeeklyPrinciple />
 
     <section className="today" id="bugun" aria-labelledby="today-title">
       <header className="folio"><h2 id="today-title">Bugün</h2><span className="folio-rule" /></header>

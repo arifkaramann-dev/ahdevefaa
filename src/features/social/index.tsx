@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { PRINCIPLE_OPTIONS, PRINCIPLES, principleBySlug } from '@/lib/principles';
 import { Bookmark, Flag, Heart, MessageCircle, Trash2, UserX } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { MakamHeader } from '@/components/makam';
 
 type Author = { id: string | null; name: string; username: string };
-type Post = { id: string; title: string; body: string; type: string; area: string; created_at: string; anonymous: boolean; author: Author | null; likes: number; liked: boolean; saved: boolean; own: boolean };
+type Post = { id: string; title: string; body: string; type: string; area: string; created_at: string; anonymous: boolean; principle?: string | null; author: Author | null; likes: number; liked: boolean; saved: boolean; own: boolean };
 type Comment = { id: string; post_id: string; body: string; created_at: string; author: Author; own: boolean };
 type Feed = { posts: Post[]; comments: Comment[]; signedIn: boolean };
 
@@ -45,6 +46,8 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
   const [body, setBody] = useState('');
   const [type, setType] = useState(POST_TYPES[area][0].value);
   const [anonymous, setAnonymous] = useState(area === 'community');
+  const [principle, setPrinciple] = useState('');
+  const [filter, setFilter] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
@@ -52,7 +55,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
 
   const load = useCallback(async () => {
     try {
-      const next = await apiRequest(`/api/social?area=${area}${view === 'saved' ? '&saved=1' : ''}`, 'GET');
+      const next = await apiRequest(`/api/social?area=${area}${view === 'saved' ? '&saved=1' : ''}${filter && view === 'feed' ? `&principle=${filter}` : ''}`, 'GET');
       setFeed(next);
       setError('');
     } catch (e) {
@@ -60,7 +63,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
     } finally {
       setLoaded(true);
     }
-  }, [area, view]);
+  }, [area, view, filter]);
   useEffect(() => { void load(); }, [load, session.user?.id]);
   useEffect(() => { setType(POST_TYPES[area][0].value); setAnonymous(area === 'community'); setView('feed'); }, [area]);
 
@@ -79,7 +82,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
     if (!body.trim()) return;
     setBusy(true);
     try {
-      await apiRequest('/api/social', 'POST', { action: 'createPost', title, body, type, area, visibility: 'public', anonymous: area === 'community' && anonymous });
+      await apiRequest('/api/social', 'POST', { action: 'createPost', title, body, type, area, visibility: 'public', anonymous: area === 'community' && anonymous, principle: principle || null });
       setTitle('');
       setBody('');
       await load();
@@ -125,6 +128,10 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
       <button type="button" role="tab" className="chip" aria-selected={view === 'feed'} onClick={() => setView('feed')}>Akış</button>
       <button type="button" role="tab" className="chip" aria-selected={view === 'saved'} onClick={() => setView('saved')}>Kaydettiklerim</button>
     </div>}
+    {signedIn && view === 'feed' && <div className="chip-row principle-filter" aria-label="İlkeye göre">
+      <button type="button" className="chip" aria-pressed={!filter} onClick={() => setFilter('')}>Hepsi</button>
+      {PRINCIPLES.map((p) => <button type="button" key={p.slug} className="chip" aria-pressed={filter === p.slug} onClick={() => setFilter(p.slug)}>{p.name}</button>)}
+    </div>}
 
     {signedIn && view === 'feed' && <form className="card" onSubmit={submit}>
       <div className="chip-row" aria-label="Paylaşım türü">
@@ -132,6 +139,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
       </div>
       {area === 'dergah' && <div className="field"><label htmlFor="post-title">Başlık (isteğe bağlı)</label><input id="post-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} /></div>}
       <div className="field"><label htmlFor="post-body">Gönlünden geçen</label><textarea id="post-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} required placeholder={area === 'community' ? 'Yükünü paylaş, yalnız değilsin…' : 'Yanlışlıktan değil, yalnızlıktan…'} /></div>
+      <div className="field"><label htmlFor="post-principle">İlke</label><select id="post-principle" value={principle} onChange={(e) => setPrinciple(e.target.value)}><option value="">Seçilmedi</option>{PRINCIPLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
       <div className="row spread">
         {area === 'community' ? <label className="check-label" style={{ margin: 0 }}><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /><span>Adımı gösterme (anonim)</span></label> : <span />}
         <button className="button" disabled={busy || !body.trim()}>{busy ? 'Paylaşılıyor…' : 'Paylaş'}</button>
@@ -147,7 +155,7 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
             <strong>{post.author?.name ?? 'Anonim yol arkadaşı'}</strong>
             {post.author?.username && <span>@{post.author.username}</span>}
             <span>·</span><time dateTime={post.created_at}>{relativeTime(post.created_at)}</time>
-            <span className="tag gold">{TYPE_LABEL[post.type] ?? 'Paylaşım'}</span>
+            <span className="tag gold">{TYPE_LABEL[post.type] ?? 'Paylaşım'}</span>{post.principle && principleBySlug(post.principle) && <button type="button" className="tag principle-tag" onClick={() => setFilter(post.principle!)}>{principleBySlug(post.principle)!.name}</button>}
             {post.own && <span className="tag">Sizin</span>}
           </div>
           {post.title && <h2>{post.title}</h2>}

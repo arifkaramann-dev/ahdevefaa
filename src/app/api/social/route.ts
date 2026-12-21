@@ -19,6 +19,7 @@ const schema = z.discriminatedUnion('action', [
     area: z.enum(['dergah', 'community']),
     visibility: z.enum(['public', 'teacher', 'private']).default('public'),
     anonymous: z.boolean().default(false),
+    principle: z.enum(['vefa', 'ilim', 'irfan', 'edep', 'muhabbet', 'tezkiye', 'istikamet', 'hizmet']).nullable().optional(),
   }).strict(),
   z.object({ action: z.literal('deletePost'), post_id: uuid }).strict(),
   z.object({ action: z.literal('comment'), post_id: uuid, body: z.string().trim().min(1).max(2000) }).strict(),
@@ -29,7 +30,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('block'), user_id: uuid, enabled: z.boolean() }).strict(),
 ]);
 
-type PostRow = { id: string; author_id: string | null; title: string; body: string; type: string; area: string; anonymous: boolean; created_at: string };
+type PostRow = { id: string; author_id: string | null; title: string; body: string; type: string; area: string; anonymous: boolean; created_at: string; principle: string | null };
 type CommentRow = { id: string; post_id: string; author_id: string; body: string; created_at: string };
 
 export async function GET(request: NextRequest) {
@@ -63,7 +64,9 @@ export async function GET(request: NextRequest) {
     ownPostIds = ((owned.data ?? []) as unknown[]).map((row) => (typeof row === 'string' ? row : (row as { owned_post_ids: string }).owned_post_ids));
   }
 
-  let query = client.from('posts').select('id,author_id,title,body,type,area,anonymous,created_at').eq('visibility', 'public').eq('status', 'published').order('created_at', { ascending: false }).limit(50);
+  let query = client.from('posts').select('id,author_id,title,body,type,area,anonymous,created_at,principle').eq('visibility', 'public').eq('status', 'published').order('created_at', { ascending: false }).limit(50);
+  const principleFilter = request.nextUrl.searchParams.get('principle');
+  if (principleFilter && /^[a-z]{3,10}$/.test(principleFilter)) query = query.eq('principle', principleFilter);
   query = savedOnly ? query.in('id', savedIds.length ? savedIds : ['00000000-0000-0000-0000-000000000000']) : query.eq('area', area);
   const posts = await query;
   if (posts.error) return apiError('Akış yüklenemedi.', 503);
@@ -97,7 +100,7 @@ export async function GET(request: NextRequest) {
       const author = post.anonymous || !post.author_id ? null : people.get(post.author_id);
       return {
         id: post.id, title: post.title, body: post.body, type: post.type, area: post.area, created_at: post.created_at,
-        anonymous: post.anonymous,
+        anonymous: post.anonymous, principle: post.principle,
         author: author ? { id: post.author_id, name: author.full_name, username: author.username } : null,
         likes: likes.get(post.id) ?? 0,
         liked: liked.has(post.id),

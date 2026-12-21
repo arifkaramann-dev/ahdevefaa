@@ -6,11 +6,12 @@ import { CalendarDays, Lock, MapPin, Plus, Trash2, Users } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { MakamHeader } from '@/components/makam';
 import { YoutubeLink, YoutubePlayer } from '@/components/youtube-player';
+import { PRINCIPLE_OPTIONS, principleBySlug } from '@/lib/principles';
 
 type Section = 'lessons' | 'library' | 'events';
 type Item = {
   id: string; title: string; description?: string; body?: string; category?: string; source?: string;
-  starts_at?: string; ends_at?: string | null; location?: string; audience?: 'herkes' | 'kadin' | 'erkek'; is_published: boolean; created_at: string;
+  starts_at?: string; ends_at?: string | null; location?: string; principle?: string | null; audience?: 'herkes' | 'kadin' | 'erkek'; is_published: boolean; created_at: string;
   own: boolean; registrations: number; registered: boolean; video_id?: string | null; featured_on?: string | null;
 };
 type Listing = { items: Item[]; canPublish: boolean; isAdmin: boolean; signedIn: boolean };
@@ -32,7 +33,7 @@ export function ContentPage({ section }: { section: Section }) {
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', body: '', category: '', source: '', location: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
+  const [form, setForm] = useState({ title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
   const [busy, setBusy] = useState(false);
   const copy = COPY[section];
 
@@ -64,10 +65,10 @@ export function ContentPage({ section }: { section: Section }) {
     try {
       await apiRequest('/api/content', 'POST', {
         action: 'create', kind: section, title: form.title, body: form.body, category: form.category, source: form.source,
-        location: form.location, audience: form.audience, starts_at: localInputToIso(form.starts_at), ends_at: localInputToIso(form.ends_at), is_published: form.is_published,
+        location: form.location, principle: form.principle || null, audience: form.audience, starts_at: localInputToIso(form.starts_at), ends_at: localInputToIso(form.ends_at), is_published: form.is_published,
         ...(section === 'lessons' ? { video: form.video, featured_on: form.video.trim() && form.featured_on ? form.featured_on : null } : {}),
       });
-      setForm({ title: '', body: '', category: '', source: '', location: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
+      setForm({ title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
       setShowForm(false);
       await load();
       notify(form.is_published ? 'Yayımlandı.' : 'Taslak olarak saklandı.');
@@ -95,6 +96,7 @@ export function ContentPage({ section }: { section: Section }) {
     {showForm && <form className="card" style={{ marginBottom: 18 }} onSubmit={create}>
       <div className="field"><label htmlFor="content-title">Başlık</label><input id="content-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={200} required /></div>
       <div className="field"><label htmlFor="content-body">{section === 'lessons' ? 'Sohbet metni' : 'Açıklama'}</label><textarea id="content-body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} maxLength={20000} rows={section === 'lessons' ? 10 : 4} /></div>
+      <div className="field"><label htmlFor="content-principle">İlke</label><select id="content-principle" value={form.principle} onChange={(e) => setForm({ ...form, principle: e.target.value })}><option value="">Seçilmedi</option>{PRINCIPLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
       {section === 'lessons' && <div className="field-row">
         <div className="field"><label htmlFor="content-video">YouTube bağlantısı</label><input id="content-video" value={form.video} onChange={(e) => setForm({ ...form, video: e.target.value, featured_on: form.featured_on || (e.target.value.trim() ? new Date().toLocaleDateString('sv-SE') : '') })} maxLength={300} placeholder="https://youtu.be/…" inputMode="url" /></div>
         <div className="field"><label htmlFor="content-day">Güne başlarken</label><input id="content-day" type="date" value={form.featured_on} onChange={(e) => setForm({ ...form, featured_on: e.target.value })} disabled={!form.video.trim()} /><small>Bu gün Bugün sayfasının başında görünür.</small></div>
@@ -121,6 +123,7 @@ export function ContentPage({ section }: { section: Section }) {
           <h2 style={{ margin: 0 }}>{item.title}</h2>
           {!item.is_published && <span className="tag gold"><Lock size={11} />Taslak</span>}
         </div>
+        {item.principle && principleBySlug(item.principle) && <Link href={`/${item.principle}`} className="tag principle-tag">{principleBySlug(item.principle)!.name}</Link>}
         {(item.category || item.source) && <span className="muted">{item.category || 'Kaynak'}{item.source ? ` · ${item.source}` : ''}</span>}
         {section === 'events' && item.starts_at && <div className="row muted" style={{ margin: '8px 0' }}>
           <span className="row" style={{ gap: 4 }}><CalendarDays size={14} />{new Date(item.starts_at).toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span>

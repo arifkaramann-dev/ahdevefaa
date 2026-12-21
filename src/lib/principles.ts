@@ -26,6 +26,7 @@ export const PRINCIPLES: Principle[] = [
     meaning: 'Verilen söze ve kurulan bağa sadakat.',
     quote: { text: 'Ahdi yerine getirin; çünkü ahitten sorulacaktır.', source: ayet('İsrâ', '34') },
     rooms: [
+      { href: '/ahit', title: 'Ahitlerim', quote: { text: 'Ahitleştiğinizde Allah’ın ahdini yerine getirin; pekiştirdiğiniz yeminleri bozmayın.', source: ayet('Nahl', '91') } },
       { href: '/teacher', title: 'Hocam', quote: { text: 'Sana öğretilenden bana doğruyu öğretmen için sana uyabilir miyim?', source: `Hz. Mûsâ’nın Hızır’a sözü — ${ayet('Kehf', '66')}` } },
       { href: '/letters', title: 'Mektuplar', quote: { text: 'Söz ola kese savaşı, söz ola kestire başı;\nsöz ola ağulu aşı bal ile yağ ede bir söz.', source: 'Yunus Emre' } },
     ],
@@ -89,6 +90,7 @@ export const PRINCIPLES: Principle[] = [
     meaning: 'Bir başkasının yükünü taşımak.',
     quote: { text: 'İyilik ve takva üzerinde yardımlaşın; günah ve düşmanlık üzerinde yardımlaşmayın.', source: ayet('Mâide', '2') },
     rooms: [
+      { href: '/hizmet-panosu', title: 'Hizmet panosu', quote: { text: 'Kul, kardeşinin yardımında olduğu sürece Allah da onun yardımındadır.', source: 'Müslim, Zikir' } },
       { href: '/dergah', title: 'Dergâh akışı', quote: { text: 'Mü’min mü’min için, parçaları birbirini tutan bir bina gibidir.', source: 'Buhârî, Salât; Müslim, Birr' } },
       { href: '/events', title: 'Buluşmalar', quote: { text: 'Gelin tanış olalım, işi kolay kılalım;\nsevelim sevilelim, bu dünya kimseye kalmaz.', source: 'Yunus Emre' } },
     ],
@@ -107,3 +109,27 @@ export function placeOf(path: string): { principle: Principle; room?: Room } | u
   if (path === '/messages') return { principle: PRINCIPLES[4], room: PRINCIPLES[4].rooms[0] };
   return undefined;
 }
+
+/** Haftanın ilkesi için her ilkenin bir ameli ve bir muhasebe sorusu var. Sözler bizim değil, yalnızca öneri. */
+export const PRACTICE: Record<string, { amel: string; soru: string }> = {
+  vefa: { amel: 'Uzun zamandır aramadığın birini ara.', soru: 'Verdiğim bir sözü unuttum mu?' },
+  ilim: { amel: 'Her gün kaynağı belli bir sayfa oku.', soru: 'Bugün neyi öğrendim, neyi yanlış bildiğimi fark ettim?' },
+  irfan: { amel: 'Okuduğun bir satırı gün içinde hatırla, üzerine düşün.', soru: 'Bildiğim bir şey bugün hâlime dokundu mu?' },
+  edep: { amel: 'Bu hafta kimsenin arkasından konuşma.', soru: 'Bugün dilim birini incitti mi?' },
+  muhabbet: { amel: 'Her gün bir kardeşine selam gönder.', soru: 'Bugün kimin gönlünü hoş ettim?' },
+  tezkiye: { amel: 'Akşam beş dakika günü gözden geçir.', soru: 'Bugün nefsimin hangi isteğine uydum?' },
+  istikamet: { amel: 'Küçük bir ameli her gün aynı vakitte yap.', soru: 'Bugün başladığım işi bitirdim mi?' },
+  hizmet: { amel: 'Bu hafta karşılık beklemeden birinin bir işini gör.', soru: 'Bugün kimin yükünü hafifletebildim?' },
+};
+
+/** Sekiz haftalık döngü: her pazartesi sıradaki ilke nöbete girer. Herkes aynı hafta aynı ilkede durur. */
+export function weeklyPrinciple(date = new Date()): Principle {
+  const monday = new Date(date);
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const epoch = new Date(2026, 0, 5, 12); // bir pazartesi
+  const weeks = Math.round((monday.getTime() - epoch.getTime()) / (7 * 86_400_000));
+  return PRINCIPLES[((weeks % 8) + 8) % 8];
+}
+
+export const PRINCIPLE_OPTIONS = PRINCIPLES.map((p) => ({ value: p.slug, label: `${p.numeral} · ${p.name}` }));

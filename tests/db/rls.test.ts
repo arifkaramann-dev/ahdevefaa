@@ -503,3 +503,41 @@ describe('haremlik-selamlık', () => {
     await denied(S, `insert into public.event_registrations(event_id, user_id) values ($1, $2)`, [women.id, S]);
   });
 });
+
+describe('eight principles', () => {
+  it('links content to a principle and rejects unknown ones', async () => {
+    await q(T, `insert into public.lessons(teacher_id, title, is_published, principle) values ($1, 'Vefa sohbeti', true, 'vefa')`, [T]);
+    expect(await q(null, `select id from public.lessons where principle = 'vefa'`)).toHaveLength(1);
+    await denied(T, `insert into public.lessons(teacher_id, title, principle) values ($1, 'x', 'baska')`, [T]);
+    const [{ create_post: post }] = await q(S, `select public.create_post('{"body":"Edep üzerine","area":"dergah","visibility":"public","principle":"edep"}'::jsonb)`);
+    expect(post.principle).toBe('edep');
+    await denied(S, `select public.create_post('{"body":"x","area":"dergah","visibility":"public","principle":"baska"}'::jsonb)`);
+  });
+
+  it('keeps an ahit private to its owner, sealed letter included', async () => {
+    const [letter] = await q(S, `insert into public.letters(sender_id, recipient_id, subject, title, body, deliver_at, status) values ($1, $1, 'Kırk gün', 'Kırk gün', 'Kendime', now() + interval '40 days', 'sent') returning id`, [S]);
+    await q(S, `insert into public.ahits(owner_id, principle, title, ends_on, letter_id) values ($1, 'istikamet', 'Kırk gün sabah virdi', current_date + 40, $2)`, [S, letter.id]);
+    expect(await q(S, `select id from public.ahits`)).toHaveLength(1);
+    expect(await q(T, `select id from public.ahits`)).toHaveLength(0);
+    expect(await q(ADMIN, `select id from public.ahits`)).toHaveLength(0);
+    await denied(T, `insert into public.ahits(owner_id, principle, title, ends_on) values ($1, 'vefa', 'Başkası adına', current_date + 7)`, [S]);
+    await denied(S, `insert into public.ahits(owner_id, principle, title, ends_on) values ($1, 'vefa', 'Çok uzun', current_date + 500)`, [S]);
+    expect(await q(T, `update public.ahits set status = 'kept' returning id`)).toHaveLength(0);
+    await q(S, `update public.ahits set status = 'kept'`);
+  });
+
+  it('runs the hizmet board within the same side', async () => {
+    const [{ create_service_post: id }] = await q(S, `select public.create_service_post('istek', 'Taşınmaya yardım', 'Cumartesi')`);
+    expect(await q(X, `select id from public.service_posts where id = $1`, [id])).toHaveLength(1);
+    expect(await q('00000000-0000-0000-0000-0000000000f1', `select id from public.service_posts where id = $1`, [id])).toHaveLength(0);
+    await denied('00000000-0000-0000-0000-0000000000f1', `select public.respond_service_post($1)`, [id]);
+    await denied(S, `select public.respond_service_post($1)`, [id]);
+    await q(T, `select public.respond_service_post($1)`, [id]);
+    expect((await q(S, `select user_id from public.service_responses`))[0].user_id).toBe(T);
+    expect((await q(S, `select link from public.notifications where kind = 'service'`))[0].link).toBe('/hizmet-panosu');
+    expect(await q(X, `update public.service_posts set status = 'closed' returning id`)).toHaveLength(0);
+    await denied(S, `insert into public.service_posts(author_id, kind, title, side) values ($1, 'teklif', 'Doğrudan', 'erkek')`, [S]);
+    await q(S, `update public.service_posts set status = 'closed' where id = $1`, [id]);
+    expect(await q(X, `select id from public.service_posts where id = $1`, [id])).toHaveLength(0);
+  });
+});

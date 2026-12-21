@@ -6,6 +6,7 @@ import { useWorkspace } from '@/components/providers';
 import { SourcedQuote } from '@/components/makam';
 import { PRINCIPLES, principleBySlug } from '@/lib/principles';
 import type { WorkspaceData } from '@/lib/types';
+import { PracticeBlock, PrincipleShelf } from '@/features/principles';
 
 function weekStart() {
   const d = new Date();
@@ -59,6 +60,7 @@ export function MakamPage({ slug }: { slug: string }) {
       </div>
     </header>
     <SourcedQuote quote={principle.quote} className="makam-quote is-large" />
+    <PracticeBlock slug={principle.slug} />
 
     <section className="makam-rooms" aria-label={`${principle.name} bölümleri`}>
       {principle.rooms.map((room) => <Link key={room.href} href={room.href} className="makam-room-card">
@@ -73,6 +75,8 @@ export function MakamPage({ slug }: { slug: string }) {
       <h2>Bu hafta</h2>
       {mine.length ? <ul>{mine.map((line) => <li key={line}>{line}</li>)}</ul> : <p>Henüz bir iz yok.</p>}
     </section>}
+
+    <PrincipleShelf slug={principle.slug} />
 
     <nav className="makam-pager" aria-label="İlkeler arası geçiş">
       {previous ? <Link href={`/${previous.slug}`}><ArrowLeft size={15} /><span><small>{previous.numeral}</small>{previous.name}</span></Link> : <span />}

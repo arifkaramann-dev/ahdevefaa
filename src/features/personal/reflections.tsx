@@ -1,5 +1,6 @@
 'use client';
 
+import { PRACTICE, weeklyPrinciple } from '@/lib/principles';
 import { confirmDialog } from '@/components/providers';
 import { useMemo, useState } from 'react';
 import { ClipboardCheck, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -14,10 +15,11 @@ export function ReflectionsSection({ data, mutateAction }: { data: WorkspaceData
   const [filter, setFilter] = useState<'all' | 'built-in' | 'mine'>('all');
   const reflection = data.reflections.find((item) => item.date === selectedDate);
   const questionItems = useMemo(() => {
-    const defaults = REFLECTION_QUESTIONS.map((question) => ({ key: question, question, source: 'built-in' as const }));
+    const weekly = PRACTICE[weeklyPrinciple(new Date(`${selectedDate}T12:00:00`)).slug].soru;
+    const defaults = [weekly, ...REFLECTION_QUESTIONS.filter((question) => question !== weekly)].map((question) => ({ key: question, question, source: 'built-in' as const }));
     const custom = data.questions.map((item) => ({ key: `own:${item.id}`, question: item.question, source: 'mine' as const, item }));
     return [...defaults, ...custom].filter((item) => filter === 'all' || item.source === filter);
-  }, [data.questions, filter]);
+  }, [data.questions, filter, selectedDate]);
   const removeReflection = async () => {
     if (!reflection || !await confirmDialog(`${formatDate(selectedDate)} tarihli muhasebe silinsin mi?`)) return;
     await mutate('self_reflections', 'DELETE', {}, reflection.id);

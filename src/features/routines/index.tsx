@@ -1,5 +1,6 @@
 'use client';
 
+import { PrincipleMirror, WeeklyPrinciple } from '@/features/principles';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, GripVertical, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
@@ -191,6 +192,7 @@ export function RoutinesPage() {
 
   return <section className="planner">
     <DayOpening today={today} />
+    <WeeklyPrinciple compact onAdded={() => void load()} />
     <Intention note={intention} busy={busy} onSave={saveIntention} />
 
     <div className="planner-toolbar">
@@ -224,6 +226,7 @@ export function RoutinesPage() {
           onAdd={(date) => setEditing({ date })} />}
 
     <WeekSummary today={today} prayerLogs={prayerLogs} logs={logs} wirdLogs={data?.wirdLogs ?? []} assignmentLogs={assignmentLogs} />
+    <PrincipleMirror />
 
     {editing && <RoutineDialog routine={editing.routine} date={editing.date} categories={categories} onClose={() => setEditing(null)} onArchive={(routine) => void archive(routine)} onSaved={async () => { setEditing(null); await load(); }} />}
     {presetsOpen && <TemplatesDialog templates={templates} categories={categories} me={session.user?.id ?? ''} isAdmin={session.role === 'admin'} existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setPresetsOpen(false)} onAdd={(items) => void addTemplates(items)} onChanged={load} />}
