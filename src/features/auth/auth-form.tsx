@@ -29,7 +29,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       setMessage(result.message || 'İşlem tamamlandı.');
       if (!reset) {
         await refresh();
-        if (!registration) router.push('/profile');
+        if (!registration) router.push(window.localStorage.getItem('ahde-hosgeldin') ? '/journey' : '/hos-geldin');
       }
     } catch (err) { setError(err instanceof Error ? err.message : 'İşlem tamamlanamadı.'); }
     finally { setBusy(false); }

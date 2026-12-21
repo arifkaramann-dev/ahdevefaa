@@ -541,3 +541,44 @@ describe('eight principles', () => {
     expect(await q(X, `select id from public.service_posts where id = $1`, [id])).toHaveLength(0);
   });
 });
+
+describe('reminders', () => {
+  it('computes the same prayer times as the app', async () => {
+    const { prayerTimes } = await import('../../src/lib/prayer-times');
+    await db.exec('reset role');
+    const rows = (await db.query(`select slot, at from private.prayer_utc(41.01, 28.98, '2026-12-21')`)).rows as Array<{ slot: string; at: Date }>;
+    const app = prayerTimes(41.01, 28.98, '2026-12-21');
+    for (const row of rows) {
+      expect(Math.abs(new Date(row.at).getTime() - app[row.slot as keyof typeof app].getTime())).toBeLessThanOrEqual(60_000);
+    }
+  });
+
+  it('keeps location private and sends a prayer reminder once', async () => {
+    await q(S, `insert into public.reminder_settings(user_id, place, latitude, longitude, prayer_minutes) values ($1, 'İstanbul', 41.01, 28.98, '{"Akşam": 15}')`, [S]);
+    expect(await q(T, `select user_id from public.reminder_settings`)).toHaveLength(0);
+    expect(await q(ADMIN, `select user_id from public.reminder_settings`)).toHaveLength(0);
+    await denied(S, `select private.queue_due_reminders()`);
+    await denied(S, `insert into public.reminder_settings(user_id) values ($1)`, [T]);
+    await db.exec('reset role');
+    const [{ at }] = (await db.query(`select at from private.prayer_utc(41.01, 28.98, '2026-12-21') where slot = 'Akşam'`)).rows as Array<{ at: Date }>;
+    const tenBefore = new Date(new Date(at).getTime() - 10 * 60_000).toISOString();
+    const thirtyBefore = new Date(new Date(at).getTime() - 30 * 60_000).toISOString();
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, [thirtyBefore])).rows[0].n).toBe(0);
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, [tenBefore])).rows[0].n).toBe(1);
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, [tenBefore])).rows[0].n).toBe(0);
+    expect((await q(S, `select title from public.notifications where kind = 'reminder'`))[0].title).toBe('Akşam vakti yaklaşıyor');
+  });
+
+  it('reminds a task before its time unless it is done or turned off', async () => {
+    const [routine] = await q(S, `insert into public.routines(user_id, title, frequency, start_date, scheduled_time, remind_minutes) values ($1, 'Kitap oku', 'daily', '2026-12-01', '21:00', 15) returning id`, [S]);
+    await db.exec('reset role');
+    const at = '2026-12-21T17:50:00Z'; // 20:50 İstanbul
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, [at])).rows[0].n).toBe(1);
+    await q(S, `insert into public.routine_logs(user_id, routine_id, date, completed) values ($1, $2, '2026-12-22', true)`, [S, routine.id]);
+    await db.exec('reset role');
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, ['2026-12-22T17:50:00Z'])).rows[0].n).toBe(0);
+    await q(S, `update public.routines set remind_minutes = null where id = $1`, [routine.id]);
+    await db.exec('reset role');
+    expect((await db.query(`select private.queue_due_reminders($1) as n`, ['2026-12-23T17:50:00Z'])).rows[0].n).toBe(0);
+  });
+});

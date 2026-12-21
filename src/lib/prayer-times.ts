@@ -1,0 +1,66 @@
+// Yaklaşık namaz vakitleri. Güneşin konumundan hesaplanır (imsak 18°, yatsı 17°, ikindi tek gölge boyu).
+// Aynı formül veritabanında da var (private.prayer_utc); hatırlatıcılar oradan çalışır.
+// Diyanet takvimiyle birkaç dakika fark olabilir; kesin vakit için Diyanet esas alınır.
+
+export const PRAYER_SLOTS = ['Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'] as const;
+export type PrayerSlotName = typeof PRAYER_SLOTS[number];
+export type PrayerTimes = Record<PrayerSlotName | 'Güneş', Date>;
+
+const rad = (d: number) => (d * Math.PI) / 180;
+const deg = (r: number) => (r * 180) / Math.PI;
+const sind = (d: number) => Math.sin(rad(d));
+const cosd = (d: number) => Math.cos(rad(d));
+const clamp = (x: number) => Math.max(-1, Math.min(1, x));
+const fix = (a: number, b: number) => ((a % b) + b) % b;
+
+/** Vakitler, verilen takvim gününün (YYYY-MM-DD) UTC anları olarak. */
+export function prayerTimes(lat: number, lon: number, day: string): PrayerTimes {
+  const base = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  const D = (base - Date.UTC(2000, 0, 1)) / 86_400_000 - lon / 360;
+  const g = 357.529 + 0.98560028 * D;
+  const q = 280.459 + 0.98564736 * D;
+  const L = q + 1.915 * sind(g) + 0.02 * sind(2 * g);
+  const e = 23.439 - 0.00000036 * D;
+  const ra = fix(deg(Math.atan2(cosd(e) * sind(L), cosd(L))) / 15, 24);
+  const decl = deg(Math.asin(sind(e) * sind(L)));
+  let eqt = q / 15 - ra;
+  eqt = fix(eqt + 12, 24) - 12;
+  const noon = 12 - lon / 15 - eqt;
+  const T = (angle: number) => deg(Math.acos(clamp((-sind(angle) - sind(decl) * sind(lat)) / (cosd(decl) * cosd(lat))))) / 15;
+  const asrAlt = deg(Math.atan(1 / (1 + Math.tan(rad(Math.abs(lat - decl))))));
+  const asr = noon + deg(Math.acos(clamp((sind(asrAlt) - sind(lat) * sind(decl)) / (cosd(lat) * cosd(decl))))) / 15;
+  const at = (hours: number) => new Date(base + Math.round(hours * 60) * 60_000);
+  return {
+    Sabah: at(noon - T(18)),
+    Güneş: at(noon - T(0.833)),
+    Öğle: at(noon),
+    İkindi: at(asr),
+    Akşam: at(noon + T(0.833)),
+    Yatsı: at(noon + T(17)),
+  };
+}
+
+export function formatTime(date: Date, timeZone = 'Europe/Istanbul') {
+  return date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone });
+}
+
+/** 81 il merkezi (yaklaşık). */
+export const CITIES: Array<[string, number, number]> = [
+  ['Adana', 37.0, 35.32], ['Adıyaman', 37.76, 38.28], ['Afyonkarahisar', 38.76, 30.54], ['Ağrı', 39.72, 43.05], ['Aksaray', 38.37, 34.03],
+  ['Amasya', 40.65, 35.83], ['Ankara', 39.93, 32.86], ['Antalya', 36.9, 30.7], ['Ardahan', 41.11, 42.7], ['Artvin', 41.18, 41.82],
+  ['Aydın', 37.85, 27.84], ['Balıkesir', 39.65, 27.88], ['Bartın', 41.64, 32.34], ['Batman', 37.89, 41.13], ['Bayburt', 40.26, 40.23],
+  ['Bilecik', 40.14, 29.98], ['Bingöl', 38.88, 40.5], ['Bitlis', 38.4, 42.11], ['Bolu', 40.74, 31.61], ['Burdur', 37.72, 30.29],
+  ['Bursa', 40.18, 29.06], ['Çanakkale', 40.15, 26.41], ['Çankırı', 40.6, 33.62], ['Çorum', 40.55, 34.95], ['Denizli', 37.78, 29.09],
+  ['Diyarbakır', 37.91, 40.24], ['Düzce', 40.84, 31.16], ['Edirne', 41.68, 26.56], ['Elazığ', 38.68, 39.22], ['Erzincan', 39.75, 39.49],
+  ['Erzurum', 39.9, 41.27], ['Eskişehir', 39.78, 30.52], ['Gaziantep', 37.07, 37.38], ['Giresun', 40.91, 38.39], ['Gümüşhane', 40.46, 39.48],
+  ['Hakkari', 37.58, 43.74], ['Hatay', 36.2, 36.16], ['Iğdır', 39.92, 44.04], ['Isparta', 37.76, 30.55], ['İstanbul', 41.01, 28.98],
+  ['İzmir', 38.42, 27.14], ['Kahramanmaraş', 37.58, 36.94], ['Karabük', 41.2, 32.62], ['Karaman', 37.18, 33.22], ['Kars', 40.6, 43.1],
+  ['Kastamonu', 41.38, 33.78], ['Kayseri', 38.73, 35.49], ['Kırıkkale', 39.85, 33.51], ['Kırklareli', 41.73, 27.22], ['Kırşehir', 39.15, 34.16],
+  ['Kilis', 36.72, 37.12], ['Kocaeli', 40.77, 29.92], ['Konya', 37.87, 32.48], ['Kütahya', 39.42, 29.98], ['Malatya', 38.36, 38.31],
+  ['Manisa', 38.61, 27.43], ['Mardin', 37.31, 40.74], ['Mersin', 36.81, 34.64], ['Muğla', 37.22, 28.36], ['Muş', 38.75, 41.51],
+  ['Nevşehir', 38.62, 34.71], ['Niğde', 37.97, 34.68], ['Ordu', 40.98, 37.88], ['Osmaniye', 37.07, 36.25], ['Rize', 41.02, 40.52],
+  ['Sakarya', 40.78, 30.4], ['Samsun', 41.29, 36.33], ['Siirt', 37.93, 41.94], ['Sinop', 42.03, 35.15], ['Sivas', 39.75, 37.02],
+  ['Şanlıurfa', 37.16, 38.79], ['Şırnak', 37.52, 42.46], ['Tekirdağ', 40.98, 27.51], ['Tokat', 40.31, 36.55], ['Trabzon', 41.0, 39.72],
+  ['Tunceli', 39.11, 39.55], ['Uşak', 38.68, 29.41], ['Van', 38.49, 43.38], ['Yalova', 40.66, 29.27], ['Yozgat', 39.82, 34.81],
+  ['Zonguldak', 41.45, 31.79],
+];

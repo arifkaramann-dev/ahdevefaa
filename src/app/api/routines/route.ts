@@ -30,6 +30,7 @@ const routineFields = {
   ideal_step: z.string().trim().max(500).default(''),
   anchor_prayer: anchorPrayer.default('none'),
   scheduled_time: scheduledTime,
+  remind_minutes: z.number().int().min(0).max(180).nullable().default(null),
   priority: z.number().int().min(1).max(3).default(2),
   category_id: z.string().uuid().nullable().default(null),
 };
@@ -83,7 +84,7 @@ export async function GET(request: NextRequest) {
   if (start && dateKey.safeParse(start).success) logs = logs.gte('date', start);
   if (end && dateKey.safeParse(end).success) logs = logs.lte('date', end);
   const [routines, routineLogs, dailyPlans, prayers, starts, reviews, categories, templates] = await Promise.all([
-    client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,next_action,minimum_step,ideal_step,anchor_prayer,scheduled_time,priority,category_id,created_at,updated_at').eq('user_id', user.id).eq('is_archived', false).order('priority', { ascending: true }).order('created_at', { ascending: false }),
+    client.from('routines').select('id,user_id,title,description,kind,frequency,days_of_week,start_date,due_date,target_count,color,is_archived,next_action,minimum_step,ideal_step,anchor_prayer,scheduled_time,priority,category_id,created_at,updated_at,remind_minutes').eq('user_id', user.id).eq('is_archived', false).order('priority', { ascending: true }).order('created_at', { ascending: false }),
     logs,
     client.from('daily_plans').select('id,user_id,date,energy,capacity,note,started_at,updated_at').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
     (() => { let query = client.from('prayer_entries').select('id,user_id,date,prayer,completed').eq('user_id', user.id); if (start && dateKey.safeParse(start).success) query = query.gte('date', start); if (end && dateKey.safeParse(end).success) query = query.lte('date', end); return query; })(),

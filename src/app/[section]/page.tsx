@@ -13,13 +13,14 @@ import { ContentPage, LettersPage } from '@/features/content';
 import { UnifiedJourneyPage } from '@/features/personal/UnifiedJourneyPage';
 import { MektepPage } from '@/features/mektep';
 import { AhitPage, HizmetPage } from '@/features/principles';
+import { WelcomePage } from '@/features/welcome';
 
 const titles: Record<string, string> = {
   dergah: 'Dergâh akışı', routines: 'Rutinlerim', journey: 'Bugün', wirds: 'Vird defteri', books: 'Kitaplığım', lessons: 'Derslerim', dreams: 'Rüya defteri',
   reflections: 'Muhasebe', conversations: 'Sohbetler', community: 'Kardeşlik',
   teacher: 'Hocam', library: 'Kütüphane', messages: 'Mesajlarım', notifications: 'Bildirimlerim',
   events: 'Buluşmalar', meclis: 'Okuma Meclisi', letters: 'Mektuplar', admin: 'Yönetim',
-  privacy: 'Mahremiyet', rules: 'Adab', ahit: 'Ahitlerim', 'hizmet-panosu': 'Hizmet panosu',
+  privacy: 'Mahremiyet', rules: 'Adab', ahit: 'Ahitlerim', 'hizmet-panosu': 'Hizmet panosu', 'hos-geldin': 'Hoş geldin',
   ...Object.fromEntries(PRINCIPLES.map((p) => [p.slug, p.name])),
 };
 export const dynamicParams = false;
@@ -47,6 +48,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   if (section === 'meclis') return <Suspense><MektepPage /></Suspense>;
   if (section === 'privacy') return <PrivacyPage />;
   if (section === 'ahit') return <AhitPage />;
+  if (section === 'hos-geldin') return <WelcomePage />;
   if (section === 'hizmet-panosu') return <HizmetPage />;
   if (PRINCIPLES.some((p) => p.slug === section)) return <MakamPage slug={section} />;
   if (section === 'rules') return <RulesPage />;

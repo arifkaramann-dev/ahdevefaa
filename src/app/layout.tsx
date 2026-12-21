@@ -17,6 +17,14 @@ export const metadata: Metadata = {
   icons: { icon: '/mark.svg', apple: '/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'Ahde Vefa', statusBarStyle: 'default' },
   robots: { index: false, follow: false },
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://ahdevefaa.onrender.com'),
+  openGraph: {
+    type: 'website', locale: 'tr_TR', siteName: 'Ahde Vefa',
+    title: 'Ahde Vefa — Dijital Dergâh',
+    description: 'Başımıza ne geldiyse yanlışlıkla değil, yalnızlıkla geldi.',
+    images: [{ url: '/images/og.jpg', width: 1200, height: 630, alt: 'Ahde Vefa dergâh kapısı' }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/images/og.jpg'] },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1c1a17' };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

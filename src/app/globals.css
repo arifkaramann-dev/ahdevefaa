@@ -1209,3 +1209,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
   .weekly-practice { flex-direction: column; align-items: flex-start; }
   .principle-mirror li { grid-template-columns: 1fr; gap: 2px; }
 }
+/* Hoş geldin */
+.welcome-page { max-width: 760px; margin: 0 auto; padding: 12px 0 40px; }
+.welcome-head h1 { font-family: var(--heading-font); font-size: clamp(2.2rem, 6vw, 3.4rem); margin: 4px 0 24px; }
+.welcome-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+.welcome-steps > li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }
+.welcome-steps h2 { font-family: var(--heading-font); font-size: 1.35rem; margin: 0 0 8px; }
+.welcome-number { font-family: var(--heading-font); font-size: 1.8rem; color: var(--accent); line-height: 1; }
+.welcome-links { list-style: none; padding: 0; margin: 10px 0 0; display: flex; gap: 18px; flex-wrap: wrap; }
+.welcome-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--brand); text-decoration: none; font-weight: 600; }
+.welcome-inviter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 10px; }
+.welcome-inviter p { margin: 0; }
+.welcome-finish { margin-top: 18px; }
+.system-page { padding-top: 48px; }
+.system-page h1 { font-family: var(--heading-font); }

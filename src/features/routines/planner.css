@@ -186,3 +186,8 @@
   .planner-niyet-row .input { flex-basis: 100%; }
   .planner-categories li, .planner-category-add { grid-template-columns: auto minmax(0, 1fr) 6rem auto; }
 }
+.reminder-form { display: grid; gap: 14px; }
+.reminder-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.reminder-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.reminder-list li small { color: var(--muted); }
+.reminder-list select { max-width: 160px; }

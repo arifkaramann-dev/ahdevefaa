@@ -3,7 +3,8 @@
 import { PrincipleMirror, WeeklyPrinciple } from '@/features/principles';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, GripVertical, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ChevronLeft, ChevronRight, GripVertical, LocateFixed, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
+import { CITIES, PRAYER_SLOTS, formatTime, prayerTimes, type PrayerTimes } from '@/lib/prayer-times';
 import { apiRequest, useWorkspace, confirmDialog } from '@/components/providers';
 import { YoutubeLink, YoutubePlayer } from '@/components/youtube-player';
 import { addDays, dateFromKey, formatDate, localDateKey, mondayOf, rangeDays } from '@/features/personal/utils';
@@ -14,7 +15,7 @@ type Frequency = 'once' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
 type Tone = 'forest' | 'gold' | 'stone' | 'plum' | 'blue';
 type PrayerName = 'Sabah' | 'Öğle' | 'İkindi' | 'Akşam' | 'Yatsı';
 type Category = { id: string; name: string; tone: Tone; position: number };
-type Routine = { id: string; title: string; description: string; kind: 'task' | 'habit'; frequency: Frequency; days_of_week: number[]; start_date: string; due_date: string | null; anchor_prayer: PrayerSlot; scheduled_time: string | null; priority: 1 | 2 | 3; category_id: string | null };
+type Routine = { id: string; title: string; description: string; kind: 'task' | 'habit'; frequency: Frequency; days_of_week: number[]; start_date: string; due_date: string | null; anchor_prayer: PrayerSlot; scheduled_time: string | null; remind_minutes?: number | null; priority: 1 | 2 | 3; category_id: string | null };
 type RoutineLog = { routine_id: string; date: string; completed: boolean };
 type Prayer = { date: string; prayer: PrayerName; completed: boolean };
 type DailyPlan = { date: string; note: string };
@@ -120,6 +121,8 @@ export function RoutinesPage() {
   const [editing, setEditing] = useState<{ routine?: Routine; date: string } | null>(null);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [vakit, setVakit] = useState<ReminderSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const today = localDateKey();
 
@@ -135,6 +138,7 @@ export function RoutinesPage() {
       setCategories(result.categories ?? []);
       setTemplates(result.templates ?? []);
       setLoaded(true);
+      apiRequest('/api/reminders', 'GET').then((r) => setVakit(r.settings ?? null)).catch(() => undefined);
     } catch (error) { setLoadError(errorText(error, 'Plan yüklenemedi.')); }
   }
   useEffect(() => { if (session.user) void load(); }, [session.user]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,13 +210,14 @@ export function RoutinesPage() {
         <button className="icon-button planner-tags" onClick={() => setCategoriesOpen(true)} aria-label="Kategorileri düzenle" title="Kategoriler"><Tags size={16} /></button>
       </div>
       <div className="planner-actions">
+        <button className="icon-button" onClick={() => setRemindersOpen(true)} aria-label="Vakitler ve hatırlatıcılar" title="Vakitler ve hatırlatıcılar"><Bell size={16} /></button>
         <button className="button secondary" onClick={() => setPresetsOpen(true)}>Şablonlar</button>
         <button className="button" onClick={() => setEditing({ date: today })}><Plus size={16} /> Yeni iş</button>
       </div>
     </div>
 
     {view === 'day'
-      ? <DayBoard today={today} routines={visible.filter((routine) => scheduled(routine, today))} logs={logs} prayerLogs={prayerLogs} assignments={assignments} assignmentLogs={assignmentLogs} categoryOf={categoryOf} busy={busy}
+      ? <DayBoard times={vakit?.latitude != null && vakit?.longitude != null ? prayerTimes(Number(vakit.latitude), Number(vakit.longitude), today) : null} timezone={vakit?.timezone ?? 'Europe/Istanbul'} today={today} routines={visible.filter((routine) => scheduled(routine, today))} logs={logs} prayerLogs={prayerLogs} assignments={assignments} assignmentLogs={assignmentLogs} categoryOf={categoryOf} busy={busy}
           onPrayer={(prayer) => void togglePrayer(prayer)}
           onToggle={(routine) => void toggle(routine, today)}
           onEdit={(routine) => setEditing({ routine, date: routine.start_date })}
@@ -230,6 +235,7 @@ export function RoutinesPage() {
 
     {editing && <RoutineDialog routine={editing.routine} date={editing.date} categories={categories} onClose={() => setEditing(null)} onArchive={(routine) => void archive(routine)} onSaved={async () => { setEditing(null); await load(); }} />}
     {presetsOpen && <TemplatesDialog templates={templates} categories={categories} me={session.user?.id ?? ''} isAdmin={session.role === 'admin'} existing={routines.map((routine) => routine.title)} busy={busy} onClose={() => setPresetsOpen(false)} onAdd={(items) => void addTemplates(items)} onChanged={load} />}
+    {remindersOpen && <RemindersDialog settings={vakit} onClose={() => setRemindersOpen(false)} onSaved={(next) => setVakit(next)} />}
     {categoriesOpen && <CategoriesDialog categories={categories} onClose={() => setCategoriesOpen(false)} onChanged={load} onRemoved={(id) => { if (filter === id) setFilter('all'); }} />}
   </section>;
 }
@@ -280,6 +286,7 @@ function Intention({ note, busy, onSave }: { note: string; busy: boolean; onSave
 }
 
 type BoardProps = {
+  times: PrayerTimes | null; timezone: string;
   today: string; routines: Routine[]; logs: RoutineLog[]; prayerLogs: Prayer[]; assignments: Assignment[]; assignmentLogs: AssignmentLog[]; categoryOf: Map<string, Category>; busy: boolean;
   onPrayer: (prayer: PrayerName) => void; onToggle: (routine: Routine) => void; onEdit: (routine: Routine) => void; onMoveRoutine: (routine: Routine, slot: PrayerSlot) => void;
   onLog: (assignment: Assignment, amount: number) => void; onMove: (assignment: Assignment, slot: PrayerSlot, time: string | null) => void;
@@ -324,7 +331,7 @@ function useLaneDrag(onDrop: (drag: Drag, slot: PrayerSlot) => void) {
   return { drag, start };
 }
 
-function DayBoard({ today, routines, logs, prayerLogs, assignments, assignmentLogs, categoryOf, busy, onPrayer, onToggle, onEdit, onMoveRoutine, onLog, onMove }: BoardProps) {
+function DayBoard({ times, timezone, today, routines, logs, prayerLogs, assignments, assignmentLogs, categoryOf, busy, onPrayer, onToggle, onEdit, onMoveRoutine, onLog, onMove }: BoardProps) {
   const current = currentLane();
   const assignmentDone = (assignment: Assignment) => assignmentLogs.filter((log) => log.assignment_id === assignment.id && (assignment.cadence === 'once' || log.date === today)).reduce((sum, log) => sum + log.amount, 0) >= assignment.target;
   const { drag, start } = useLaneDrag((item, slot) => {
@@ -344,7 +351,7 @@ function DayBoard({ today, routines, logs, prayerLogs, assignments, assignmentLo
           {lane.id === 'none'
             ? <span className="prayer-mark is-blank" aria-hidden="true" />
             : <button className={`prayer-mark${prayed ? ' done' : ''}`} disabled={busy} aria-pressed={prayed} aria-label={`${lane.title} namazı`} title={prayed ? 'Kılındı' : 'Kılındı olarak işaretle'} onClick={() => onPrayer(lane.id as PrayerName)}><Check size={14} /></button>}
-          <div><h3>{lane.title}</h3><small>{lane.until}</small></div>
+          <div><h3>{lane.title}</h3><small>{times && lane.id !== 'none' ? `≈ ${formatTime(times[lane.id as keyof PrayerTimes], timezone)}` : lane.until}</small></div>
           {total > 0 && <span className="planner-lane-count">{done}/{total}</span>}
         </header>
         {total > 0 && <ul>
@@ -493,6 +500,7 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
   const [startDate, setStartDate] = useState(routine?.start_date ?? date);
   const [dueDate, setDueDate] = useState(routine?.due_date ?? '');
   const [priority, setPriority] = useState(String(routine?.priority ?? 2));
+  const [remind, setRemind] = useState(routine?.remind_minutes == null ? '' : String(routine.remind_minutes));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const frequencies: Frequency[] = ['once', 'daily', 'weekly', 'monthly', ...(routine?.frequency === 'weekdays' ? ['weekdays' as const] : [])];
@@ -505,6 +513,7 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
       title: title.trim(), description: description.trim(), kind: frequency === 'once' ? 'task' : 'habit', frequency,
       days_of_week: frequency === 'weekly' ? days : [], start_date: startDate, due_date: frequency === 'once' ? null : dueDate || null,
       anchor_prayer: anchor, scheduled_time: time || null, priority: Number(priority), category_id: categoryId || null,
+      remind_minutes: remind === '' ? null : Number(remind),
     };
     try {
       await apiRequest('/api/routines', routine ? 'PATCH' : 'POST', routine ? { action: 'update', id: routine.id, ...payload } : { action: 'create', ...payload });
@@ -531,6 +540,9 @@ function RoutineDialog({ routine, date, categories, onClose, onSaved, onArchive 
       </div>
       {frequency === 'weekly' && <div className="field"><span className="planner-field-label">Günler</span><div className="planner-days" role="group" aria-label="Günler">{WEEKDAYS.map((label, index) => { const day = DAY_NUMBERS[index]; const on = days.includes(day); return <button type="button" key={label} className={`chip${on ? ' is-active' : ''}`} aria-pressed={on} onClick={() => setDays((current) => on ? current.filter((item) => item !== day) : [...current, day].sort())}>{label}</button>; })}</div></div>}
       {frequency !== 'once' && <div className="field"><label htmlFor="pf-end">Bitiş <small>isteğe bağlı</small></label><input id="pf-end" className="input" type="date" value={dueDate} min={startDate} onChange={(event) => setDueDate(event.target.value)} /></div>}
+      <div className="field"><label htmlFor="pf-remind">Hatırlat</label><select id="pf-remind" className="input" value={remind} onChange={(event) => setRemind(event.target.value)}>
+        <option value="">Kapalı</option><option value="0">Vaktinde</option>{[5, 10, 15, 30, 60].map((value) => <option key={value} value={value}>{value} dk önce</option>)}
+      </select>{remind !== '' && anchor === 'none' && !time && <small>Saat ya da vakit seç.</small>}{remind !== '' && !time && anchor !== 'none' && <small>Vakte göre hatırlatma için konumunu seç (zil simgesi).</small>}</div>
       <div className="field"><label htmlFor="pf-note">Not <small>isteğe bağlı</small></label><textarea id="pf-note" className="input" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={2} /></div>
       <div className="dialog-actions">
         {routine && <button type="button" className="button ghost planner-remove" onClick={() => onArchive(routine)}><Trash2 size={15} /> Kaldır</button>}
@@ -699,5 +711,77 @@ function CategoriesDialog({ categories, onClose, onChanged, onRemoved }: { categ
       <select className="input" value={tone} onChange={(event) => setTone(event.target.value as Tone)} aria-label="Renk">{(Object.keys(TONE_LABELS) as Tone[]).map((value) => <option key={value} value={value}>{TONE_LABELS[value]}</option>)}</select>
       <button className="button" disabled={busy || !name.trim()}>Ekle</button>
     </form>
+  </Dialog>;
+}
+
+
+// ---------------------------------------------------------------------------
+// Vakitler ve hatırlatıcılar: konum (il ya da cihaz konumu, yaklaşık) ve ezandan önce haber.
+export type ReminderSettings = { place: string; latitude: number | string | null; longitude: number | string | null; timezone: string; prayer_minutes: Partial<Record<typeof PRAYER_SLOTS[number], number>> };
+
+export function RemindersDialog({ settings, onClose, onSaved }: { settings: ReminderSettings | null; onClose: () => void; onSaved: (settings: ReminderSettings) => void }) {
+  const { notify } = useWorkspace();
+  const [place, setPlace] = useState(settings?.place ?? '');
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(settings?.latitude != null && settings?.longitude != null ? { lat: Number(settings.latitude), lon: Number(settings.longitude) } : null);
+  const [timezone, setTimezone] = useState(settings?.timezone ?? 'Europe/Istanbul');
+  const [minutes, setMinutes] = useState<Record<string, string>>(() => Object.fromEntries(PRAYER_SLOTS.map((slot) => [slot, settings?.prayer_minutes?.[slot] == null ? '' : String(settings.prayer_minutes[slot])])));
+  const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const today = localDateKey(new Date());
+  const times = coords ? prayerTimes(coords.lat, coords.lon, today) : null;
+
+  function chooseCity(name: string) {
+    const city = CITIES.find(([cityName]) => cityName === name);
+    setPlace(name);
+    setTimezone('Europe/Istanbul');
+    setCoords(city ? { lat: city[1], lon: city[2] } : null);
+  }
+  function useDevice() {
+    if (!navigator.geolocation) { notify('Bu cihaz konum vermiyor.'); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition((position) => {
+      setCoords({ lat: Math.round(position.coords.latitude * 100) / 100, lon: Math.round(position.coords.longitude * 100) / 100 });
+      setPlace('Bulunduğum yer');
+      setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Istanbul');
+      setLocating(false);
+    }, () => { notify('Konum alınamadı; listeden il seç.'); setLocating(false); }, { maximumAge: 3_600_000, timeout: 15_000 });
+  }
+  async function save() {
+    setSaving(true);
+    try {
+      const prayer_minutes = Object.fromEntries(Object.entries(minutes).filter(([, value]) => value !== '').map(([slot, value]) => [slot, Number(value)]));
+      const result = await apiRequest('/api/reminders', 'PUT', { place, latitude: coords?.lat ?? null, longitude: coords?.lon ?? null, timezone, prayer_minutes });
+      onSaved(result.settings);
+      notify('Kaydedildi.');
+      onClose();
+    } catch (error) { notify(errorText(error, 'Kaydedilemedi.')); }
+    finally { setSaving(false); }
+  }
+
+  const anyOn = Object.values(minutes).some((value) => value !== '');
+  return <Dialog title="Vakitler ve hatırlatıcılar" onClose={onClose}>
+    <div className="planner-form reminder-form">
+      <div className="field-row">
+        <div className="field"><label htmlFor="rm-city">İl</label><select id="rm-city" className="input" value={CITIES.some(([name]) => name === place) ? place : ''} onChange={(event) => chooseCity(event.target.value)}>
+          <option value="">{place && !CITIES.some(([name]) => name === place) ? place : 'Seç'}</option>{CITIES.map(([name]) => <option key={name} value={name}>{name}</option>)}
+        </select></div>
+        <div className="field"><span className="planner-field-label">&nbsp;</span><button type="button" className="button secondary" disabled={locating} onClick={useDevice}><LocateFixed size={15} />{locating ? 'Bulunuyor…' : 'Konumumu kullan'}</button></div>
+      </div>
+      <ul className="reminder-list">{PRAYER_SLOTS.map((slot) => <li key={slot}>
+        <span><strong>{slot}</strong>{times && <small> ≈ {formatTime(times[slot], timezone)}</small>}</span>
+        <select className="input" value={minutes[slot]} aria-label={`${slot} hatırlatması`} onChange={(event) => setMinutes({ ...minutes, [slot]: event.target.value })}>
+          <option value="">Kapalı</option><option value="0">Ezan vaktinde</option>{[5, 10, 15, 20, 30, 45].map((value) => <option key={value} value={value}>{value} dk önce</option>)}
+        </select>
+      </li>)}</ul>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="button ghost small" onClick={() => setMinutes(Object.fromEntries(PRAYER_SLOTS.map((slot) => [slot, '15'])))}>Hepsi 15 dk önce</button>
+        {anyOn && <button type="button" className="button ghost small" onClick={() => setMinutes(Object.fromEntries(PRAYER_SLOTS.map((slot) => [slot, ''])))}>Hepsini kapat</button>}
+      </div>
+      <small className="muted">Vakitler yaklaşıktır; kesin vakit için Diyanet takvimi esastır. Telefona gelmesi için Bildirimlerim’den telefon bildirimlerini aç.</small>
+      <div className="dialog-actions">
+        <button type="button" className="button secondary" onClick={onClose}>Vazgeç</button>
+        <button type="button" className="button" disabled={saving || (anyOn && !coords)} onClick={() => void save()}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
+      </div>
+    </div>
   </Dialog>;
 }

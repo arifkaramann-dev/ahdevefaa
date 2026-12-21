@@ -136,13 +136,17 @@ export async function GET() {
   const pick = <T,>(result: { data: T[] | null; error: unknown } | undefined) => (result && !result.error ? result.data ?? [] : []);
   const [studentPrayers, studentWorships, studentWirds, studentWirdLogs] = progress ?? [];
   const [sharedDreams, sharedMoods, sharedReflections] = shared ?? [];
+  // Haremlik-selamlık: yalnızca aynı taraftaki hocalar listelenir.
+  const teacherIds = (teachers.data ?? []).map((teacher) => teacher.id);
+  const sameSideResult = teacherIds.length ? await client.rpc('same_side_ids', { _ids: teacherIds }) : { data: [] };
+  const sameSide = new Set(((sameSideResult.data ?? []) as Array<string | { same_side_ids: string }>).map((row) => (typeof row === 'string' ? row : row.same_side_ids)));
   const myTeacher = myConnection.data ? (teachers.data ?? []).find((teacher) => teacher.id === myConnection.data?.teacher_id) ?? null : null;
 
   // Notes, assignments and check-ins enrich the panel but are optional. Their
   // absence must not hide the directory, applications or active connections.
   return json({
     teacherRequest: teacherRequest.data ?? null,
-    teachers: teachers.data ?? [],
+    teachers: (teachers.data ?? []).filter((teacher) => teacher.id !== user.id && sameSide.has(teacher.id)),
     applications: applications.data ?? [],
     incomingApplications: incomingApplications.data ?? [],
     students: students.data ?? [],
