@@ -136,6 +136,11 @@ describe('community and content', () => {
     await q(T, `insert into public.lessons(teacher_id, title, is_published, video_id, featured_on) values ($1, 'Sabah sohbeti', true, 'dQw4w9WgXcQ', current_date)`, [T]);
     expect((await q(null, `select video_id from public.lessons where video_id is not null`))[0].video_id).toBe('dQw4w9WgXcQ');
     await denied(T, `insert into public.lessons(teacher_id, title, video_id) values ($1, 'x', 'javascript:alert(1)')`, [T]);
+    // Sohbet ↔ Güne başlarken taşıma: yalnızca yazar (veya yönetici) güne atamayı değiştirir.
+    await q(S, `update public.lessons set featured_on = null where title = 'Sabah sohbeti'`);
+    expect((await q(null, `select featured_on from public.lessons where title = 'Sabah sohbeti'`))[0].featured_on).not.toBeNull();
+    await q(T, `update public.lessons set featured_on = null where title = 'Sabah sohbeti'`);
+    expect((await q(null, `select featured_on from public.lessons where title = 'Sabah sohbeti'`))[0].featured_on).toBeNull();
   });
   it('lets admins create events with public registration counts', async () => {
     const [{ id }] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published) values ($1, 'Sohbet', now() + interval '1 day', true) returning id`, [ADMIN]);

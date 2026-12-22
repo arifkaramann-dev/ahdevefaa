@@ -150,6 +150,7 @@ export function ContentPage({ section }: { section: Section }) {
           {section === 'events' && !listing.signedIn && <Link href="/login" className="text-link">Katılmak için giriş yap</Link>}
           {(item.own || listing.isAdmin) && <>
             <button className="button secondary small" onClick={() => void act({ action: 'publish', kind: section, id: item.id, is_published: !item.is_published }, item.is_published ? 'Yayından kaldırıldı.' : 'Yayımlandı.')}>{item.is_published ? 'Yayından kaldır' : 'Yayımla'}</button>
+            {section === 'lessons' && (item.featured_on || item.video_id) && <button className="button secondary small" onClick={() => void act({ action: 'series', id: item.id, featured_on: item.featured_on ? null : new Date().toLocaleDateString('sv-SE') }, item.featured_on ? 'Sohbetlere taşındı.' : 'Güne başlarken’e taşındı.')}>{item.featured_on ? 'Sohbetlere taşı' : 'Güne başlarken’e taşı'}</button>}
             <button className="button secondary small danger" onClick={async () => { if (await confirm({ title: 'İçeriği sil', message: `“${item.title}” silinecek; geri alınamaz.`, confirmLabel: 'Sil', danger: true })) void act({ action: 'delete', kind: section, id: item.id }, 'Silindi.'); }}><Trash2 size={13} />Sil</button>
           </>}
         </div>

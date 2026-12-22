@@ -39,6 +39,8 @@ const actionSchema = z.discriminatedUnion('action', [
   }).strict(),
   z.object({ action: z.literal('publish'), kind: kindSchema, id: z.string().uuid(), is_published: z.boolean() }).strict(),
   z.object({ action: z.literal('delete'), kind: kindSchema, id: z.string().uuid() }).strict(),
+  // Sohbet ↔ Güne başlarken: featured_on null ise sohbettir.
+  z.object({ action: z.literal('series'), id: z.string().uuid(), featured_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }).strict(),
   z.object({ action: z.literal('rsvp'), event_id: z.string().uuid(), enabled: z.boolean() }).strict(),
 ]);
 
@@ -127,6 +129,13 @@ export async function POST(request: NextRequest) {
   if (input.action === 'publish') {
     const result = await client.from(TABLE[input.kind]).update({ is_published: input.is_published }).eq('id', input.id).select('id').maybeSingle();
     if (result.error || !result.data) return apiError('Yayın durumu değiştirilemedi.', 403);
+    return json({ ok: true });
+  }
+  if (input.action === 'series') {
+    let update = client.from('lessons').update({ featured_on: input.featured_on }).eq('id', input.id);
+    if (input.featured_on) update = update.not('video_id', 'is', null);
+    const result = await update.select('id').maybeSingle();
+    if (result.error || !result.data) return apiError(input.featured_on ? 'Güne başlarken için videolu bir sohbet gerekli.' : 'Sohbet taşınamadı.', 403);
     return json({ ok: true });
   }
   if (input.action === 'delete') {
