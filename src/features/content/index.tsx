@@ -22,6 +22,13 @@ const COPY: Record<Section, { title: string; create: string; empty: string }> = 
   events: { title: 'Buluşmalar', create: 'Buluşma planla', empty: 'Yaklaşan bir buluşma yok.' },
 };
 
+// Sohbetler kendi sayfasında durur; "Güne başlarken" videoları güne ayrılır ve Bugün sayfasının başında görünür.
+type Series = 'sohbet' | 'sabah';
+const SERIES_COPY: Record<Series, { tab: string; create: string; empty: string }> = {
+  sohbet: { tab: 'Sohbetler', create: 'Yeni sohbet yaz', empty: 'Henüz yayımlanmış bir sohbet yok.' },
+  sabah: { tab: 'Güne başlarken', create: 'Yeni güne başlarken', empty: 'Henüz güne başlarken videosu yok.' },
+};
+
 const ROOM: Record<Section, string> = { lessons: '/conversations', library: '/library', events: '/events' };
 
 function localInputToIso(value: string) { return value ? new Date(value).toISOString() : null; }
@@ -35,7 +42,9 @@ export function ContentPage({ section }: { section: Section }) {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
   const [busy, setBusy] = useState(false);
-  const copy = COPY[section];
+  const [series, setSeries] = useState<Series>('sohbet');
+  const copy = section === 'lessons' ? { ...COPY.lessons, ...SERIES_COPY[series] } : COPY[section];
+  const morning = section === 'lessons' && series === 'sabah';
 
   const load = useCallback(async () => {
     try {
@@ -66,7 +75,7 @@ export function ContentPage({ section }: { section: Section }) {
       await apiRequest('/api/content', 'POST', {
         action: 'create', kind: section, title: form.title, body: form.body, category: form.category, source: form.source,
         location: form.location, principle: form.principle || null, audience: form.audience, starts_at: localInputToIso(form.starts_at), ends_at: localInputToIso(form.ends_at), is_published: form.is_published,
-        ...(section === 'lessons' ? { video: form.video, featured_on: form.video.trim() && form.featured_on ? form.featured_on : null } : {}),
+        ...(section === 'lessons' ? { video: form.video, featured_on: morning ? form.featured_on || new Date().toLocaleDateString('sv-SE') : null } : {}),
       });
       setForm({ title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '' });
       setShowForm(false);
@@ -83,11 +92,15 @@ export function ContentPage({ section }: { section: Section }) {
   const needle = query.toLocaleLowerCase('tr');
   const visible = listing.items
     .filter((item) => `${item.title} ${item.description || ''} ${item.body || ''} ${item.category || ''} ${item.source || ''}`.toLocaleLowerCase('tr').includes(needle))
+    .filter((item) => section !== 'lessons' || Boolean(item.featured_on) === morning)
     .filter((item) => section !== 'events' || !item.starts_at || new Date(item.ends_at || item.starts_at).getTime() > now - 6 * 3600_000 || item.own);
 
   return <section className="readable-page">
     <MakamHeader room={ROOM[section]} />
     {error && <div className="form-error" role="alert">{error}</div>}
+    {section === 'lessons' && <div className="chip-row" role="tablist" aria-label="Sohbet türleri" style={{ marginBottom: 14 }}>
+      {(['sohbet', 'sabah'] as const).map((value) => <button key={value} type="button" role="tab" className="chip" aria-selected={series === value} onClick={() => { setSeries(value); setShowForm(false); }}>{SERIES_COPY[value].tab}</button>)}
+    </div>}
     <div className="row" style={{ marginBottom: 16 }}>
       <input className="search-input" style={{ flex: 1, minWidth: 200 }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Başlık, kategori veya kaynak ara…" aria-label="Ara" />
       {listing.canPublish && <button className="button" onClick={() => setShowForm(!showForm)}><Plus size={16} />{copy.create}</button>}
@@ -95,11 +108,11 @@ export function ContentPage({ section }: { section: Section }) {
 
     {showForm && <form className="card" style={{ marginBottom: 18 }} onSubmit={create}>
       <div className="field"><label htmlFor="content-title">Başlık</label><input id="content-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={200} required /></div>
-      <div className="field"><label htmlFor="content-body">{section === 'lessons' ? 'Sohbet metni' : 'Açıklama'}</label><textarea id="content-body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} maxLength={20000} rows={section === 'lessons' ? 10 : 4} /></div>
+      <div className="field"><label htmlFor="content-body">{morning ? 'Kısa not (isteğe bağlı)' : section === 'lessons' ? 'Sohbet metni' : 'Açıklama'}</label><textarea id="content-body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} maxLength={20000} rows={morning ? 3 : section === 'lessons' ? 10 : 4} /></div>
       <div className="field"><label htmlFor="content-principle">İlke</label><select id="content-principle" value={form.principle} onChange={(e) => setForm({ ...form, principle: e.target.value })}><option value="">Seçilmedi</option>{PRINCIPLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
       {section === 'lessons' && <div className="field-row">
-        <div className="field"><label htmlFor="content-video">YouTube bağlantısı</label><input id="content-video" value={form.video} onChange={(e) => setForm({ ...form, video: e.target.value, featured_on: form.featured_on || (e.target.value.trim() ? new Date().toLocaleDateString('sv-SE') : '') })} maxLength={300} placeholder="https://youtu.be/…" inputMode="url" /></div>
-        <div className="field"><label htmlFor="content-day">Güne başlarken</label><input id="content-day" type="date" value={form.featured_on} onChange={(e) => setForm({ ...form, featured_on: e.target.value })} disabled={!form.video.trim()} /><small>Bu gün Bugün sayfasının başında görünür.</small></div>
+        <div className="field"><label htmlFor="content-video">YouTube bağlantısı</label><input id="content-video" value={form.video} onChange={(e) => setForm({ ...form, video: e.target.value })} maxLength={300} placeholder="https://youtu.be/…" inputMode="url" required={morning} /></div>
+        {morning && <div className="field"><label htmlFor="content-day">Gün</label><input id="content-day" type="date" value={form.featured_on || new Date().toLocaleDateString('sv-SE')} onChange={(e) => setForm({ ...form, featured_on: e.target.value })} required /><small>O sabah Bugün sayfasının başında görünür.</small></div>}
       </div>}
       {section !== 'events' && <div className="field-row">
         <div className="field"><label htmlFor="content-category">Kategori</label><input id="content-category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} maxLength={100} placeholder="Ör. Edep, Tasavvuf" /></div>

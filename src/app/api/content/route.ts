@@ -50,18 +50,14 @@ async function canPublish(client: NonNullable<Awaited<ReturnType<typeof createSu
   return { admin: role === 'admin', teacher: Boolean(teacher.data?.approved) };
 }
 
-// "Güne başlarken": o güne (ya da en yakın geçmiş güne) ayrılmış videolu sohbet; yoksa en son videolu sohbet.
+// "Güne başlarken": o güne (ya da en yakın geçmiş güne) ayrılmış video. Güne ayrılmamış sohbetler buraya düşmez.
 async function todayVideo(client: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, rawDate: string | null) {
   const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : new Date().toISOString().slice(0, 10);
   const columns = 'id,title,category,source,video_id,featured_on,created_at';
   const dated = await client.from('lessons').select(columns).eq('is_published', true).not('video_id', 'is', null).lte('featured_on', date)
     .order('featured_on', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle();
-  if (dated.error) return apiError('Sohbet yüklenemedi.', 503);
-  if (dated.data) return json({ item: dated.data });
-  const latest = await client.from('lessons').select(columns).eq('is_published', true).not('video_id', 'is', null).is('featured_on', null)
-    .order('created_at', { ascending: false }).limit(1).maybeSingle();
-  if (latest.error) return apiError('Sohbet yüklenemedi.', 503);
-  return json({ item: latest.data ?? null });
+  if (dated.error) return apiError('Video yüklenemedi.', 503);
+  return json({ item: dated.data ?? null });
 }
 
 export async function GET(request: NextRequest) {
@@ -147,6 +143,7 @@ export async function POST(request: NextRequest) {
   if (input.kind === 'lessons') {
     const videoId = input.video ? youtubeId(input.video) : null;
     if (input.video && !videoId) return apiError('YouTube bağlantısı tanınmadı.', 400);
+    if (input.featured_on && !videoId) return apiError('Güne başlarken için YouTube bağlantısı gerekli.', 400);
     row = { teacher_id: user.id, title: input.title, body: input.body, category: input.category, source: input.source, is_published: input.is_published, video_id: videoId, featured_on: videoId ? input.featured_on ?? null : null, principle: input.principle ?? null };
   } else if (input.kind === 'library') {
     row = { owner_id: user.id, teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, category: input.category, source: input.source, is_published: input.is_published, principle: input.principle ?? null };
