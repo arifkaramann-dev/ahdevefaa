@@ -142,6 +142,18 @@ describe('community and content', () => {
     await q(T, `update public.lessons set featured_on = null where title = 'Sabah sohbeti'`);
     expect((await q(null, `select featured_on from public.lessons where title = 'Sabah sohbeti'`))[0].featured_on).toBeNull();
   });
+  it('lets teachers and admins add hymns; others only read published ones', async () => {
+    await q(T, `insert into public.hymns(owner_id, title, lyrics, video_id) values ($1, 'Dertli dolap', 'Dolap niçin inilersin', 'dQw4w9WgXcQ')`, [T]);
+    await q(ADMIN, `insert into public.hymns(owner_id, title, lyrics, is_published) values ($1, 'Taslak ilahi', 'Güfte', false)`, [ADMIN]);
+    await denied(S, `insert into public.hymns(owner_id, title, lyrics) values ($1, 'x', 'y')`, [S]);
+    await denied(T, `insert into public.hymns(owner_id, title) values ($1, 'Boş')`, [T]);
+    await denied(T, `insert into public.hymns(owner_id, title, video_id) values ($1, 'x', 'javascript:alert(1)')`, [T]);
+    expect((await q(null, `select title from public.hymns`)).map((r) => r.title)).toEqual(['Dertli dolap']);
+    expect(await q(ADMIN, `select title from public.hymns`)).toHaveLength(2);
+    await q(S, `update public.hymns set title = 'x'`);
+    await q(S, `delete from public.hymns`);
+    expect((await q(null, `select title from public.hymns`))[0].title).toBe('Dertli dolap');
+  });
   it('lets admins create events with public registration counts', async () => {
     const [{ id }] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published) values ($1, 'Sohbet', now() + interval '1 day', true) returning id`, [ADMIN]);
     await q(S, `insert into public.event_registrations(event_id, user_id) values ($1, $2) on conflict do nothing`, [id, S]);

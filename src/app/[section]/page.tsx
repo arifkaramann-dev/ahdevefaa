@@ -19,7 +19,7 @@ const titles: Record<string, string> = {
   dergah: 'Dergâh akışı', routines: 'Rutinlerim', journey: 'Bugün', wirds: 'Vird defteri', books: 'Kitaplığım', lessons: 'Derslerim', dreams: 'Rüya defteri',
   reflections: 'Muhasebe', conversations: 'Sohbetler', community: 'Kardeşlik',
   teacher: 'Hocam', library: 'Kütüphane', messages: 'Mesajlarım', notifications: 'Bildirimlerim',
-  events: 'Buluşmalar', meclis: 'Okuma Meclisi', letters: 'Mektuplar', admin: 'Yönetim',
+  events: 'Buluşmalar', ilahiler: 'İlahiler', meclis: 'Okuma Meclisi', letters: 'Mektuplar', admin: 'Yönetim',
   privacy: 'Mahremiyet', rules: 'Adab', ahit: 'Ahitlerim', 'hizmet-panosu': 'Hizmet panosu', 'hos-geldin': 'Hoş geldin',
   ...Object.fromEntries(PRINCIPLES.map((p) => [p.slug, p.name])),
 };
@@ -44,6 +44,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   if (section === 'conversations') return <ContentPage section="lessons" />;
   if (section === 'library') return <ContentPage section="library" />;
   if (section === 'events') return <ContentPage section="events" />;
+  if (section === 'ilahiler') return <ContentPage section="hymns" />;
   if (section === 'letters') return <LettersPage />;
   if (section === 'meclis') return <Suspense><MektepPage /></Suspense>;
   if (section === 'privacy') return <PrivacyPage />;

@@ -65,6 +65,7 @@ export const PRINCIPLES: Principle[] = [
     quote: { text: 'Birbirinizi sevmedikçe iman etmiş olmazsınız. Size, yaptığınızda birbirinizi seveceğiniz bir şey söyleyeyim mi? Aranızda selamı yayın.', source: 'Müslim, Îmân' },
     rooms: [
       { href: '/community', title: 'Kardeşlik', quote: { text: 'Mü’minler ancak kardeştir.', source: ayet('Hucurât', '10') } },
+      { href: '/ilahiler', title: 'İlahiler', quote: { text: 'Aşkın aldı benden beni, bana seni gerek seni;\nben yanarım dün ü gün, bana seni gerek seni.', source: 'Yunus Emre' } },
     ],
   },
   {

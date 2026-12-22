@@ -9,15 +9,16 @@ import { dispatchPush } from '@/lib/server/push';
 
 export const dynamic = 'force-dynamic';
 
-type Kind = 'lessons' | 'library' | 'events';
-const TABLE: Record<Kind, 'lessons' | 'library_items' | 'events'> = { lessons: 'lessons', library: 'library_items', events: 'events' };
+type Kind = 'lessons' | 'library' | 'events' | 'hymns';
+const TABLE: Record<Kind, 'lessons' | 'library_items' | 'events' | 'hymns'> = { lessons: 'lessons', library: 'library_items', events: 'events', hymns: 'hymns' };
 const COLUMNS: Record<Kind, string> = {
   lessons: 'id,teacher_id,title,body,category,source,kind,work_title,is_published,created_at,video_id,featured_on,principle',
   library: 'id,owner_id,title,description,category,source,is_published,created_at,principle',
   events: 'id,created_by,host_teacher_id,title,description,starts_at,ends_at,location,is_published,created_at,audience,principle',
+  hymns: 'id,owner_id,title,lyrics,poet,performer,video_id,is_published,created_at',
 };
-const ownerColumn: Record<Kind, string> = { lessons: 'teacher_id', library: 'owner_id', events: 'created_by' };
-const kindSchema = z.enum(['lessons', 'library', 'events']);
+const ownerColumn: Record<Kind, string> = { lessons: 'teacher_id', library: 'owner_id', events: 'created_by', hymns: 'owner_id' };
+const kindSchema = z.enum(['lessons', 'library', 'events', 'hymns']);
 const optionalDate = z.string().datetime({ offset: true }).nullable().optional();
 
 const actionSchema = z.discriminatedUnion('action', [
@@ -36,6 +37,8 @@ const actionSchema = z.discriminatedUnion('action', [
     is_published: z.boolean().default(true),
     video: z.string().trim().max(300).default(''),
     featured_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    poet: z.string().trim().max(200).default(''),
+    performer: z.string().trim().max(200).default(''),
   }).strict(),
   z.object({ action: z.literal('publish'), kind: kindSchema, id: z.string().uuid(), is_published: z.boolean() }).strict(),
   z.object({ action: z.literal('delete'), kind: kindSchema, id: z.string().uuid() }).strict(),
@@ -74,7 +77,7 @@ export async function GET(request: NextRequest) {
   // Published rows are public; authors (and admins) additionally see their drafts via RLS.
   let query = client.from(TABLE[kind]).select(COLUMNS[kind]);
   const principle = request.nextUrl.searchParams.get('principle');
-  if (principle && /^[a-z]{3,10}$/.test(principle)) query = query.eq('principle', principle).eq('is_published', true);
+  if (principle && kind !== 'hymns' && /^[a-z]{3,10}$/.test(principle)) query = query.eq('principle', principle).eq('is_published', true);
   query = kind === 'events' ? query.order('starts_at', { ascending: true }) : query.order('created_at', { ascending: false });
   const result = await query.limit(100);
   if (result.error) return apiError('İçerik yüklenemedi.', 503);
@@ -154,6 +157,11 @@ export async function POST(request: NextRequest) {
     if (input.video && !videoId) return apiError('YouTube bağlantısı tanınmadı.', 400);
     if (input.featured_on && !videoId) return apiError('Güne başlarken için YouTube bağlantısı gerekli.', 400);
     row = { teacher_id: user.id, title: input.title, body: input.body, category: input.category, source: input.source, is_published: input.is_published, video_id: videoId, featured_on: videoId ? input.featured_on ?? null : null, principle: input.principle ?? null };
+  } else if (input.kind === 'hymns') {
+    const videoId = input.video ? youtubeId(input.video) : null;
+    if (input.video && !videoId) return apiError('YouTube bağlantısı tanınmadı.', 400);
+    if (!videoId && !input.body) return apiError('Video bağlantısı ya da güfte gerekli.', 400);
+    row = { owner_id: user.id, title: input.title, lyrics: input.body, poet: input.poet, performer: input.performer, video_id: videoId, is_published: input.is_published };
   } else if (input.kind === 'library') {
     row = { owner_id: user.id, teacher_id: permissions.teacher ? user.id : null, title: input.title, description: input.body, category: input.category, source: input.source, is_published: input.is_published, principle: input.principle ?? null };
   } else {
