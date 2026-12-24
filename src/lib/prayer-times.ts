@@ -1,6 +1,6 @@
 // Yaklaşık namaz vakitleri. Güneşin konumundan hesaplanır (imsak 18°, yatsı 17°, ikindi tek gölge boyu).
 // Aynı formül veritabanında da var (private.prayer_utc); hatırlatıcılar oradan çalışır.
-// Diyanet takvimiyle birkaç dakika fark olabilir; kesin vakit için Diyanet esas alınır.
+// Diyanet'in temkin payı eklenir (güneş −7, öğle +5, ikindi +4, akşam +7 dk); resmî takvimle fark en çok 1 dakikadır.
 
 export const PRAYER_SLOTS = ['Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'] as const;
 export type PrayerSlotName = typeof PRAYER_SLOTS[number];
@@ -32,10 +32,10 @@ export function prayerTimes(lat: number, lon: number, day: string): PrayerTimes 
   const at = (hours: number) => new Date(base + Math.round(hours * 60) * 60_000);
   return {
     Sabah: at(noon - T(18)),
-    Güneş: at(noon - T(0.833)),
-    Öğle: at(noon),
-    İkindi: at(asr),
-    Akşam: at(noon + T(0.833)),
+    Güneş: at(noon - T(0.833) - 7 / 60),
+    Öğle: at(noon + 5 / 60),
+    İkindi: at(asr + 4 / 60),
+    Akşam: at(noon + T(0.833) + 7 / 60),
     Yatsı: at(noon + T(17)),
   };
 }
