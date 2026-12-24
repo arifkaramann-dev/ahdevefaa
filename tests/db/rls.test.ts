@@ -142,6 +142,18 @@ describe('community and content', () => {
     await q(T, `update public.lessons set featured_on = null where title = 'Sabah sohbeti'`);
     expect((await q(null, `select featured_on from public.lessons where title = 'Sabah sohbeti'`))[0].featured_on).toBeNull();
   });
+  it('announces a published hymn once and never a draft', async () => {
+    const [h] = await q(T, `insert into public.hymns(owner_id, title, lyrics, is_published) values ($1, 'Bildirim ilahisi', 'Güfte', false) returning id`, [T]);
+    const seen = () => q(S, `select link from public.notifications where title = 'Yeni ilahi: Bildirim ilahisi'`);
+    expect(await seen()).toHaveLength(0);
+    await q(T, `update public.hymns set is_published = true where id = $1`, [h.id]);
+    expect(await seen()).toEqual([{ link: '/ilahiler' }]);
+    await q(T, `update public.hymns set is_published = false where id = $1`, [h.id]);
+    await q(T, `update public.hymns set is_published = true where id = $1`, [h.id]);
+    expect(await seen()).toHaveLength(1);
+    await q(T, `delete from public.hymns where id = $1`, [h.id]);
+  });
+
   it('lets teachers and admins add hymns; others only read published ones', async () => {
     await q(T, `insert into public.hymns(owner_id, title, lyrics, video_id) values ($1, 'Dertli dolap', 'Dolap niçin inilersin', 'dQw4w9WgXcQ')`, [T]);
     await q(ADMIN, `insert into public.hymns(owner_id, title, lyrics, is_published) values ($1, 'Taslak ilahi', 'Güfte', false)`, [ADMIN]);

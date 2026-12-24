@@ -59,7 +59,7 @@ const PREFERENCE_LABELS: Array<[string, string]> = [
   ['comment', 'Paylaşımlarıma gelen yorumlar'],
   ['announcement', 'Duyurular'],
   ['morning', 'Güne başlarken (sabah namazı vakti)'],
-  ['lesson', 'Yeni sohbet ve buluşmalar'],
+  ['lesson', 'Yeni sohbet, buluşma ve ilahiler'],
   ['special_day', 'Mübarek gün ve gece tebrikleri'],
 ];
 
