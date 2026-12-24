@@ -353,6 +353,19 @@ describe('phone notifications, announcements and blessed days', () => {
     await q(T, `insert into public.lessons(teacher_id, title, body, is_published) values ($1, 'Sabır üzerine', 'Metin', true)`, [T]);
     expect((await q(S, `select title from public.notifications where kind = 'lesson'`)).map((r) => r.title)).toContain('Yeni sohbet: Sabır üzerine');
     expect(await q(T, `select title from public.notifications where kind = 'lesson' and title like 'Yeni sohbet%'`)).toHaveLength(0);
+    await q(T, `insert into public.lessons(teacher_id, title, is_published, video_id, featured_on) values ($1, 'Sabah nefesi', true, 'dQw4w9WgXcQ', '2027-01-01')`, [T]);
+    const links = Object.fromEntries((await q(S, `select title, link from public.notifications where kind = 'lesson'`)).map((row) => [row.title, row.link]));
+    expect(links['Yeni sohbet: Sabır üzerine']).toBe('/conversations');
+    expect(links['Yeni sohbet: Sabah nefesi']).toBe('/conversations?tur=sabah');
+    // Yayından kaldırıp yeniden yayımlamak ikinci bildirim göndermez; taslak ilk yayımlandığında gider.
+    const count = async (title: string) => (await q(S, `select id from public.notifications where title = $1`, [title])).length;
+    await q(T, `update public.lessons set is_published = false where title = 'Sabah nefesi'`);
+    await q(T, `update public.lessons set is_published = true where title = 'Sabah nefesi'`);
+    expect(await count('Yeni sohbet: Sabah nefesi')).toBe(1);
+    await q(T, `insert into public.lessons(teacher_id, title, is_published) values ($1, 'Bekleyen taslak', false)`, [T]);
+    expect(await count('Yeni sohbet: Bekleyen taslak')).toBe(0);
+    await q(T, `update public.lessons set is_published = true where title = 'Bekleyen taslak'`);
+    expect(await count('Yeni sohbet: Bekleyen taslak')).toBe(1);
   });
 });
 

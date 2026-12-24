@@ -69,6 +69,8 @@ export function ContentPage({ section }: { section: Section }) {
     }
   }, [section]);
   useEffect(() => { setShowForm(false); setEditing(null); setForm(EMPTY_FORM); void load(); }, [load]);
+  // Bildirimden gelindiğinde ilgili sekme açılır.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('tur') === 'sabah') setSeries('sabah'); }, []);
   useEffect(() => { if (editing) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [editing]);
 
   function closeForm() {
