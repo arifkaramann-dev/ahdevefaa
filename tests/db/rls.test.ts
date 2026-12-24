@@ -612,6 +612,59 @@ describe('reminders', () => {
   });
 });
 
+describe('morning video', () => {
+  const run = async (at: string | Date) => {
+    await db.exec('reset role');
+    return (await db.query(`select private.queue_morning_video($1) as n`, [new Date(at).toISOString()])).rows[0].n as number;
+  };
+  const inbox = (user: string) => q(user, `select title, body, link from public.notifications where kind = 'morning'`);
+
+  it('sends the latest morning video at fajr, once a day, and respects the preference', async () => {
+    await denied(S, `select private.queue_morning_video()`);
+    await db.exec('reset role');
+    await db.query(`update public.lessons set featured_on = null`);
+    const fajr = async (day: string, lat = 41.01, lon = 28.98) => {
+      await db.exec('reset role');
+      return new Date((await db.query(`select at from private.prayer_utc($1, $2, $3) where slot = 'Sabah'`, [lat, lon, day])).rows[0].at as Date).getTime();
+    };
+    const minutes = 60_000;
+    // Sabah videosu yokken bildirim yok.
+    expect(await run(new Date(await fajr('2027-03-10') + minutes))).toBe(0);
+
+    const before = (await q(S, `select id from public.notifications where kind = 'lesson'`)).length;
+    await q(T, `insert into public.lessons(teacher_id, title, is_published, video_id, featured_on) values
+      ($1, 'İlk sabah', true, 'dQw4w9WgXcQ', '2027-03-08'), ($1, 'İkinci sabah', true, 'dQw4w9WgXcQ', '2027-03-11'), ($1, 'Taslak', false, 'dQw4w9WgXcQ', '2027-03-10')`, [T]);
+    expect(await q(S, `select id from public.notifications where kind = 'lesson'`)).toHaveLength(before + 2); // sabah videosu da "Yeni sohbet" olarak duyurulur
+    await q(X, `update public.profiles set notification_preferences = '{"morning": false}' where id = $1`, [X]);
+
+    const first = await fajr('2027-03-10');
+    expect(await run(new Date(first - 5 * minutes))).toBe(0);
+    expect(await run(new Date(first + minutes))).toBeGreaterThan(0);
+    expect(await run(new Date(first + 2 * minutes))).toBe(0);
+    expect(await inbox(S)).toEqual([{ title: 'Hayırlı sabahlar', body: 'Güne başlarken beraber dinleyelim: İlk sabah', link: '/journey' }]);
+    expect(await inbox(X)).toHaveLength(0);
+
+    // Ertesi gün yeni video; sonraki gün yenisi yoksa en sonuncusu. Listede tek bildirim kalır.
+    for (const day of ['2027-03-11', '2027-03-12']) {
+      expect(await run(new Date(await fajr(day) + minutes))).toBeGreaterThan(0);
+      const rows = await inbox(S);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].body).toContain('İkinci sabah');
+    }
+  });
+
+  it('uses the member location for the time', async () => {
+    await q(T, `insert into public.reminder_settings(user_id, place, latitude, longitude) values ($1, 'Van', 38.49, 43.38)
+      on conflict (user_id) do update set latitude = excluded.latitude, longitude = excluded.longitude`, [T]);
+    await db.exec('reset role');
+    const [{ at }] = (await db.query(`select at from private.prayer_utc(38.49, 43.38, '2027-03-20') where slot = 'Sabah'`)).rows as Array<{ at: Date }>;
+    await db.query(`delete from public.notifications where kind = 'morning'`);
+    expect(await run(new Date(new Date(at).getTime() + 60_000))).toBe(1);
+    expect(await inbox(T)).toHaveLength(1);
+    expect(await inbox(S)).toHaveLength(0);
+  });
+});
+
 describe('table grants match what the app writes', () => {
   // PostgREST upsert'i gönderilen bütün sütunları günceller; anahtar sütunlar da dahil.
   it('saves a prayer, a wird log and a reflection twice', async () => {
