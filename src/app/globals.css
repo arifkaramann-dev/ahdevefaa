@@ -910,6 +910,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 /* Menü: Bugün sabit, altında sekiz ilke ve odaları */
 .makam-nav { display: grid; gap: 2px; }
 .makam-nav .nav-today { border-top: 0; margin-bottom: 10px; color: var(--side-ink); }
+.makam-nav .nav-today:has(+ .nav-today) { margin-bottom: 0; }
 .makam-group { padding: 6px 0 4px; border-top: 1px solid color-mix(in srgb, var(--side-ink) 7%, transparent); }
 .makam-group-title { display: flex; align-items: baseline; gap: 10px; padding: 6px 12px 3px; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--side-muted); font-weight: 600; }
 .makam-group-title .nav-number { min-width: 26px; font-size: 13px; letter-spacing: .04em; text-transform: none; font-weight: 400; color: color-mix(in srgb, var(--side-accent) 75%, transparent); }

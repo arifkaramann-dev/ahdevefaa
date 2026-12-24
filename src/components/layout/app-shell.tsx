@@ -16,9 +16,9 @@ import { PRINCIPLES, placeOf } from '@/lib/principles';
 // Daily rooms for the phone's bottom bar; the full index is grouped by the eight principles.
 const BOTTOM = [
   { href: '/journey', title: 'Bugün', icon: Sprout },
+  { href: '/dergah', title: 'Akış', icon: Home },
   { href: '/community', title: 'Kardeşlik', icon: HeartHandshake },
   { href: '/meclis', title: 'Meclis', icon: GraduationCap },
-  { href: '/dergah', title: 'Akış', icon: Home },
 ];
 const ROLES = { member: 'Üye', dervish: 'Derviş', teacher: 'Hoca', admin: 'Yönetici' };
 
@@ -52,9 +52,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <button className="close-menu icon-button" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat"><X size={21} /></button>
       <nav className="main-navigation makam-nav" aria-label="Ana menü">
         <Link href="/journey" onClick={() => setMenuOpen(false)} className={`nav-link nav-today ${isActive('/journey') ? 'active' : ''}`} aria-current={isActive('/journey') ? 'page' : undefined}><Sprout size={17} strokeWidth={1.6} /><span>Bugün</span></Link>
+        <Link href="/dergah" onClick={() => setMenuOpen(false)} className={`nav-link nav-today ${isActive('/dergah') ? 'active' : ''}`} aria-current={isActive('/dergah') ? 'page' : undefined}><Home size={17} strokeWidth={1.6} /><span>Akış</span></Link>
         {PRINCIPLES.map((p) => <div key={p.slug} className={`makam-group ${place?.principle.slug === p.slug ? 'is-current' : ''}`}>
           <Link href={`/${p.slug}`} onClick={() => setMenuOpen(false)} className={`makam-group-title ${path === `/${p.slug}` ? 'active' : ''}`} aria-current={path === `/${p.slug}` ? 'page' : undefined}><span className="nav-number">{p.numeral}</span>{p.name}</Link>
-          <ul>{p.rooms.filter((r) => r.href !== '/journey').map((r) => <li key={r.href}><Link href={r.href} onClick={() => setMenuOpen(false)} className={`makam-room ${isActive(r.href) ? 'active' : ''}`} aria-current={isActive(r.href) ? 'page' : undefined}>{r.title}</Link></li>)}</ul>
+          <ul>{p.rooms.filter((r) => r.href !== '/journey' && r.href !== '/dergah').map((r) => <li key={r.href}><Link href={r.href} onClick={() => setMenuOpen(false)} className={`makam-room ${isActive(r.href) ? 'active' : ''}`} aria-current={isActive(r.href) ? 'page' : undefined}>{r.title}</Link></li>)}</ul>
         </div>)}
         {session.user && session.role === 'admin' && <Link href="/admin" onClick={() => setMenuOpen(false)} className={`nav-link nav-admin ${path === '/admin' ? 'active' : ''}`} aria-current={path === '/admin' ? 'page' : undefined}><ShieldCheck size={17} strokeWidth={1.6} /><span>Yönetim</span></Link>}
       </nav>
