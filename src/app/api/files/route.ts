@@ -14,7 +14,7 @@ const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
   'application/pdf': 'pdf',
   'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/webm': 'webm', 'audio/mp4': 'm4a',
-  'video/webm': 'webm', 'video/mp4': 'mp4',
+  'video/webm': 'webm', 'video/mp4': 'mp4', 'video/quicktime': 'mov',
 };
 
 function ascii(bytes: Uint8Array, start: number, end: number) {
@@ -32,7 +32,7 @@ function matchesType(bytes: Uint8Array, mime: string): boolean {
   if (mime === 'audio/ogg') return ascii(bytes, 0, 4) === 'OggS';
   if (mime === 'audio/wav') return ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WAVE';
   if (mime === 'audio/mpeg') return ascii(bytes, 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
-  if (mime === 'audio/mp4' || mime === 'video/mp4') return ascii(bytes, 4, 8) === 'ftyp';
+  if (mime === 'audio/mp4' || mime === 'video/mp4' || mime === 'video/quicktime') return ascii(bytes, 4, 8) === 'ftyp';
   return false;
 }
 
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const limited = rateLimit(request, 'platform-file-read', 120, 60_000);
+  const limited = rateLimit(request, 'platform-file-read', 300, 60_000);
   if (limited) return limited;
   const client = await createSupabaseServerClient();
   if (!client) return apiError('Supabase bağlantısı yapılandırılmamış.', 503);
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
   // RLS lets the owner, conversation members and public post readers see the row.
   const record = await client.from('media_files').select('path').eq('path', path).maybeSingle();
   if (record.error || !record.data) return apiError('Dosya bulunamadı.', 404);
-  const signed = await client.storage.from(BUCKET).createSignedUrl(path, 60);
+  const signed = await client.storage.from(BUCKET).createSignedUrl(path, /\.(mp4|webm|mov)$/.test(path) ? 3600 : 60);
   if (signed.error || !signed.data?.signedUrl) return apiError('Dosya bağlantısı üretilemedi.', 503);
   const { config } = getSupabaseConfig();
   if (!config || new URL(signed.data.signedUrl).origin !== new URL(config.url).origin) return apiError('Dosya bağlantısı doğrulanamadı.', 503);

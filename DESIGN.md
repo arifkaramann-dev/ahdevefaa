@@ -94,6 +94,9 @@ Sitenin bilgi mimarisi sekiz ilke üzerine kuruludur (`src/lib/principles.ts`): 
 
 **Sözler.** Yalnızca: sure ve ayet numarasıyla ayetler; sahih kaynaktan (Buhârî, Müslim) bab adıyla hadisler; kime ait olduğu kesin tasavvuf sözleri (Yunus Emre, Mevlânâ'nın Mesnevî'si). Numarası bilinmeyen hadis numarası yazılmaz; atfı tartışmalı söz kullanılmaz; uydurma vecize yazılmaz.
 
+**Dergâh akışı** (`/dergah`): tanıdık bir akış düzeni (kart, fotoğraf, kısa video, beğeni, yorum, kaydet), ama zaman sırasıyla.
+Öne çıkarma algoritması, takipçi sayısı ve izlenme sayacı yoktur. Kısa videolar sessiz başlar. Fotoğraf ve videolar yalnızca aynı tarafa (hanım/bey) açılır.
+
 ## 10. Değişmez kurallar
 
 Puan, rozet, sıralama yok. Özel defterler yalnızca sahibine açık. Mevcut işlevler, adresler ve

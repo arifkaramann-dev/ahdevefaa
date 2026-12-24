@@ -31,7 +31,7 @@ const actionSchema = z.discriminatedUnion('action', [
     category: z.string().trim().max(100).default(''),
     source: z.string().trim().max(500).default(''),
     location: z.string().trim().max(300).default(''),
-    audience: z.enum(['herkes', 'kadin', 'erkek']).default('herkes'),
+    audience: z.enum(['kadin', 'erkek']),
     principle: z.enum(['vefa', 'ilim', 'irfan', 'edep', 'muhabbet', 'tezkiye', 'istikamet', 'hizmet']).nullable().optional(),
     starts_at: optionalDate,
     ends_at: optionalDate,

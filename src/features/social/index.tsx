@@ -1,16 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { PRINCIPLE_OPTIONS, PRINCIPLES, principleBySlug } from '@/lib/principles';
-import { Bookmark, Flag, Heart, MessageCircle, Trash2, UserX } from 'lucide-react';
+import { Bookmark, Clapperboard, Flag, Heart, ImagePlus, MessageCircle, MoreHorizontal, Play, SendHorizontal, Trash2, UserX, Video, X } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { MakamHeader } from '@/components/makam';
+import { YoutubePlayer } from '@/components/youtube-player';
+import { isVideoPath, mediaUrl, uploadMedia } from './media';
+import { Reels, type ReelItem } from './reels';
 
 type Author = { id: string | null; name: string; username: string };
-type Post = { id: string; title: string; body: string; type: string; area: string; created_at: string; anonymous: boolean; principle?: string | null; author: Author | null; likes: number; liked: boolean; saved: boolean; own: boolean };
+type Post = { id: string; title: string; body: string; type: string; area: string; created_at: string; anonymous: boolean; principle?: string | null; media: string[]; video_id: string | null; author: Author | null; likes: number; liked: boolean; saved: boolean; own: boolean };
 type Comment = { id: string; post_id: string; body: string; created_at: string; author: Author; own: boolean };
-type Feed = { posts: Post[]; comments: Comment[]; signedIn: boolean };
+type Feed = { posts: Post[]; comments: Comment[]; mornings?: Array<{ id: string; title: string; video_id: string; created_at: string }>; signedIn: boolean };
+type Picked = { file: File; url: string };
 
 const POST_TYPES: Record<'dergah' | 'community', Array<{ value: string; label: string }>> = {
   dergah: [
@@ -52,6 +56,12 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const [picked, setPicked] = useState<Picked[]>([]);
+  const [videoLink, setVideoLink] = useState<string | null>(null);
+  const [reelStart, setReelStart] = useState<string | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -77,14 +87,48 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
     }
   }
 
+  // Beğeni ve kayıt dokunur dokunmaz görünür; sunucu kabul etmezse geri alınır.
+  async function toggle(post: Post, action: 'like' | 'save', enabled: boolean) {
+    if (!session.user) return;
+    const patch = (on: boolean) => setFeed((current) => ({ ...current, posts: current.posts.map((row) => row.id !== post.id ? row
+      : action === 'like' ? { ...row, liked: on, likes: Math.max(0, row.likes + (on === row.liked ? 0 : on ? 1 : -1)) } : { ...row, saved: on }) }));
+    patch(enabled);
+    try {
+      await apiRequest('/api/social', 'POST', { action, post_id: post.id, enabled });
+      if (action === 'save' && view === 'saved' && !enabled) await load();
+    } catch (e) {
+      patch(!enabled);
+      notify(e instanceof Error ? e.message : 'İşlem yapılamadı.');
+    }
+  }
+
+  const hidden = area === 'community' && anonymous;
+  function pick(files: FileList | null) {
+    const next = [...picked, ...[...(files ?? [])].map((file) => ({ file, url: URL.createObjectURL(file) }))];
+    next.slice(4).forEach((item) => URL.revokeObjectURL(item.url));
+    if (next.length > 4) notify('En fazla 4 dosya eklenebilir.');
+    setPicked(next.slice(0, 4));
+  }
+  function unpick(index: number) {
+    URL.revokeObjectURL(picked[index].url);
+    setPicked(picked.filter((_, i) => i !== index));
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() && !picked.length && !videoLink?.trim()) return;
     setBusy(true);
+    setError('');
     try {
-      await apiRequest('/api/social', 'POST', { action: 'createPost', title, body, type, area, visibility: 'public', anonymous: area === 'community' && anonymous, principle: principle || null });
+      const media: string[] = [];
+      if (!hidden) for (const item of picked) media.push(await uploadMedia(item.file));
+      await apiRequest('/api/social', 'POST', { action: 'createPost', title, body, type, area, visibility: 'public', anonymous: hidden, principle: principle || null, media_paths: media, video: hidden ? '' : videoLink?.trim() ?? '' });
+      picked.forEach((item) => URL.revokeObjectURL(item.url));
       setTitle('');
       setBody('');
+      setPicked([]);
+      setVideoLink(null);
+      setComposing(false);
       await load();
       notify('Paylaşıldı.');
     } catch (e) {
@@ -115,78 +159,141 @@ export function SocialPage({ area, embedded = false }: { area: 'dergah' | 'commu
     }
   }
 
+  const reels = useMemo<ReelItem[]>(() => [
+    ...feed.posts.filter((post) => post.video_id || post.media.some(isVideoPath)).map((post) => ({
+      id: post.id, created_at: post.created_at, youtube: post.video_id, path: post.video_id ? null : post.media.find(isVideoPath)!,
+      author: post.author?.name ?? 'Yol arkadaşı', text: post.title || post.body, post: { likes: post.likes, liked: post.liked, saved: post.saved, comments: feed.comments.filter((comment) => comment.post_id === post.id).length },
+    })),
+    ...(feed.mornings ?? []).map((video) => ({ id: video.id, created_at: video.created_at, youtube: video.video_id, path: null, author: 'Güne başlarken', text: video.title })),
+  ].sort((a, b) => b.created_at.localeCompare(a.created_at)), [feed]);
+
   if (loading) return <section className={embedded ? undefined : 'readable-page'}>{!embedded && <MakamHeader room={area === 'community' ? '/community' : '/dergah'} />}<p className="muted">Yükleniyor…</p></section>;
   const signedIn = Boolean(session.user);
-  return <section className={embedded ? undefined : 'readable-page'}>
-    {!embedded && <>
-      <MakamHeader room={area === 'community' ? '/community' : '/dergah'} />
-    </>}
-    {!signedIn && <div className="schema-alert">Yazmak için <Link href="/login">giriş yap</Link>.</div>}
+  const initial = (name?: string | null) => (name || 'V').charAt(0).toLocaleUpperCase('tr-TR');
+  const openReel = (id: string) => setReelStart(id);
+  return <section className={embedded ? 'feed' : 'readable-page feed'}>
+    {!embedded && <MakamHeader room={area === 'community' ? '/community' : '/dergah'} />}
     {error && <div className="form-error" role="alert">{error}</div>}
 
-    {signedIn && <div className="chip-row" role="tablist" aria-label="Akış görünümü">
-      <button type="button" role="tab" className="chip" aria-selected={view === 'feed'} onClick={() => setView('feed')}>Akış</button>
-      <button type="button" role="tab" className="chip" aria-selected={view === 'saved'} onClick={() => setView('saved')}>Kaydettiklerim</button>
+    {signedIn && <div className="feed-tabs" role="tablist" aria-label="Akış görünümü">
+      <button type="button" role="tab" aria-selected={view === 'feed'} onClick={() => setView('feed')}>Akış</button>
+      <button type="button" role="tab" aria-selected={view === 'saved'} onClick={() => setView('saved')}>Kaydettiklerim</button>
     </div>}
+
+    {signedIn && view === 'feed' && reels.length > 0 && <div className="reel-shelf" aria-label="Kısa videolar">
+      {reels.slice(0, 12).map((item) => <button type="button" key={item.id} onClick={() => openReel(item.id)} aria-label={`${item.text || item.author}: izle`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {item.youtube ? <img src={`https://i.ytimg.com/vi/${item.youtube}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <video src={`${mediaUrl(item.path!)}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} />}
+        <Play size={15} fill="currentColor" /><span>{item.text || item.author}</span>
+      </button>)}
+    </div>}
+
+    {signedIn && view === 'feed' && <form className={`composer${composing ? ' is-open' : ''}`} onSubmit={submit}>
+      <span className="feed-avatar" aria-hidden="true">{initial(session.profile?.full_name)}</span>
+      <div className="composer-main">
+        {composing && area === 'dergah' && <input className="composer-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Başlık (isteğe bağlı)" aria-label="Başlık" />}
+        <textarea value={body} rows={composing ? 4 : 1} onFocus={() => setComposing(true)} onChange={(e) => setBody(e.target.value)} maxLength={5000} placeholder="Gönlünden ne geçiyor?" aria-label="Paylaşım" />
+        {!hidden && picked.length > 0 && <div className="composer-media">{picked.map((item, index) => <div key={item.url}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {item.file.type.startsWith('video/') ? <video src={item.url} muted playsInline /> : <img src={item.url} alt="" />}
+          <button type="button" onClick={() => unpick(index)} aria-label="Dosyayı çıkar"><X size={14} /></button>
+        </div>)}</div>}
+        {!hidden && videoLink !== null && <input value={videoLink} onChange={(e) => setVideoLink(e.target.value)} maxLength={300} placeholder="YouTube ya da Shorts bağlantısı" aria-label="Video bağlantısı" />}
+        {composing && <>
+          <div className="composer-options">
+            <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Paylaşım türü">{POST_TYPES[area].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+            <select value={principle} onChange={(e) => setPrinciple(e.target.value)} aria-label="İlke"><option value="">İlke seç</option>{PRINCIPLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+            {area === 'community' && <label className="check-label"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /><span>Anonim</span></label>}
+          </div>
+        </>}
+        <div className="composer-bar">
+          {!hidden && <>
+            <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; setComposing(true); }} />
+            <input ref={videoInput} type="file" accept="video/mp4,video/quicktime,video/webm" hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; setComposing(true); }} />
+            <button type="button" onClick={() => photoInput.current?.click()} aria-label="Fotoğraf ekle" title="Fotoğraf"><ImagePlus size={20} /></button>
+            <button type="button" onClick={() => videoInput.current?.click()} aria-label="Video yükle" title="Video"><Video size={20} /></button>
+            <button type="button" onClick={() => { setVideoLink(videoLink === null ? '' : null); setComposing(true); }} aria-pressed={videoLink !== null} aria-label="YouTube bağlantısı ekle" title="YouTube bağlantısı"><Clapperboard size={20} /></button>
+          </>}
+          <button className="button small" disabled={busy || (!body.trim() && (hidden || (!picked.length && !videoLink?.trim())))}>{busy ? 'Paylaşılıyor…' : 'Paylaş'}</button>
+        </div>
+      </div>
+    </form>}
+
     {signedIn && view === 'feed' && <div className="chip-row principle-filter" aria-label="İlkeye göre">
       <button type="button" className="chip" aria-pressed={!filter} onClick={() => setFilter('')}>Hepsi</button>
       {PRINCIPLES.map((p) => <button type="button" key={p.slug} className="chip" aria-pressed={filter === p.slug} onClick={() => setFilter(p.slug)}>{p.name}</button>)}
     </div>}
 
-    {signedIn && view === 'feed' && <form className="card" onSubmit={submit}>
-      <div className="chip-row" aria-label="Paylaşım türü">
-        {POST_TYPES[area].map((option) => <button type="button" key={option.value} className="chip" aria-pressed={type === option.value} onClick={() => setType(option.value)}>{option.label}</button>)}
-      </div>
-      {area === 'dergah' && <div className="field"><label htmlFor="post-title">Başlık (isteğe bağlı)</label><input id="post-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} /></div>}
-      <div className="field"><label htmlFor="post-body">Gönlünden geçen</label><textarea id="post-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} required placeholder={area === 'community' ? 'Yükünü paylaş, yalnız değilsin…' : 'Yanlışlıktan değil, yalnızlıktan…'} /></div>
-      <div className="field"><label htmlFor="post-principle">İlke</label><select id="post-principle" value={principle} onChange={(e) => setPrinciple(e.target.value)}><option value="">Seçilmedi</option>{PRINCIPLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
-      <div className="row spread">
-        {area === 'community' ? <label className="check-label" style={{ margin: 0 }}><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /><span>Adımı gösterme (anonim)</span></label> : <span />}
-        <button className="button" disabled={busy || !body.trim()}>{busy ? 'Paylaşılıyor…' : 'Paylaş'}</button>
-      </div>
-    </form>}
-
-    <div style={{ marginTop: 22 }}>
+    <div className="feed-list">
       {feed.posts.map((post) => {
         const comments = feed.comments.filter((comment) => comment.post_id === post.id);
-        const showComments = openComments[post.id] ?? comments.length <= 2;
-        return <article className="feed-post" key={post.id}>
-          <div className="post-meta">
-            <strong>{post.author?.name ?? 'Anonim yol arkadaşı'}</strong>
-            {post.author?.username && <span>@{post.author.username}</span>}
-            <span>·</span><time dateTime={post.created_at}>{relativeTime(post.created_at)}</time>
-            <span className="tag gold">{TYPE_LABEL[post.type] ?? 'Paylaşım'}</span>{post.principle && principleBySlug(post.principle) && <button type="button" className="tag principle-tag" onClick={() => setFilter(post.principle!)}>{principleBySlug(post.principle)!.name}</button>}
-            {post.own && <span className="tag">Sizin</span>}
+        const all = openComments[post.id] ?? false;
+        return <article className="feed-post" id={`post-${post.id}`} key={post.id}>
+          <header className="post-head">
+            <span className="feed-avatar" aria-hidden="true">{initial(post.author?.name ?? 'Anonim')}</span>
+            <div><strong>{post.author?.name ?? 'Anonim yol arkadaşı'}</strong>
+              <small>{post.author?.username && `@${post.author.username} · `}<time dateTime={post.created_at}>{relativeTime(post.created_at)}</time> · {TYPE_LABEL[post.type] ?? 'Paylaşım'}</small></div>
+            {signedIn && <details className="post-menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
+              <summary aria-label="Seçenekler"><MoreHorizontal size={20} /></summary>
+              <div>
+                {post.own && <button type="button" onClick={() => void removePost(post)}><Trash2 size={15} />Sil</button>}
+                {!post.own && <button type="button" onClick={() => void report('post', post.id)}><Flag size={15} />Şikâyet et</button>}
+                {!post.own && post.author?.id && <button type="button" onClick={() => void block(post.author as Author)}><UserX size={15} />Engelle</button>}
+              </div>
+            </details>}
+          </header>
+          {(post.title || post.body) && <PostText title={post.title} body={post.body} />}
+          {post.media.length > 0 && <PostMedia paths={post.media} onLike={() => { if (!post.liked) void toggle(post, 'like', true); }} onWatch={() => openReel(post.id)} />}
+          {post.video_id && <YoutubePlayer id={post.video_id} title={post.title || 'Video'} />}
+          <div className="post-bar">
+            <button type="button" className={post.liked ? 'is-liked' : ''} disabled={!signedIn} aria-pressed={post.liked} aria-label="Beğen" onClick={() => void toggle(post, 'like', !post.liked)}><Heart size={22} fill={post.liked ? 'currentColor' : 'none'} />{post.likes || ''}</button>
+            <button type="button" aria-expanded={all} aria-label="Yorumlar" onClick={() => setOpenComments({ ...openComments, [post.id]: !all })}><MessageCircle size={22} />{comments.length || ''}</button>
+            {post.principle && principleBySlug(post.principle) && <button type="button" className="tag principle-tag" onClick={() => setFilter(post.principle!)}>{principleBySlug(post.principle)!.name}</button>}
+            {signedIn && <button type="button" className="post-save" aria-pressed={post.saved} aria-label="Kaydet" onClick={() => void toggle(post, 'save', !post.saved)}><Bookmark size={22} fill={post.saved ? 'currentColor' : 'none'} /></button>}
           </div>
-          {post.title && <h2>{post.title}</h2>}
-          <p>{post.body}</p>
-          <div className="post-actions">
-            <button type="button" className={post.liked ? 'is-on' : ''} disabled={!signedIn} aria-pressed={post.liked} onClick={() => void act({ action: 'like', post_id: post.id, enabled: !post.liked })}><Heart size={15} fill={post.liked ? 'currentColor' : 'none'} />{post.likes || ''} {post.liked ? 'Beğendin' : 'Beğen'}</button>
-            <button type="button" onClick={() => setOpenComments({ ...openComments, [post.id]: !showComments })}><MessageCircle size={15} />{comments.length || ''} Yorum</button>
-            {signedIn && <button type="button" className={post.saved ? 'is-on' : ''} aria-pressed={post.saved} onClick={() => void act({ action: 'save', post_id: post.id, enabled: !post.saved }, post.saved ? 'Kayıtlardan çıkarıldı.' : 'Kaydedildi.')}><Bookmark size={15} fill={post.saved ? 'currentColor' : 'none'} />{post.saved ? 'Kaydedildi' : 'Kaydet'}</button>}
-            {post.own && <button type="button" onClick={() => void removePost(post)}><Trash2 size={15} />Sil</button>}
-            {signedIn && !post.own && <button type="button" onClick={() => void report('post', post.id)}><Flag size={15} />Şikâyet</button>}
-            {signedIn && !post.own && post.author?.id && <button type="button" onClick={() => void block(post.author as Author)}><UserX size={15} />Engelle</button>}
-          </div>
-          {showComments && <div className="comment-list">
-            {comments.map((comment) => <div className="comment-item" key={comment.id}>
-              <header><strong>{comment.author.name}</strong><span className="row" style={{ gap: 6 }}>
-                <time dateTime={comment.created_at}>{relativeTime(comment.created_at)}</time>
-                {comment.own && <button type="button" className="text-link" onClick={() => void removeComment(comment)} aria-label="Yorumu sil"><Trash2 size={12} /></button>}
-                {signedIn && !comment.own && <button type="button" className="text-link" onClick={() => void report('comment', comment.id)} aria-label="Yorumu şikâyet et"><Flag size={12} /></button>}
-              </span></header>
-              <div>{comment.body}</div>
+          {(comments.length > 0 || all) && <div className="comment-list">
+            {comments.length > 2 && !all && <button type="button" className="text-link" onClick={() => setOpenComments({ ...openComments, [post.id]: true })}>{comments.length} yorumun hepsi</button>}
+            {(all ? comments : comments.slice(-2)).map((comment) => <div className="comment-line" key={comment.id}>
+              <p><strong>{comment.author.name}</strong> {comment.body}</p>
+              <span><time dateTime={comment.created_at}>{relativeTime(comment.created_at)}</time>
+                {comment.own && <button type="button" onClick={() => void removeComment(comment)} aria-label="Yorumu sil"><Trash2 size={13} /></button>}
+                {signedIn && !comment.own && <button type="button" onClick={() => void report('comment', comment.id)} aria-label="Yorumu şikâyet et"><Flag size={13} /></button>}</span>
             </div>)}
-            {signedIn && <form className="comment-form" onSubmit={(e) => { e.preventDefault(); const text = drafts[post.id]?.trim(); if (!text) return; void act({ action: 'comment', post_id: post.id, body: text }); setDrafts({ ...drafts, [post.id]: '' }); }}>
-              <input value={drafts[post.id] || ''} onChange={(e) => setDrafts({ ...drafts, [post.id]: e.target.value })} placeholder="Yorum yaz…" maxLength={2000} aria-label="Yorum" />
-              <button className="button secondary small">Gönder</button>
-            </form>}
           </div>}
+          {signedIn && all && <form className="comment-form" onSubmit={(e) => { e.preventDefault(); const text = drafts[post.id]?.trim(); if (!text) return; void act({ action: 'comment', post_id: post.id, body: text }); setDrafts({ ...drafts, [post.id]: '' }); }}>
+            <input value={drafts[post.id] || ''} onChange={(e) => setDrafts({ ...drafts, [post.id]: e.target.value })} placeholder="Yorum yaz…" maxLength={2000} aria-label="Yorum" />
+            <button aria-label="Yorumu gönder" disabled={!drafts[post.id]?.trim()}><SendHorizontal size={19} /></button>
+          </form>}
         </article>;
       })}
-      {!session.user ? <div className="empty-state">Akış üyelere açık. <Link href="/login">Giriş yap</Link></div> : loaded && !feed.posts.length && <div className="empty-state">{view === 'saved' ? 'Kaydettiğin bir şey yok.' : 'İlk sözü sen söyle.'}</div>}
+      {!signedIn ? <div className="empty-state">Akış üyelere açık. <Link href="/login">Giriş yap</Link></div> : loaded && !feed.posts.length && <div className="empty-state">{view === 'saved' ? 'Kaydettiğin bir şey yok.' : 'İlk sözü sen söyle.'}</div>}
     </div>
+    {reelStart && <Reels items={reels} startId={reelStart} onClose={() => setReelStart(null)}
+      onToggle={(id, action, on) => { const post = feed.posts.find((row) => row.id === id); if (post) void toggle(post, action, on); }}
+      onComments={(id) => { setReelStart(null); setOpenComments((current) => ({ ...current, [id]: true })); window.setTimeout(() => document.getElementById(`post-${id}`)?.scrollIntoView({ block: 'center' }), 60); }} />}
   </section>;
+}
+
+function PostText({ title, body }: { title: string; body: string }) {
+  const [open, setOpen] = useState(false);
+  const long = body.length > 320;
+  return <div className="post-text">
+    {title && <h2>{title}</h2>}
+    {body && <p>{long && !open ? `${body.slice(0, 280).trimEnd()}… ` : body}{long && !open && <button type="button" className="text-link" onClick={() => setOpen(true)}>devamı</button>}</p>}
+  </div>;
+}
+
+function PostMedia({ paths, onLike, onWatch }: { paths: string[]; onLike: () => void; onWatch: () => void }) {
+  const [index, setIndex] = useState(0);
+  return <div className="post-media">
+    <div className="post-media-track" onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} onDoubleClick={onLike}>
+      {paths.map((path) => isVideoPath(path)
+        ? <button type="button" key={path} className="post-video" onClick={onWatch} aria-label="Videoyu izle"><video src={`${mediaUrl(path)}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} /><span className="yt-play"><Play size={22} fill="currentColor" /></span></button>
+        // eslint-disable-next-line @next/next/no-img-element
+        : <img key={path} src={mediaUrl(path)} alt="Paylaşım görseli" loading="lazy" />)}
+    </div>
+    {paths.length > 1 && <span className="post-media-count">{index + 1}/{paths.length}</span>}
+  </div>;
 }
 
 export function BlockedUsers() {

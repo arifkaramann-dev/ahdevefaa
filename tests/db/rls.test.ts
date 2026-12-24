@@ -167,7 +167,7 @@ describe('community and content', () => {
     expect((await q(null, `select title from public.hymns`))[0].title).toBe('Dertli dolap');
   });
   it('lets admins create events with public registration counts', async () => {
-    const [{ id }] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published) values ($1, 'Sohbet', now() + interval '1 day', true) returning id`, [ADMIN]);
+    const [{ id }] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published, audience) values ($1, 'Sohbet', now() + interval '1 day', true, 'erkek') returning id`, [ADMIN]);
     await q(S, `insert into public.event_registrations(event_id, user_id) values ($1, $2) on conflict do nothing`, [id, S]);
     expect(Number((await q(null, `select registrations from public.event_registration_counts(array[$1]::uuid[])`, [id]))[0].registrations)).toBe(1);
   });
@@ -524,6 +524,27 @@ describe('haremlik-selamlık', () => {
     expect(await q(S, `select id from public.comments where post_id = $1`, [post.id])).toHaveLength(0);
   });
 
+  it('opens post media only to the same side and only from the owner', async () => {
+    const mine = `${K}/11111111-1111-1111-1111-111111111111.jpg`;
+    const foreign = `${S}/22222222-2222-2222-2222-222222222222.jpg`;
+    await q(K, `insert into public.media_files(owner_id, path, mime_type, size_bytes) values ($1, $2, 'image/jpeg', 10)`, [K, mine]);
+    await q(S, `insert into public.media_files(owner_id, path, mime_type, size_bytes) values ($1, $2, 'image/jpeg', 10)`, [S, foreign]);
+    const create = (data: object) => [`select public.create_post($1::jsonb)`, [JSON.stringify({ area: 'dergah', visibility: 'public', ...data })]] as [string, unknown[]];
+    const canRead = async (user: string, path: string) => (await q(user, `select private.can_read_media($1) as ok`, [path]))[0].ok;
+    expect(await canRead(K2, mine)).toBe(false);
+    const [{ create_post: post }] = await q(K, ...create({ media_paths: [mine], video_id: 'dQw4w9WgXcQ' }));
+    expect(await canRead(K2, mine)).toBe(true);
+    expect(await canRead(S, mine)).toBe(false);
+    expect((await q(K2, `select video_id from public.posts where id = $1`, [post.id]))[0].video_id).toBe('dQw4w9WgXcQ');
+    await denied(K, ...create({ media_paths: [foreign] }));
+    await denied(K, ...create({ media_paths: [mine], anonymous: true }));
+    await denied(K, ...create({ body: ' ' }));
+    await denied(K, ...create({ video_id: 'javascript:' }));
+    // Yolu sonradan başka birinin dosyasına çevirmek de o dosyayı açmaz.
+    await q(K, `update public.posts set media_paths = array[$2] where id = $1`, [post.id, foreign]).catch(() => undefined);
+    expect(await canRead(K, foreign)).toBe(false);
+  });
+
   it('lets a member without a gender neither post nor write', async () => {
     const M = '00000000-0000-0000-0000-0000000000f4';
     await createUser(db, { id: M, email: 'm@x.co', username: 'secmemis', fullName: 'Seçmemiş' });
@@ -536,7 +557,19 @@ describe('haremlik-selamlık', () => {
     await denied(K, `select public.apply_teacher($1, '')`, [T]);
   });
 
-  it('shows meetings for women, men or everyone', async () => {
+  it('announces a meeting only to the side it is for', async () => {
+    const seen = (user: string, title: string) => q(user, `select id from public.notifications where user_id = $1 and title = $2`, [user, `Yeni buluşma: ${title}`]);
+    const add = (title: string, audience: string) => q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published, audience) values ($1, $2, now() + interval '1 day', true, $3)`, [ADMIN, title, audience]);
+    await add('Yalnız hanımlar', 'kadin');
+    await add('Yalnız beyler', 'erkek');
+    await denied(ADMIN, `insert into public.events(created_by, title, starts_at, is_published, audience) values ($1, 'Ortak', now(), true, 'herkes')`, [ADMIN]);
+    expect(await seen(K, 'Yalnız hanımlar')).toHaveLength(1);
+    expect(await seen(S, 'Yalnız hanımlar')).toHaveLength(0);
+    expect(await seen(K, 'Yalnız beyler')).toHaveLength(0);
+    expect(await seen(S, 'Yalnız beyler')).toHaveLength(1);
+  });
+
+  it('shows a meeting only to the side it is for', async () => {
     const [women] = await q(ADMIN, `insert into public.events(created_by, title, starts_at, is_published, audience) values ($1, 'Hanımlar sohbeti', now() + interval '1 day', true, 'kadin') returning id`, [ADMIN]);
     expect(await q(K, `select id from public.events where id = $1`, [women.id])).toHaveLength(1);
     expect(await q(S, `select id from public.events where id = $1 and created_by <> $2`, [women.id, S])).toHaveLength(0);

@@ -13,7 +13,7 @@ export const contentUpdateSchema = z.object({
   category: z.string().trim().max(100).optional(),
   source: z.string().trim().max(500).optional(),
   location: z.string().trim().max(300).optional(),
-  audience: z.enum(['herkes', 'kadin', 'erkek']).optional(),
+  audience: z.enum(['kadin', 'erkek']).optional(),
   principle: z.enum(['vefa', 'ilim', 'irfan', 'edep', 'muhabbet', 'tezkiye', 'istikamet', 'hizmet']).nullable().optional(),
   starts_at: date.optional(),
   ends_at: date.nullable().optional(),

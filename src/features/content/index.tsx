@@ -11,7 +11,7 @@ import { PRINCIPLE_OPTIONS, principleBySlug } from '@/lib/principles';
 type Section = 'lessons' | 'library' | 'events' | 'hymns';
 type Item = {
   id: string; title: string; description?: string; body?: string; category?: string; source?: string;
-  starts_at?: string; ends_at?: string | null; location?: string; principle?: string | null; audience?: 'herkes' | 'kadin' | 'erkek'; is_published: boolean; created_at: string;
+  starts_at?: string; ends_at?: string | null; location?: string; principle?: string | null; audience?: 'kadin' | 'erkek'; is_published: boolean; created_at: string;
   own: boolean; registrations: number; registered: boolean; video_id?: string | null; featured_on?: string | null;
   lyrics?: string; poet?: string; performer?: string;
 };
@@ -41,7 +41,7 @@ function isoToLocalInput(value?: string | null) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-const EMPTY_FORM = { title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '', poet: '', performer: '' };
+const EMPTY_FORM = { title: '', body: '', category: '', source: '', location: '', principle: '', audience: '', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '', poet: '', performer: '' };
 
 export function ContentPage({ section }: { section: Section }) {
   const { notify, confirm } = useWorkspace();
@@ -80,7 +80,7 @@ export function ContentPage({ section }: { section: Section }) {
   function edit(item: Item) {
     setForm({
       ...EMPTY_FORM, title: item.title, body: item.description || item.body || item.lyrics || '', category: item.category || '', source: item.source || '',
-      location: item.location || '', principle: item.principle || '', audience: item.audience || 'herkes', starts_at: isoToLocalInput(item.starts_at), ends_at: isoToLocalInput(item.ends_at),
+      location: item.location || '', principle: item.principle || '', audience: item.audience || '', starts_at: isoToLocalInput(item.starts_at), ends_at: isoToLocalInput(item.ends_at),
       is_published: item.is_published, video: item.video_id ? `https://youtu.be/${item.video_id}` : '', featured_on: item.featured_on || '', poet: item.poet || '', performer: item.performer || '',
     });
     setError('');
@@ -165,7 +165,7 @@ export function ContentPage({ section }: { section: Section }) {
           <div className="field"><label htmlFor="event-end">Bitiş (isteğe bağlı)</label><input id="event-end" type="datetime-local" value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} /></div>
         </div>
         <div className="field"><label htmlFor="event-location">Yer veya bağlantı</label><input id="event-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={300} /></div>
-        <div className="field"><label htmlFor="event-audience">Kimler için</label><select id="event-audience" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}><option value="herkes">Herkese</option><option value="kadin">Hanımlara</option><option value="erkek">Beylere</option></select></div>
+        <div className="field"><label htmlFor="event-audience">Kimler için</label><select id="event-audience" required value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}><option value="" disabled>Seç</option><option value="kadin">Hanımlara</option><option value="erkek">Beylere</option></select></div>
       </>}
       {!editing && <label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /><span>Hemen yayımla (yoksa yalnız sen görürsün)</span></label>}
       <div className="row"><button className="button" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="button secondary" onClick={closeForm}>Vazgeç</button></div>
@@ -181,7 +181,7 @@ export function ContentPage({ section }: { section: Section }) {
         {(item.category || item.source) && <span className="muted">{item.category || 'Kaynak'}{item.source ? ` · ${item.source}` : ''}</span>}
         {section === 'events' && item.starts_at && <div className="row muted" style={{ margin: '8px 0' }}>
           <span className="row" style={{ gap: 4 }}><CalendarDays size={14} />{new Date(item.starts_at).toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span>
-          {item.location && <span className="row" style={{ gap: 4 }}><MapPin size={14} />{item.location}</span>}{item.audience && item.audience !== 'herkes' && <span className="tag">{item.audience === 'kadin' ? 'Hanımlara' : 'Beylere'}</span>}
+          {item.location && <span className="row" style={{ gap: 4 }}><MapPin size={14} />{item.location}</span>}{item.audience && <span className="tag">{item.audience === 'kadin' ? 'Hanımlara' : 'Beylere'}</span>}
           <span className="row" style={{ gap: 4 }}><Users size={14} />{item.registrations} katılımcı</span>
         </div>}
         {item.video_id && <div className="lesson-video"><YoutubePlayer id={item.video_id} title={item.title} /><div className="row spread" style={{ marginTop: 6 }}>{item.featured_on ? <span className="muted">Güne başlarken: {new Date(`${item.featured_on}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</span> : <span />}<YoutubeLink id={item.video_id} /></div></div>}

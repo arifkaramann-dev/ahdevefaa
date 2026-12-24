@@ -5,6 +5,7 @@ import { verifiedUser } from '@/lib/server/auth';
 import { apiError, json, readJsonMutation } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { dispatchPush } from '@/lib/server/push';
+import { youtubeId } from '@/lib/youtube';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,9 @@ const POST_TYPES = ['text', 'photo', 'story', 'qissa', 'announcement', 'question
 const schema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('createPost'),
-    body: z.string().trim().min(1).max(5000),
+    body: z.string().trim().max(5000).default(''),
+    media_paths: z.array(z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|webm|mov)$/)).max(4).default([]),
+    video: z.string().trim().max(300).default(''),
     title: z.string().trim().max(200).default(''),
     type: z.enum(POST_TYPES).default('text'),
     area: z.enum(['dergah', 'community']),
@@ -30,7 +33,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('block'), user_id: uuid, enabled: z.boolean() }).strict(),
 ]);
 
-type PostRow = { id: string; author_id: string | null; title: string; body: string; type: string; area: string; anonymous: boolean; created_at: string; principle: string | null };
+type PostRow = { id: string; author_id: string | null; title: string; body: string; type: string; area: string; anonymous: boolean; created_at: string; principle: string | null; media_paths: string[] | null; video_id: string | null };
 type CommentRow = { id: string; post_id: string; author_id: string; body: string; created_at: string };
 
 export async function GET(request: NextRequest) {
@@ -64,16 +67,23 @@ export async function GET(request: NextRequest) {
     ownPostIds = ((owned.data ?? []) as unknown[]).map((row) => (typeof row === 'string' ? row : (row as { owned_post_ids: string }).owned_post_ids));
   }
 
-  let query = client.from('posts').select('id,author_id,title,body,type,area,anonymous,created_at,principle').eq('visibility', 'public').eq('status', 'published').order('created_at', { ascending: false }).limit(50);
+  let query = client.from('posts').select('id,author_id,title,body,type,area,anonymous,created_at,principle,media_paths,video_id').eq('visibility', 'public').eq('status', 'published').order('created_at', { ascending: false }).limit(50);
   const principleFilter = request.nextUrl.searchParams.get('principle');
   if (principleFilter && /^[a-z]{3,10}$/.test(principleFilter)) query = query.eq('principle', principleFilter);
   query = savedOnly ? query.in('id', savedIds.length ? savedIds : ['00000000-0000-0000-0000-000000000000']) : query.eq('area', area);
-  const posts = await query;
+  // Güne başlarken videoları da kısa videolar arasında yer alır.
+  const [posts, morning] = await Promise.all([
+    query,
+    user && area === 'dergah' && !savedOnly
+      ? client.from('lessons').select('id,title,video_id,created_at').eq('is_published', true).not('featured_on', 'is', null).not('video_id', 'is', null).order('featured_on', { ascending: false }).limit(20)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const mornings = morning.data ?? [];
   if (posts.error) return apiError('Akış yüklenemedi.', 503);
   const blocked = new Set(blockedIds);
   const visiblePosts = ((posts.data ?? []) as PostRow[]).filter((post) => !post.author_id || !blocked.has(post.author_id));
   const ids = visiblePosts.map((post) => post.id);
-  if (!ids.length) return json({ posts: [], comments: [], signedIn: Boolean(user), blockedIds });
+  if (!ids.length) return json({ posts: [], comments: [], mornings, signedIn: Boolean(user), blockedIds });
 
   const [comments, likeCounts, myLikes] = await Promise.all([
     client.from('comments').select('id,post_id,author_id,body,created_at').in('post_id', ids).order('created_at', { ascending: true }),
@@ -96,11 +106,12 @@ export async function GET(request: NextRequest) {
   return json({
     signedIn: Boolean(user),
     blockedIds,
+    mornings,
     posts: visiblePosts.map((post) => {
       const author = post.anonymous || !post.author_id ? null : people.get(post.author_id);
       return {
         id: post.id, title: post.title, body: post.body, type: post.type, area: post.area, created_at: post.created_at,
-        anonymous: post.anonymous, principle: post.principle,
+        anonymous: post.anonymous, principle: post.principle, media: post.media_paths ?? [], video_id: post.video_id,
         author: author ? { id: post.author_id, name: author.full_name, username: author.username } : null,
         likes: likes.get(post.id) ?? 0,
         liked: liked.has(post.id),
@@ -130,14 +141,23 @@ export async function POST(request: NextRequest) {
   const input = parsed.data;
   switch (input.action) {
     case 'createPost': {
-      const { action: _action, ...data } = input;
-      const result = await client.rpc('create_post', { _data: data });
+      const { action: _action, video, ...data } = input;
+      const videoId = video ? youtubeId(video) : null;
+      if (video && !videoId) return apiError('YouTube bağlantısı tanınmadı.', 400);
+      if (!data.body && !data.media_paths.length && !videoId) return apiError('Bir söz, fotoğraf ya da video ekle.', 400);
+      const result = await client.rpc('create_post', { _data: { ...data, video_id: videoId } });
       if (result.error) return apiError('Paylaşım oluşturulamadı.', 400);
       return json({ ok: true }, 201);
     }
     case 'deletePost': {
-      const result = await client.from('posts').delete().eq('id', input.post_id).select('id').maybeSingle();
+      const result = await client.from('posts').delete().eq('id', input.post_id).select('id,media_paths').maybeSingle();
       if (result.error || !result.data) return apiError('Paylaşım silinemedi.', 400);
+      // Paylaşımla birlikte kendi yüklediği dosyalar da gider.
+      const own = ((result.data.media_paths ?? []) as string[]).filter((path) => path.startsWith(`${user.id}/`));
+      if (own.length) {
+        await client.storage.from('platform-media').remove(own);
+        await client.from('media_files').delete().eq('owner_id', user.id).in('path', own);
+      }
       return json({ ok: true });
     }
     case 'comment': {
