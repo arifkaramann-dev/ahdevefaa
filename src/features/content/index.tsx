@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Lock, MapPin, Plus, Trash2, Users } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarDays, Lock, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { MakamHeader } from '@/components/makam';
 import { YoutubeLink, YoutubePlayer } from '@/components/youtube-player';
@@ -35,6 +35,14 @@ const ROOM: Record<Section, string> = { lessons: '/conversations', library: '/li
 
 function localInputToIso(value: string) { return value ? new Date(value).toISOString() : null; }
 
+function isoToLocalInput(value?: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+const EMPTY_FORM = { title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '', poet: '', performer: '' };
+
 export function ContentPage({ section }: { section: Section }) {
   const { notify, confirm } = useWorkspace();
   const [listing, setListing] = useState<Listing>({ items: [], canPublish: false, isAdmin: false, signedIn: false });
@@ -42,7 +50,9 @@ export function ContentPage({ section }: { section: Section }) {
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '', poet: '', performer: '' });
+  const [editing, setEditing] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [series, setSeries] = useState<Series>('sohbet');
   const copy = section === 'lessons' ? { ...COPY.lessons, ...SERIES_COPY[series] } : COPY[section];
@@ -58,7 +68,23 @@ export function ContentPage({ section }: { section: Section }) {
       setLoaded(true);
     }
   }, [section]);
-  useEffect(() => { setShowForm(false); void load(); }, [load]);
+  useEffect(() => { setShowForm(false); setEditing(null); setForm(EMPTY_FORM); void load(); }, [load]);
+  useEffect(() => { if (editing) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [editing]);
+
+  function closeForm() {
+    setShowForm(false);
+    if (editing) { setEditing(null); setForm(EMPTY_FORM); }
+  }
+  function edit(item: Item) {
+    setForm({
+      ...EMPTY_FORM, title: item.title, body: item.description || item.body || item.lyrics || '', category: item.category || '', source: item.source || '',
+      location: item.location || '', principle: item.principle || '', audience: item.audience || 'herkes', starts_at: isoToLocalInput(item.starts_at), ends_at: isoToLocalInput(item.ends_at),
+      is_published: item.is_published, video: item.video_id ? `https://youtu.be/${item.video_id}` : '', featured_on: item.featured_on || '', poet: item.poet || '', performer: item.performer || '',
+    });
+    setError('');
+    setEditing(item.id);
+    setShowForm(true);
+  }
 
   async function act(payload: Record<string, unknown>, success: string) {
     try {
@@ -70,20 +96,23 @@ export function ContentPage({ section }: { section: Section }) {
     }
   }
 
-  async function create(event: React.FormEvent) {
+  async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     try {
       await apiRequest('/api/content', 'POST', {
-        action: 'create', kind: section, title: form.title, body: form.body, category: form.category, source: form.source,
-        location: form.location, principle: form.principle || null, audience: form.audience, starts_at: localInputToIso(form.starts_at), ends_at: localInputToIso(form.ends_at), is_published: form.is_published,
+        ...(editing ? { action: 'update', id: editing } : { action: 'create', is_published: form.is_published }), kind: section, title: form.title, body: form.body, category: form.category, source: form.source,
+        principle: form.principle || null,
+        ...(section === 'events' ? { location: form.location, audience: form.audience, starts_at: localInputToIso(form.starts_at), ends_at: localInputToIso(form.ends_at) } : {}),
         ...(section === 'lessons' ? { video: form.video, featured_on: morning ? form.featured_on || new Date().toLocaleDateString('sv-SE') : null } : {}),
         ...(section === 'hymns' ? { video: form.video, poet: form.poet, performer: form.performer } : {}),
       });
-      setForm({ title: '', body: '', category: '', source: '', location: '', principle: '', audience: 'herkes', starts_at: '', ends_at: '', is_published: true, video: '', featured_on: '', poet: '', performer: '' });
+      setForm(EMPTY_FORM);
       setShowForm(false);
+      setEditing(null);
+      setError('');
       await load();
-      notify(form.is_published ? 'Yayımlandı.' : 'Taslak olarak saklandı.');
+      notify(editing ? 'Değişiklik kaydedildi.' : form.is_published ? 'Yayımlandı.' : 'Taslak olarak saklandı.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'İçerik kaydedilemedi.');
     } finally {
@@ -102,14 +131,14 @@ export function ContentPage({ section }: { section: Section }) {
     <MakamHeader room={ROOM[section]} />
     {error && <div className="form-error" role="alert">{error}</div>}
     {section === 'lessons' && <div className="chip-row" role="tablist" aria-label="Sohbet türleri" style={{ marginBottom: 14 }}>
-      {(['sohbet', 'sabah'] as const).map((value) => <button key={value} type="button" role="tab" className="chip" aria-selected={series === value} onClick={() => { setSeries(value); setShowForm(false); }}>{SERIES_COPY[value].tab}</button>)}
+      {(['sohbet', 'sabah'] as const).map((value) => <button key={value} type="button" role="tab" className="chip" aria-selected={series === value} onClick={() => { setSeries(value); closeForm(); }}>{SERIES_COPY[value].tab}</button>)}
     </div>}
     <div className="row" style={{ marginBottom: 16 }}>
       <input className="search-input" style={{ flex: 1, minWidth: 200 }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Başlık, kategori veya kaynak ara…" aria-label="Ara" />
-      {listing.canPublish && <button className="button" onClick={() => setShowForm(!showForm)}><Plus size={16} />{copy.create}</button>}
+      {listing.canPublish && <button className="button" onClick={() => { if (showForm) closeForm(); else setShowForm(true); }}><Plus size={16} />{copy.create}</button>}
     </div>
 
-    {showForm && <form className="card" style={{ marginBottom: 18 }} onSubmit={create}>
+    {showForm && <form className="card" style={{ marginBottom: 18 }} ref={formRef} onSubmit={save}>
       <div className="field"><label htmlFor="content-title">Başlık</label><input id="content-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={200} required /></div>
       <div className="field"><label htmlFor="content-body">{section === 'hymns' ? 'Güfte' : morning ? 'Kısa not (isteğe bağlı)' : section === 'lessons' ? 'Sohbet metni' : 'Açıklama'}</label><textarea id="content-body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} maxLength={section === 'hymns' ? 10000 : 20000} rows={section === 'hymns' ? 8 : morning ? 3 : section === 'lessons' ? 10 : 4} /></div>
       {section === 'hymns' && <>
@@ -136,8 +165,8 @@ export function ContentPage({ section }: { section: Section }) {
         <div className="field"><label htmlFor="event-location">Yer veya bağlantı</label><input id="event-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={300} /></div>
         <div className="field"><label htmlFor="event-audience">Kimler için</label><select id="event-audience" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}><option value="herkes">Herkese</option><option value="kadin">Hanımlara</option><option value="erkek">Beylere</option></select></div>
       </>}
-      <label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /><span>Hemen yayımla (yoksa yalnız sen görürsün)</span></label>
-      <div className="row"><button className="button" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="button secondary" onClick={() => setShowForm(false)}>Vazgeç</button></div>
+      {!editing && <label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /><span>Hemen yayımla (yoksa yalnız sen görürsün)</span></label>}
+      <div className="row"><button className="button" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="button secondary" onClick={closeForm}>Vazgeç</button></div>
     </form>}
 
     <div className="stack">
@@ -160,6 +189,7 @@ export function ContentPage({ section }: { section: Section }) {
           {section === 'events' && listing.signedIn && <button className={`button small${item.registered ? ' secondary' : ''}`} onClick={() => void act({ action: 'rsvp', event_id: item.id, enabled: !item.registered }, item.registered ? 'Katılımın geri alındı.' : 'Katılımın kaydedildi.')}>{item.registered ? 'Katılımı geri al' : 'Katılacağım'}</button>}
           {section === 'events' && !listing.signedIn && <Link href="/login" className="text-link">Katılmak için giriş yap</Link>}
           {(item.own || listing.isAdmin) && <>
+            <button className="button secondary small" onClick={() => edit(item)}><Pencil size={13} />Düzenle</button>
             <button className="button secondary small" onClick={() => void act({ action: 'publish', kind: section, id: item.id, is_published: !item.is_published }, item.is_published ? 'Yayından kaldırıldı.' : 'Yayımlandı.')}>{item.is_published ? 'Yayından kaldır' : 'Yayımla'}</button>
             {section === 'lessons' && (item.featured_on || item.video_id) && <button className="button secondary small" onClick={() => void act({ action: 'series', id: item.id, featured_on: item.featured_on ? null : new Date().toLocaleDateString('sv-SE') }, item.featured_on ? 'Sohbetlere taşındı.' : 'Güne başlarken’e taşındı.')}>{item.featured_on ? 'Sohbetlere taşı' : 'Güne başlarken’e taşı'}</button>}
             <button className="button secondary small danger" onClick={async () => { if (await confirm({ title: 'İçeriği sil', message: `“${item.title}” silinecek; geri alınamaz.`, confirmLabel: 'Sil', danger: true })) void act({ action: 'delete', kind: section, id: item.id }, 'Silindi.'); }}><Trash2 size={13} />Sil</button>

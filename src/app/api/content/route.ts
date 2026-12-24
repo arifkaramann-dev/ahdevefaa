@@ -1,6 +1,7 @@
 import { after, NextRequest } from 'next/server';
 import { z } from 'zod';
 import { youtubeId } from '@/lib/youtube';
+import { contentUpdateRow, contentUpdateSchema } from '@/lib/content-update';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { databaseRole, verifiedUser } from '@/lib/server/auth';
 import { apiError, json, readJsonMutation } from '@/lib/server/http';
@@ -40,6 +41,7 @@ const actionSchema = z.discriminatedUnion('action', [
     poet: z.string().trim().max(200).default(''),
     performer: z.string().trim().max(200).default(''),
   }).strict(),
+  contentUpdateSchema,
   z.object({ action: z.literal('publish'), kind: kindSchema, id: z.string().uuid(), is_published: z.boolean() }).strict(),
   z.object({ action: z.literal('delete'), kind: kindSchema, id: z.string().uuid() }).strict(),
   // Sohbet ↔ Güne başlarken: featured_on null ise sohbettir.
@@ -127,6 +129,14 @@ export async function POST(request: NextRequest) {
       ? await client.from('event_registrations').upsert({ event_id: input.event_id, user_id: user.id }, { onConflict: 'event_id,user_id', ignoreDuplicates: true })
       : await client.from('event_registrations').delete().eq('event_id', input.event_id).eq('user_id', user.id);
     if (result.error) return apiError('Katılım bilgisi güncellenemedi.', 400);
+    return json({ ok: true });
+  }
+  if (input.action === 'update') {
+    const change = contentUpdateRow(input);
+    if ('error' in change) return apiError(change.error, 400);
+    // Yalnızca ekleyen ve yöneticiler değiştirebilir (RLS).
+    const result = await client.from(TABLE[input.kind]).update(change.row).eq('id', input.id).select('id').maybeSingle();
+    if (result.error || !result.data) return apiError('Değişiklik kaydedilemedi.', result.error && result.error.code !== '42501' ? 400 : 403);
     return json({ ok: true });
   }
   if (input.action === 'publish') {
