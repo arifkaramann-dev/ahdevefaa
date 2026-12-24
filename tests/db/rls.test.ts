@@ -612,6 +612,21 @@ describe('reminders', () => {
   });
 });
 
+describe('prayer reminders in the bell', () => {
+  it('disappear after half an hour while other notifications stay', async () => {
+    await denied(S, `select private.clear_prayer_reminders()`);
+    await db.exec('reset role');
+    await db.query(`delete from public.notifications where user_id = $1 and kind = 'reminder'`, [S]);
+    await db.query(`insert into public.notifications(user_id, kind, title, body, created_at) values
+      ($1, 'reminder', 'Akşam vakti yaklaşıyor', '', now() - interval '40 minutes'),
+      ($1, 'reminder', 'Yatsı vakti yaklaşıyor', '', now() - interval '5 minutes'),
+      ($1, 'reminder', 'Kitap oku', '', now() - interval '40 minutes')`, [S]);
+    await db.query(`select private.clear_prayer_reminders()`);
+    const titles = (await q(S, `select title from public.notifications where kind = 'reminder' order by title`)).map((row) => row.title);
+    expect(titles).toEqual(['Kitap oku', 'Yatsı vakti yaklaşıyor']);
+  });
+});
+
 describe('morning video', () => {
   const run = async (at: string | Date) => {
     await db.exec('reset role');
