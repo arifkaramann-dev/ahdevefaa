@@ -15,12 +15,14 @@ type Phase = 'rol' | 'yuruyor' | 'kart';
 const SAVE = 'ahde-satranc';
 const SEEN = 'ahde-satranc-tur';
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+/** Oyuncu sayısı sınırsız: her sıraya ayrı, beyaz yazı taşıyan koyu bir renk. */
+const colorOf = (i: number) => `hsl(${Math.round(155 + i * 137.5) % 360} 45% 27%)`;
 const die = () => 1 + Math.floor(Math.random() * 6);
 
 function load(): Game | null {
   try {
     const game = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Game | null;
-    const ok = game && Array.isArray(game.players) && game.players.length > 0 && game.players.length <= 4
+    const ok = game && Array.isArray(game.players) && game.players.length > 0
       && game.players.every((p) => typeof p.name === 'string' && Number.isInteger(p.at) && p.at >= 1 && p.at <= GOAL)
       && Number.isInteger(game.turn) && game.turn >= 0 && game.turn < game.players.length;
     return ok ? game : null;
@@ -75,8 +77,12 @@ function Board({ players, turn, focus, onPick }: { players: Player[]; turn: numb
     </svg>
     {players.map((player, i) => {
       const p = pointOf(player.at);
-      const shift = players.length > 1 ? (i - (players.length - 1) / 2) * 2.4 : 0;
-      return <i key={i} className={`satranc-piece piece-${i}${i === turn ? ' is-turn' : ''}`} style={{ left: `${p.x + shift}%`, top: `${(p.y / 110) * 100}%` }} aria-hidden="true">{players.length > 1 ? player.name.charAt(0).toLocaleUpperCase('tr') : ''}</i>;
+      // Aynı karedekiler: sırası gelen ortada, ötekiler çevresinde.
+      const others = players.flatMap((o, j) => (o.at === player.at && j !== turn ? [j] : []));
+      const crowded = others.length > (i === turn ? 0 : players[turn]?.at === player.at ? 0 : 1);
+      const angle = (others.indexOf(i) / others.length) * 2 * Math.PI;
+      const dx = crowded && i !== turn ? Math.cos(angle) * 3.4 : 0; const dy = crowded && i !== turn ? Math.sin(angle) * 3.4 : 0;
+      return <i key={i} className={`satranc-piece${i === turn ? ' is-turn' : ''}${crowded ? ' is-crowded' : ''}`} style={{ left: `${p.x + dx}%`, top: `${((p.y + dy) / 110) * 100}%`, background: colorOf(i) }} aria-hidden="true">{players.length > 1 ? player.name.charAt(0).toLocaleUpperCase('tr') : ''}</i>;
     })}
   </div>;
 }
@@ -124,15 +130,15 @@ function Setup({ onStart }: { onStart: (names: string[]) => void }) {
   }
   if (!group) return <div className="satranc-setup">
     <button type="button" className="card satranc-mode" onClick={() => onStart(['Sen'])}><UserRound size={24} strokeWidth={1.5} /><strong>Tek başına</strong><span>Kendi hızında, düşünerek.</span></button>
-    <button type="button" className="card satranc-mode" onClick={() => setGroup(true)}><UsersRound size={24} strokeWidth={1.5} /><strong>Beraber</strong><span>2–4 kişi, aynı ekranda sırayla.</span></button>
+    <button type="button" className="card satranc-mode" onClick={() => setGroup(true)}><UsersRound size={24} strokeWidth={1.5} /><strong>Beraber</strong><span>Kaç kişi olursanız olun, aynı ekranda sırayla.</span></button>
   </div>;
   return <form className="card stack satranc-names" onSubmit={submit}>
-    <h2>Kimler oynuyor?</h2>
+    <h2>Kimler oynuyor? <small className="muted">{names.length} kişi</small></h2>
     {names.map((name, i) => <div key={i} className="row satranc-name">
-      <input className="app-input" value={name} maxLength={20} placeholder={`${i + 1}. oyuncu`} aria-label={`${i + 1}. oyuncunun adı`} onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))} />
+      <input className="app-input" value={name} maxLength={20} placeholder={`${i + 1}. oyuncu`} aria-label={`${i + 1}. oyuncunun adı`} autoFocus={i > 1 && i === names.length - 1} onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))} />
       {names.length > 2 && <button type="button" className="icon-button" aria-label={`${i + 1}. oyuncuyu çıkar`} onClick={() => setNames(names.filter((_, j) => j !== i))}><X size={18} /></button>}
     </div>)}
-    {names.length < 4 && <button type="button" className="button ghost small" onClick={() => setNames([...names, ''])}>Oyuncu ekle</button>}
+    <button type="button" className="button ghost small" onClick={() => setNames([...names, ''])}>Oyuncu ekle</button>
     <div className="row"><button className="button">Başla</button><button type="button" className="button ghost" onClick={() => setGroup(false)}>Vazgeç</button></div>
   </form>;
 }
@@ -146,6 +152,11 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
   const [shown, setShown] = useState(initial.players.length === 1);
   const [peek, setPeek] = useState<number | null>(null);
   const alive = useRef(true);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const row = list.current; const item = row?.children[game.turn] as HTMLElement | undefined;
+    if (row && item) row.scrollLeft = item.offsetLeft - row.clientWidth / 2 + item.clientWidth / 2;
+  }, [game.turn]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const group = game.players.length > 1;
@@ -197,7 +208,7 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
   return <div className="satranc-layout">
     <Board players={game.players} turn={game.turn} focus={peek ?? (phase === 'kart' ? player.at : undefined)} onPick={phase === 'yuruyor' ? undefined : (n) => setPeek(peek === n ? null : n)} />
     <div className="stack">
-      {group && <ul className="satranc-players">{game.players.map((p, i) => <li key={i} className={i === game.turn && !finished ? 'is-turn' : ''}><i className={`satranc-dot piece-${i}`} aria-hidden="true" />{p.name}{p.at === GOAL && <small>vardı</small>}</li>)}</ul>}
+      {group && <ul className="satranc-players" ref={list}>{game.players.map((p, i) => <li key={i} className={i === game.turn && !finished ? 'is-turn' : ''}><i className="satranc-dot" style={{ background: colorOf(i) }} aria-hidden="true" />{p.name}{p.at === GOAL && <small>vardı</small>}</li>)}</ul>}
       <section className="card satranc-card" aria-live="polite">
         {looked ? <>
           <small className="eyebrow">{looked.n}. kare</small>
@@ -256,6 +267,7 @@ export function SatrancPage() {
   function start(names: string[]) {
     setGame({ players: names.map((name) => ({ name, at: START })), turn: 0 });
     setView('oyna');
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   return <article className="satranc">
