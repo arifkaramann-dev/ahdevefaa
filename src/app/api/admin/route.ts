@@ -24,19 +24,20 @@ export async function GET(request: NextRequest) {
   if ('error' in auth) return auth.error;
   const { client } = auth;
   const query = (request.nextUrl.searchParams.get('q') ?? '').trim().slice(0, 80);
-  const [stats, requests, reports, users, specialDays] = await Promise.all([
+  const [stats, requests, reports, users, specialDays, undecided] = await Promise.all([
     client.rpc('admin_statistics'),
     client.from('teacher_requests').select('id,user_id,bio,status,created_at,decided_at').order('created_at', { ascending: false }).limit(100),
     client.rpc('admin_report_queue'),
     client.rpc('admin_users', { _query: query }),
     client.from('special_days').select('id,day,slot,title,message,enabled,sent_at').gte('day', new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)).order('day').limit(200),
+    client.rpc('admin_undecided_count'),
   ]);
   if (stats.error || requests.error) return apiError('Yönetim verileri yüklenemedi.', 503);
   const requesterIds = [...new Set((requests.data ?? []).map((row) => row.user_id))];
   const profiles = requesterIds.length ? await client.rpc('public_profiles', { _ids: requesterIds }) : { data: [] };
   const names = new Map(((profiles.data ?? []) as Array<{ id: string; full_name: string; username: string }>).map((profile) => [profile.id, profile]));
   return json({
-    statistics: stats.data,
+    statistics: { ...(stats.data ?? {}), undecided: undecided.data ?? 0 },
     teacher_requests: (requests.data ?? []).map((row) => ({ ...row, name: names.get(row.user_id)?.full_name ?? '—', username: names.get(row.user_id)?.username ?? '' })),
     reports: reports.error ? [] : reports.data ?? [],
     users: users.error ? [] : users.data ?? [],

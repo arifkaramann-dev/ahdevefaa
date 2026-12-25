@@ -497,7 +497,7 @@ describe('haremlik-selamlık', () => {
     await q(N, `select public.set_my_gender('kadin')`);
     await denied(N, `select public.set_my_gender('erkek')`);
     await denied(S, `select public.admin_set_gender($1, 'erkek')`, [N]);
-    await q(ADMIN, `select public.admin_set_gender($1, 'kadin')`, [N]);
+    await denied(ADMIN, `select public.admin_set_gender($1, 'erkek')`, [N]);
   });
 
   it('keeps men and women apart in friendship, search and messaging', async () => {
@@ -576,6 +576,62 @@ describe('haremlik-selamlık', () => {
     expect(await q(null, `select id from public.events where id = $1`, [women.id])).toHaveLength(0);
     await q(K, `insert into public.event_registrations(event_id, user_id) values ($1, $2)`, [women.id, K]);
     await denied(S, `insert into public.event_registrations(event_id, user_id) values ($1, $2)`, [women.id, S]);
+  });
+
+  it('lets an admin see and manage only their own side, admins included', async () => {
+    const KA = '00000000-0000-0000-0000-0000000d00f4';
+    const U = '00000000-0000-0000-0000-0000000d00f5';
+    await db.exec('reset role');
+    await db.query(`insert into auth.users(id, email, encrypted_password, raw_user_meta_data)
+      values ($1, 'ka@x.co', 'x', '{"username":"hanimyonetici","full_name":"Hanım Yönetici","gender":"kadin"}'::jsonb)`, [KA]);
+    await createUser(db, { id: U, email: 'u2@x.co', username: 'secimsiz', fullName: 'Seçmemiş' });
+    await db.query(`update public.roles set role = 'admin' where user_id = $1`, [KA]);
+
+    const men = (await q(ADMIN, `select id, gender from public.admin_users('')`));
+    expect(men.map((row) => row.id)).toContain(S);
+    expect(men.every((row) => row.gender === 'erkek')).toBe(true);
+    const women = (await q(KA, `select id, gender from public.admin_users('')`));
+    expect(women.map((row) => row.id)).toEqual(expect.arrayContaining([KA, K]));
+    expect(women.every((row) => row.gender === 'kadin')).toBe(true);
+    expect((await q(ADMIN, `select public.admin_undecided_count() as n`))[0].n).toBeGreaterThan(0);
+    expect((await q(S, `select public.admin_undecided_count() as n`))[0].n).toBe(0);
+
+    for (const target of [K, KA, U]) {
+      await denied(ADMIN, `select public.admin_set_role($1, 'member')`, [target]);
+      await denied(ADMIN, `select public.admin_set_suspension($1, true)`, [target]);
+      await denied(ADMIN, `select public.admin_set_gender($1, 'erkek')`, [target]);
+    }
+    await denied(ADMIN, `select public.admin_set_gender($1, 'kadin')`, [ADMIN]);
+    await q(KA, `select public.admin_set_suspension($1, false)`, [K]);
+
+    await db.exec('reset role');
+    await db.query(`insert into public.teacher_requests(user_id, bio) values ($1, 'Hanım hoca')`, [K2]);
+    expect(await q(ADMIN, `select id from public.teacher_requests where user_id = $1`, [K2])).toHaveLength(0);
+    const [request] = await q(KA, `select id from public.teacher_requests where user_id = $1`, [K2]);
+    await denied(ADMIN, `select public.approve_teacher($1, false)`, [request.id]);
+    await q(KA, `select public.approve_teacher($1, false)`, [request.id]);
+
+    await q(K, `insert into public.reports(reporter_id, target_type, target_id, reason) values ($1, 'user', $2, 'deneme')`, [K, K2]);
+    expect(await q(ADMIN, `select id from public.admin_report_queue() where target_id = $1`, [K2])).toHaveLength(0);
+    const [report] = await q(KA, `select id from public.admin_report_queue() where target_id = $1`, [K2]);
+    await denied(ADMIN, `select public.admin_resolve_report($1, 'dismissed', false)`, [report.id]);
+    await q(KA, `select public.admin_resolve_report($1, 'dismissed', false)`, [report.id]);
+
+    const [event] = await q(KA, `insert into public.events(created_by, title, starts_at, is_published, audience) values ($1, 'Yalnız bize', now() + interval '1 day', false, 'kadin') returning id`, [KA]);
+    expect(await q(ADMIN, `select id from public.events where id = $1`, [event.id])).toHaveLength(0);
+    expect(await q(ADMIN, `delete from public.events where id = $1 returning id`, [event.id])).toHaveLength(0);
+
+    await q(K, `select public.submit_feedback('sikayet', 'Hanımlardan not', '', '')`);
+    expect(await q(ADMIN, `select id from public.feedback where message = 'Hanımlardan not'`)).toHaveLength(0);
+    expect(await q(ADMIN, `select id from public.notifications where body = 'Hanımlardan not'`)).toHaveLength(0);
+    expect(await q(KA, `select id from public.feedback where message = 'Hanımlardan not'`)).toHaveLength(1);
+
+    await db.exec('reset role');
+    await db.query(`update public.roles set role = 'admin' where user_id = $1`, [U]);
+    expect((await q(U, `select id from public.admin_users('')`)).map((row) => row.id)).toEqual([U]);
+    await denied(U, `select public.set_my_gender('kadin')`);
+    await db.exec('reset role');
+    await db.query(`update public.roles set role = 'member' where user_id = $1`, [U]);
   });
 });
 

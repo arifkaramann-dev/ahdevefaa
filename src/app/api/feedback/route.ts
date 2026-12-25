@@ -50,7 +50,9 @@ export async function GET(request: NextRequest) {
   const rows = await auth.client.from('feedback').select('id,user_id,kind,message,page,contact,status,created_at').order('created_at', { ascending: false }).limit(200);
   if (rows.error) return apiError('Mesajlar yüklenemedi.', 503);
   const ids = [...new Set((rows.data ?? []).map((row) => row.user_id).filter(Boolean))] as string[];
-  const profiles = ids.length ? await auth.client.rpc('public_profiles', { _ids: ids }) : { data: [] };
+  const side = ids.length ? await auth.client.rpc('same_side_ids', { _ids: ids }) : { data: [] };
+  const visible = ((side.data ?? []) as Array<string | { same_side_ids: string }>).map((row) => (typeof row === 'string' ? row : row.same_side_ids));
+  const profiles = visible.length ? await auth.client.rpc('public_profiles', { _ids: visible }) : { data: [] };
   const names = new Map(((profiles.data ?? []) as Array<{ id: string; full_name: string; username: string }>).map((profile) => [profile.id, profile]));
   return json({ items: (rows.data ?? []).map((row) => ({ ...row, name: row.user_id ? names.get(row.user_id)?.full_name ?? 'Üye' : null, username: row.user_id ? names.get(row.user_id)?.username ?? '' : '' })) });
 }
