@@ -48,6 +48,7 @@ export const PRINCIPLES: Principle[] = [
     rooms: [
       { href: '/dreams', title: 'Rüya defteri', quote: { text: 'Mü’minin rüyası, nübüvvetin kırk altı cüzünden bir cüzdür.', source: 'Buhârî, Ta‘bîr; Müslim, Rü’yâ' } },
       { href: '/books', title: 'Kitaplığım', quote: { text: 'İlim ilim bilmektir, ilim kendin bilmektir;\nsen kendini bilmezsin, ya nice okumaktır.', source: 'Yunus Emre' } },
+      { href: '/satranc', title: 'Ariflerin satrancı', quote: { text: 'İnsan için ancak çalıştığının karşılığı vardır.', source: ayet('Necm', '39') } },
     ],
   },
   {

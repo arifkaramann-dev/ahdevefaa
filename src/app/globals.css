@@ -1340,3 +1340,60 @@ body:has(.composer.is-open) .feedback-fab { display: none; }
   .composer .feed-avatar { width: 38px; height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { .reels-track { scroll-behavior: auto; } }
+
+/* Ariflerin satrancı: tahta 10×10, üstte Visâl. Çizgiler 100×110 birimlik SVG'de. */
+.satranc-layout { display: grid; gap: 20px; align-items: start; }
+.satranc-board { position: relative; width: 100%; max-width: 680px; margin-inline: auto; aspect-ratio: 100 / 110; background: var(--surface); border-bottom: 1px solid var(--line-strong); }
+.satranc-cell { position: absolute; width: 10%; height: 9.0909%; padding: 2px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--ink-2); display: grid; align-content: space-between; justify-items: start; overflow: hidden; text-align: left; }
+.satranc-cell:disabled { opacity: 1; cursor: default; }
+.satranc-cell small { font-size: 11px; line-height: 1; color: var(--muted); }
+.satranc-cell span { display: none; font-size: 11px; line-height: 1.1; overflow-wrap: anywhere; }
+.satranc-cell.is-up { background: var(--brand-soft); }
+.satranc-cell.is-down { background: var(--danger-soft); }
+.satranc-cell.is-goal { left: 30%; top: 0; width: 40%; display: grid; place-content: center; background: var(--accent-soft); border: 3px double var(--accent); }
+.satranc-cell.is-goal small { display: none; }
+.satranc-cell.is-goal span { display: block; font-family: var(--heading-font); font-size: 18px; color: var(--accent-ink); }
+.satranc-cell.is-focus { box-shadow: inset 0 0 0 3px var(--accent); z-index: 1; }
+.satranc-cell:focus-visible { z-index: 3; outline-offset: -3px; }
+.satranc-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.satranc-arrow { stroke: var(--brand); stroke-width: .7; opacity: .6; }
+.satranc-lines marker path { fill: var(--brand); }
+.satranc-snake path { fill: none; stroke: var(--danger); stroke-width: 1.1; stroke-linecap: round; }
+.satranc-snake circle { fill: var(--danger); }
+.satranc-snake { opacity: .5; }
+.satranc-lines .is-quiet { opacity: .14; }
+.satranc-lines .is-active { opacity: 1; stroke-width: 1.3; }
+.satranc-piece { position: absolute; z-index: 4; width: 24px; height: 24px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 1px 4px var(--shadow-color), 0 0 0 1px var(--ink); display: grid; place-items: center; font: 600 12px/1 var(--sans); color: #fff; transition: left 160ms ease-out, top 160ms ease-out; pointer-events: none; }
+.satranc-piece.is-turn { z-index: 5; width: 28px; height: 28px; }
+.piece-0 { background: #1e3a2f; } .piece-1 { background: #7a4a12; } .piece-2 { background: #2f4a78; } .piece-3 { background: #6d2f5b; }
+.satranc-card h2 { font-size: 28px; margin-bottom: 8px; }
+.satranc-card { display: grid; justify-items: start; gap: 10px; }
+.satranc-card p { margin: 0; }
+.satranc-ask { font-family: var(--heading-font); font-size: 19px; line-height: 1.4; padding-left: 14px; border-left: 2px solid var(--accent); }
+.satranc-why { display: flex; align-items: center; gap: 8px; }
+.satranc-why.is-up { color: var(--success); } .satranc-why.is-down { color: var(--danger); }
+.satranc-roll { min-width: 160px; }
+.satranc-dice { display: flex; gap: 12px; }
+.satranc-die { width: 54px; height: 54px; }
+.satranc-die rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; } .satranc-die circle { fill: var(--ink); }
+.satranc-players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
+.satranc-players li { display: flex; align-items: center; gap: 7px; } .satranc-players li.is-turn { color: var(--ink); font-weight: 600; }
+.satranc-dot { width: 12px; height: 12px; border-radius: 50%; }
+.satranc-setup { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); max-width: 680px; }
+.satranc-mode { display: grid; gap: 6px; justify-items: start; text-align: left; color: var(--ink); } .satranc-mode:hover { background: var(--surface-2); } .satranc-mode strong { font: 400 22px/1.2 var(--heading-font); } .satranc-mode span { color: var(--muted); }
+.satranc-names { max-width: 440px; } .satranc-name { flex-wrap: nowrap; }
+.satranc-foot { margin-top: 32px; display: grid; gap: 12px; justify-items: start; }
+.satranc-foot button { background: none; border: 0; padding: 8px 0; } .satranc-foot summary { cursor: pointer; padding: 8px 0; } .satranc-foot dl { columns: 260px; } .satranc-foot dl div { break-inside: avoid; padding: 6px 0; } .satranc-foot dt { font-weight: 600; } .satranc-foot dd { margin: 0; color: var(--ink-2); } .satranc-foot p { max-width: 68ch; }
+@media (min-width: 700px) { .satranc-cell { padding: 5px; } .satranc-cell span { display: block; } }
+@media (min-width: 1080px) {
+  .satranc-layout { --board: clamp(460px, calc((100dvh - 110px) / 1.1), 680px); grid-template-columns: var(--board) minmax(260px, 1fr); }
+  .satranc-board { margin: 0; } .satranc-layout > :last-child { position: sticky; top: 90px; }
+  .satranc .makam-quote { display: none; }
+}
+@media (max-width: 760px) {
+  /* Tahta, kart ve düğme aynı ekrana sığsın. */
+  .satranc .makam-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .satranc-layout { gap: 12px; } .satranc-card { padding: 14px 16px; gap: 8px; } .satranc-card h2 { font-size: 23px; margin-bottom: 0; } .satranc-ask { font-size: 17px; }
+  body:has(.satranc-layout) .feedback-fab { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .satranc-piece { transition: none; } }
