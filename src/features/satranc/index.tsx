@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, RotateCcw, UserRound, UsersRound, X } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowDown, ArrowUp, RotateCcw, Smartphone, UserRound, UsersRound, X } from 'lucide-react';
 import { MakamHeader } from '@/components/makam';
 import { useWorkspace } from '@/components/providers';
-import { ARROWS, GOAL, SNAKES, SQUARES, START, advance, isArrow, linkAt, pointOf, square, type Link } from '@/lib/satranc';
+import { GOAL, SQUARES, START, advance, isArrow, linkAt, square } from '@/lib/satranc';
+import { Board, Die, colorOf, die, wait, type Player } from './board';
+import { RemoteFriends, RemoteGames, RemoteRoom } from './remote';
 
-type Player = { name: string; at: number };
 /** acik: taş kareye varmış ama kart henüz kapatılmamış (yenileyince yılandan kaçılmasın). */
 type Game = { players: Player[]; turn: number; acik?: boolean };
 /** rol: zar bekleniyor · yuruyor: taş ilerliyor · kart: kare okunuyor */
@@ -14,10 +16,6 @@ type Phase = 'rol' | 'yuruyor' | 'kart';
 
 const SAVE = 'ahde-satranc';
 const SEEN = 'ahde-satranc-tur';
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-/** Oyuncu sayısı sınırsız: her sıraya ayrı, beyaz yazı taşıyan koyu bir renk. */
-const colorOf = (i: number) => `hsl(${Math.round(155 + i * 137.5) % 360} 45% 27%)`;
-const die = () => 1 + Math.floor(Math.random() * 6);
 
 function load(): Game | null {
   try {
@@ -31,61 +29,6 @@ function load(): Game | null {
 const store = (key: string, value: string | null) => {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* gizli pencere: kayıt tutulmaz */ }
 };
-
-/** Kıvrılan bir yılan: baştan kuyruğa ince bir dalga. */
-function snakePath({ from, to }: Link) {
-  const a = pointOf(from); const b = pointOf(to);
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  const ux = (b.x - a.x) / length; const uy = (b.y - a.y) / length;
-  const waves = Math.max(2, Math.round(length / 12));
-  const width = Math.min(2.6, length / 9);
-  let d = `M${a.x} ${a.y}`;
-  for (let i = 0; i < waves; i++) {
-    const side = i % 2 ? -1 : 1;
-    const mid = (length * (i + 0.5)) / waves; const end = (length * (i + 1)) / waves;
-    d += `Q${(a.x + ux * mid - uy * width * 2 * side).toFixed(2)} ${(a.y + uy * mid + ux * width * 2 * side).toFixed(2)} ${(a.x + ux * end).toFixed(2)} ${(a.y + uy * end).toFixed(2)}`;
-  }
-  return d;
-}
-
-const PIPS: Record<number, [number, number][]> = {
-  1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [1, 3], [3, 1], [3, 3]],
-  5: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3]], 6: [[1, 1], [1, 2], [1, 3], [3, 1], [3, 2], [3, 3]],
-};
-function Die({ value }: { value: number }) {
-  return <svg className="satranc-die" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="6" />{PIPS[value].map(([x, y]) => <circle key={`${x}${y}`} cx={x * 10} cy={y * 10} r="3.4" />)}</svg>;
-}
-
-function Board({ players, turn, focus, onPick }: { players: Player[]; turn: number; focus?: number; onPick?: (n: number) => void }) {
-  const active = focus ? linkAt(focus) : undefined;
-  const dim = active ? ' is-quiet' : '';
-  return <div className="satranc-board" role="group" aria-label="Oyun tahtası">
-    {SQUARES.map((s) => {
-      const p = pointOf(s.n);
-      const link = linkAt(s.n);
-      const kind = s.n === GOAL ? ' is-goal' : link ? (isArrow(link) ? ' is-up' : ' is-down') : '';
-      const style = s.n === GOAL ? undefined : { left: `${p.x - 5}%`, top: `${((p.y - 5) / 110) * 100}%` };
-      return <button key={s.n} type="button" style={style} className={`satranc-cell${kind}${focus === s.n ? ' is-focus' : ''}`} onClick={() => onPick?.(s.n)} disabled={!onPick}
-        aria-label={`${s.n}, ${s.ad}: ${s.sade}${link ? (isArrow(link) ? `, ok ${link.to}. kareye çıkarır` : `, yılan ${link.to}. kareye indirir`) : ''}`}>
-        <small>{s.n === GOAL ? '' : s.n}</small><span>{s.ad}</span>
-      </button>;
-    })}
-    <svg className="satranc-lines" viewBox="0 0 100 110" aria-hidden="true">
-      <defs><marker id="satranc-tip" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L6 3L0 6Z" /></marker></defs>
-      {SNAKES.map((l) => { const head = pointOf(l.from); return <g key={l.from} className={`satranc-snake${active === l ? ' is-active' : dim}`}><path d={snakePath(l)} /><circle cx={head.x} cy={head.y} r="1.5" /></g>; })}
-      {ARROWS.map((l) => { const a = pointOf(l.from); const b = pointOf(l.to); return <line key={l.from} className={`satranc-arrow${active === l ? ' is-active' : dim}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} markerEnd="url(#satranc-tip)" />; })}
-    </svg>
-    {players.map((player, i) => {
-      const p = pointOf(player.at);
-      // Aynı karedekiler: sırası gelen ortada, ötekiler çevresinde.
-      const others = players.flatMap((o, j) => (o.at === player.at && j !== turn ? [j] : []));
-      const crowded = others.length > (i === turn ? 0 : players[turn]?.at === player.at ? 0 : 1);
-      const angle = (others.indexOf(i) / others.length) * 2 * Math.PI;
-      const dx = crowded && i !== turn ? Math.cos(angle) * 3.4 : 0; const dy = crowded && i !== turn ? Math.sin(angle) * 3.4 : 0;
-      return <i key={i} className={`satranc-piece${i === turn ? ' is-turn' : ''}${crowded ? ' is-crowded' : ''}`} style={{ left: `${p.x + dx}%`, top: `${((p.y + dy) / 110) * 100}%`, background: colorOf(i) }} aria-hidden="true">{players.length > 1 ? player.name.charAt(0).toLocaleUpperCase('tr') : ''}</i>;
-    })}
-  </div>;
-}
 
 // ---------------------------------------------------------------------------
 // İlk kez gelen için: kuralları okutmadan, tahtanın üstünde dört adımda gösterir.
@@ -122,16 +65,18 @@ function Lesson({ onDone }: { onDone: () => void }) {
 
 // ---------------------------------------------------------------------------
 function Setup({ onStart }: { onStart: (names: string[]) => void }) {
-  const [group, setGroup] = useState(false);
+  const [mode, setMode] = useState<'sec' | 'beraber' | 'uzaktan'>('sec');
   const [names, setNames] = useState(['', '']);
   function submit(event: FormEvent) {
     event.preventDefault();
     onStart(names.map((name, i) => name.trim() || `${i + 1}. oyuncu`));
   }
-  if (!group) return <div className="satranc-setup">
+  if (mode === 'uzaktan') return <RemoteFriends onCancel={() => setMode('sec')} />;
+  if (mode === 'sec') return <div className="stack"><RemoteGames /><div className="satranc-setup">
     <button type="button" className="card satranc-mode" onClick={() => onStart(['Sen'])}><UserRound size={24} strokeWidth={1.5} /><strong>Tek başına</strong><span>Kendi hızında, düşünerek.</span></button>
-    <button type="button" className="card satranc-mode" onClick={() => setGroup(true)}><UsersRound size={24} strokeWidth={1.5} /><strong>Beraber</strong><span>Kaç kişi olursanız olun, aynı ekranda sırayla.</span></button>
-  </div>;
+    <button type="button" className="card satranc-mode" onClick={() => setMode('beraber')}><UsersRound size={24} strokeWidth={1.5} /><strong>Beraber</strong><span>Kaç kişi olursanız olun, aynı ekranda sırayla.</span></button>
+    <button type="button" className="card satranc-mode" onClick={() => setMode('uzaktan')}><Smartphone size={24} strokeWidth={1.5} /><strong>Uzaktan</strong><span>Bir arkadaşınla, herkes kendi telefonunda.</span></button>
+  </div></div>;
   return <form className="card stack satranc-names" onSubmit={submit}>
     <h2>Kimler oynuyor? <small className="muted">{names.length} kişi</small></h2>
     {names.map((name, i) => <div key={i} className="row satranc-name">
@@ -139,7 +84,7 @@ function Setup({ onStart }: { onStart: (names: string[]) => void }) {
       {names.length > 2 && <button type="button" className="icon-button" aria-label={`${i + 1}. oyuncuyu çıkar`} onClick={() => setNames(names.filter((_, j) => j !== i))}><X size={18} /></button>}
     </div>)}
     <button type="button" className="button ghost small" onClick={() => setNames([...names, ''])}>Oyuncu ekle</button>
-    <div className="row"><button className="button">Başla</button><button type="button" className="button ghost" onClick={() => setGroup(false)}>Vazgeç</button></div>
+    <div className="row"><button className="button">Başla</button><button type="button" className="button ghost" onClick={() => setMode('sec')}>Vazgeç</button></div>
   </form>;
 }
 
@@ -251,6 +196,12 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
 
 // ---------------------------------------------------------------------------
 export function SatrancPage() {
+  return <Suspense><Satranc /></Suspense>;
+}
+
+function Satranc() {
+  const router = useRouter();
+  const room = useSearchParams().get('oyun');
   const [view, setView] = useState<'bekle' | 'ders' | 'kur' | 'oyna'>('bekle');
   const [game, setGame] = useState<Game | null>(null);
   useEffect(() => {
@@ -273,8 +224,9 @@ export function SatrancPage() {
   return <article className="satranc">
     <MakamHeader room="/satranc" />
     {view === 'ders' && <Lesson onDone={() => { store(SEEN, '1'); setView(game ? 'oyna' : 'kur'); }} />}
-    {view === 'kur' && <Setup onStart={start} />}
-    {view === 'oyna' && game && <Play initial={game} onReset={() => { setGame(null); setView('kur'); }} />}
+    {room && (view === 'kur' || view === 'oyna') && <RemoteRoom key={room} id={room} onExit={() => router.replace('/satranc')} />}
+    {!room && view === 'kur' && <Setup onStart={start} />}
+    {!room && view === 'oyna' && game && <Play initial={game} onReset={() => { setGame(null); setView('kur'); }} />}
     {(view === 'kur' || view === 'oyna') && <footer className="satranc-foot">
       <button type="button" className="text-link" onClick={() => { setGame(load()); setView('ders'); }}>Nasıl oynanır?</button>
       <details><summary>Bütün kareler</summary><dl>{SQUARES.map((s) => <div key={s.n}><dt>{s.n}. {s.ad}</dt><dd>{s.sade}. {s.anlam}</dd></div>)}</dl></details>

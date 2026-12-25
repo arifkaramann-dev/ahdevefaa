@@ -4,6 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { as, createDb, createUser } from '../db/harness.mjs';
+import { linkAt } from '@/lib/satranc';
 
 type Db = { exec: (sql: string) => Promise<unknown>; query: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 const MIGRATIONS = path.resolve(__dirname, '../../supabase/migrations');
@@ -825,5 +826,87 @@ describe('table grants match what the app writes', () => {
     expect(await q(X, `select * from public.user_blocks where blocker_id = $1`, [S])).toHaveLength(0);
     await q(S, `delete from public.user_blocks where blocker_id = $1`, [S]);
     await denied(S, `insert into public.user_blocks(blocker_id, blocked_id) values ($1, $2)`, [X, S]);
+  });
+});
+
+describe('ariflerin satrancı, uzaktan', () => {
+  const A = '00000000-0000-0000-0000-00000000da01';
+  const B = '00000000-0000-0000-0000-00000000da02';
+  const C = '00000000-0000-0000-0000-00000000da03';
+  const W = '00000000-0000-0000-0000-00000000da04';
+  type View = Record<string, any>;
+  const call = async (user: string, sql: string, params: unknown[]) => Object.values((await q(user, `select ${sql}`, params))[0])[0] as View;
+  const bell = (user: string) => q(user, `select title from public.notifications where link like '/satranc%'`);
+
+  beforeAll(async () => {
+    for (const [id, u, g] of [[A, 'satranc_a', 'erkek'], [B, 'satranc_b', 'erkek'], [C, 'satranc_c', 'erkek'], [W, 'satranc_w', 'kadin']]) {
+      await createUser(db, { id, email: `${u}@x.co`, username: u, fullName: u });
+      await db.exec(`reset role; update public.profiles set gender='${g}' where id='${id}'`);
+    }
+    await db.exec(`reset role; insert into public.friendships(requester_id, addressee_id, status) values ('${A}', '${B}', 'accepted'), ('${A}', '${W}', 'accepted')`);
+  });
+
+  it('uses the same arrows and snakes as the board on screen', async () => {
+    await db.exec('reset role');
+    const { rows } = await db.query(`select n, private.satranc_jump(n) as jump from generate_series(1, 101) n`);
+    for (const row of rows) expect(row.jump ?? undefined, String(row.n)).toBe(linkAt(Number(row.n))?.to);
+  });
+
+  it('is only for friends on the same side, and closed to everyone else', async () => {
+    await denied(A, `select public.satranc_invite($1)`, [C]);
+    await denied(A, `select public.satranc_invite($1)`, [W]);
+    const game = await call(A, 'public.satranc_invite($1)', [B]);
+    expect(game.status).toBe('invited');
+    expect((await call(A, 'public.satranc_invite($1)', [B])).id).toBe(game.id);
+    expect(await bell(B)).toHaveLength(1);
+    await denied(A, `select public.satranc_respond($1, true)`, [game.id]);
+    await denied(A, `select public.satranc_play($1, 'roll', 0)`, [game.id]);
+    expect(await call(C, 'public.satranc_state($1)', [game.id])).toBeNull();
+    expect(await call(C, 'public.satranc_leave($1)', [game.id])).toBe(false);
+    await denied(C, `select public.satranc_play($1, 'roll', 0)`, [game.id]);
+    await denied(A, `update public.satranc_games set host_at = 101`);
+    await denied(null, `select public.satranc_state($1)`, [game.id]);
+    expect((await call(B, 'public.satranc_respond($1, true)', [game.id])).status).toBe('active');
+    expect(await bell(B)).toHaveLength(0);
+  });
+
+  it('plays turn by turn to the end, ignoring double taps', async () => {
+    const [first] = await call(A, 'public.my_satranc_games()', []) as unknown as View[];
+    let view = first;
+    await denied(B, `select public.satranc_play($1, 'roll', $2)`, [view.id, view.moves]);
+    await denied(A, `select public.satranc_play($1, 'next', $2)`, [view.id, view.moves]);
+    const rolled = await call(A, `public.satranc_play($1, 'roll', $2)`, [view.id, view.moves]);
+    expect(rolled.mine).toBe(5 + rolled.dice[0] + rolled.dice[1]);
+    const again = await call(A, `public.satranc_play($1, 'roll', $2)`, [view.id, view.moves]);
+    expect(again.mine).toBe(rolled.mine);
+    view = rolled;
+    let who = A; let steps = 0;
+    while (view.status === 'active' && steps++ < 3000) {
+      if (!view.my_turn) { who = who === A ? B : A; view = await call(who, 'public.satranc_state($1)', [view.id]); expect(view.my_turn).toBe(true); }
+      const before = view;
+      view = await call(who, 'public.satranc_play($1, $2, $3)', [view.id, !view.open ? 'roll' : view.shown ? 'next' : 'show', view.moves]);
+      if (before.open && before.shown && linkAt(before.mine)) expect(view.mine).toBe(linkAt(before.mine)!.to);
+    }
+    expect([view.status, view.mine, view.theirs]).toEqual(['finished', 101, 101]);
+    expect(await call(A, 'public.my_satranc_games()', [])).toHaveLength(0);
+  });
+
+  it('rings only the friend who is away, once per game', async () => {
+    const game = await call(A, 'public.satranc_invite($1)', [B]);
+    let view = await call(B, 'public.satranc_respond($1, true)', [game.id]);
+    await db.exec(`reset role; update public.satranc_games set turn = '${A}', host_at = 7, guest_at = 7, card_open = true, card_shown = true`);
+    view = await call(A, `public.satranc_play($1, 'next', $2)`, [game.id, view.moves]);
+    expect(view.my_turn).toBe(false);
+    expect(await bell(B)).toHaveLength(0);
+    for (let i = 0; i < 2; i += 1) {
+      await db.exec(`reset role; update public.satranc_games set turn = '${A}', card_open = true, card_shown = true, guest_seen = now() - interval '5 minutes'`);
+      view = await call(A, `public.satranc_play($1, 'next', $2)`, [game.id, view.moves]);
+    }
+    expect((await bell(B)).map((n) => n.title)).toEqual(['Zar sende']);
+    await q(A, `select public.remove_friend($1)`, [B]);
+    view = await call(B, 'public.satranc_state($1)', [game.id]);
+    await denied(B, `select public.satranc_play($1, 'roll', $2)`, [game.id, view.moves]);
+    expect(await call(B, 'public.satranc_leave($1)', [game.id])).toBe(true);
+    expect(await bell(B)).toHaveLength(0);
   });
 });

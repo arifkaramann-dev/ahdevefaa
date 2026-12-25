@@ -1399,3 +1399,8 @@ body:has(.composer.is-open) .feedback-fab { display: none; }
   body:has(.satranc-layout) .feedback-fab { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .satranc-piece { transition: none; } }
+.satranc-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 680px; }
+.satranc-games a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; } .satranc-games a:hover { background: var(--surface-2); } .satranc-games span { color: var(--accent-ink); }
+.satranc-players small { font-weight: 400; color: var(--muted); }
+.satranc > .stack { grid-template-columns: minmax(0, 1fr); } .satranc-games a { flex-wrap: wrap; }
+@media (max-width: 480px) { .satranc-setup { grid-template-columns: 1fr; } }
