@@ -1374,9 +1374,13 @@ body:has(.composer.is-open) .feedback-fab { display: none; }
 .satranc-why { display: flex; align-items: center; gap: 8px; }
 .satranc-why.is-up { color: var(--success); } .satranc-why.is-down { color: var(--danger); }
 .satranc-roll { min-width: 160px; }
-.satranc-dice { display: flex; gap: 12px; }
-.satranc-die { width: 54px; height: 54px; }
-.satranc-die rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; } .satranc-die circle { fill: var(--ink); }
+.satranc-turn { display: grid; grid-template-columns: clamp(140px, 42%, 200px) minmax(0, 1fr); gap: 16px; align-items: center; width: 100%; }
+.satranc-turn > div { display: grid; gap: 10px; justify-items: start; } .satranc-turn .satranc-roll { min-width: 0; }
+.satranc-wheel { padding: 0; border: 0; border-radius: 50%; background: none; width: 100%; cursor: pointer; } .satranc-wheel:disabled { cursor: default; opacity: 1; } .satranc-wheel svg { display: block; width: 100%; }
+.satranc-wheel-disc { transform-origin: 50px 50px; transition: transform cubic-bezier(.12, .7, .15, 1); }
+.satranc-wheel path { stroke: var(--line-strong); stroke-width: .6; } .satranc-wheel text { font: 600 9px var(--sans); fill: var(--ink); }
+.satranc-wheel .tone-0 path { fill: var(--brand-soft); } .satranc-wheel .tone-1 path { fill: var(--accent-soft); } .satranc-wheel .tone-2 path { fill: var(--surface); }
+.satranc-wheel-hub { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; } .satranc-wheel .satranc-wheel-pin { fill: var(--danger); stroke: none; }
 .satranc-players { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
 .satranc-players li { display: flex; align-items: center; gap: 7px; } .satranc-players li.is-turn { color: var(--ink); font-weight: 600; }
 .satranc-dot { width: 12px; height: 12px; border-radius: 50%; }
@@ -1398,7 +1402,7 @@ body:has(.composer.is-open) .feedback-fab { display: none; }
   .satranc-layout { gap: 12px; } .satranc-card { padding: 14px 16px; gap: 8px; } .satranc-card h2 { font-size: 23px; margin-bottom: 0; } .satranc-ask { font-size: 17px; }
   body:has(.satranc-layout) .feedback-fab { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .satranc-piece { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .satranc-piece, .satranc-wheel-disc { transition: none; } }
 .satranc-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 680px; }
 .satranc-games a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; } .satranc-games a:hover { background: var(--surface-2); } .satranc-games span { color: var(--accent-ink); }
 .satranc-players small { font-weight: 400; color: var(--muted); }

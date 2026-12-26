@@ -154,7 +154,7 @@ const LINKS = new Map([...ARROWS, ...SNAKES].map((l) => [l.from, l]));
 export const square = (n: number): Square => SQUARES[Math.min(Math.max(n, 1), GOAL) - 1];
 export const linkAt = (n: number): Link | undefined => LINKS.get(n);
 export const isArrow = (l: Link) => l.to > l.from;
-/** Zarla varılan kare. Fazla gelen zar oyunu uzatmaz, yol tamamlanır. */
+/** Çarkla varılan kare. Fazla gelen sayı oyunu uzatmaz, yol tamamlanır. */
 export const advance = (from: number, roll: number) => Math.min(from + roll, GOAL);
 
 /** Tahtadaki yer, yüzde değil 100×110 birimlik çizim alanında. 1 sol altta, her sıra soldan başlar; Visâl en üstte ortada. */

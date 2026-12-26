@@ -6,12 +6,12 @@ import { ArrowDown, ArrowUp, RotateCcw, Smartphone, UserRound, UsersRound, X } f
 import { MakamHeader } from '@/components/makam';
 import { useWorkspace } from '@/components/providers';
 import { GOAL, SQUARES, START, advance, isArrow, linkAt, square } from '@/lib/satranc';
-import { Board, Die, colorOf, die, wait, type Player } from './board';
+import { Board, SPIN_MS, WHEEL, Wheel, colorOf, draw, wait, type Player, type Spin } from './board';
 import { RemoteFriends, RemoteGames, RemoteRoom } from './remote';
 
 /** acik: taş kareye varmış ama kart henüz kapatılmamış (yenileyince yılandan kaçılmasın). */
 type Game = { players: Player[]; turn: number; acik?: boolean };
-/** rol: zar bekleniyor · yuruyor: taş ilerliyor · kart: kare okunuyor */
+/** rol: çark bekleniyor · yuruyor: taş ilerliyor · kart: kare okunuyor */
 type Phase = 'rol' | 'yuruyor' | 'kart';
 
 const SAVE = 'ahde-satranc';
@@ -34,9 +34,9 @@ const store = (key: string, value: string | null) => {
 // İlk kez gelen için: kuralları okutmadan, tahtanın üstünde dört adımda gösterir.
 const LESSON: { at: number; to?: number; title: string; text: string }[] = [
   { at: GOAL, title: 'Buraya varacaksın', text: 'En üstteki kare Visâl, yani kavuşma. Oyun orada biter.' },
-  { at: START, to: 12, title: 'Zar at, yürü', text: 'İki zar atarsın, toplamı kadar ilerlersin. Her karede bir hâl yazar.' },
+  { at: START, to: 12, title: 'Çarkı çevir, yürü', text: 'Gelen sayı kadar ilerlersin. Her karede bir hâl yazar.' },
   { at: 24, to: 31, title: 'Ok yukarı çıkarır', text: 'Okun başladığı kareye gelirsen ucuna çıkarsın.' },
-  { at: 47, to: 18, title: 'Yılan aşağı indirir', text: 'Yılanın başına gelirsen kuyruğuna inersin. Düşmek oyunun parçası; zarı yine atarsın.' },
+  { at: 47, to: 18, title: 'Yılan aşağı indirir', text: 'Yılanın başına gelirsen kuyruğuna inersin. Düşmek oyunun parçası; çark yine döner.' },
 ];
 
 function Lesson({ onDone }: { onDone: () => void }) {
@@ -93,7 +93,7 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
   const { confirm } = useWorkspace();
   const [game, setGame] = useState(initial);
   const [phase, setPhase] = useState<Phase>(initial.acik ? 'kart' : 'rol');
-  const [dice, setDice] = useState<[number, number] | null>(null);
+  const [spin, setSpin] = useState<Spin | null>(null);
   const [shown, setShown] = useState(initial.players.length === 1);
   const [peek, setPeek] = useState<number | null>(null);
   const alive = useRef(true);
@@ -110,7 +110,7 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
   const place = square(player.at);
   const link = linkAt(player.at);
 
-  // Yalnız durulan hâl kaydedilir; yürürken sayfa kapanırsa zar atılmamış sayılır.
+  // Yalnız durulan hâl kaydedilir; yürürken sayfa kapanırsa çark çevrilmemiş sayılır.
   useEffect(() => { if (phase !== 'yuruyor') store(SAVE, finished ? null : JSON.stringify({ ...game, acik: phase === 'kart' })); }, [game, phase, finished]);
 
   const put = useCallback((at: number) => setGame((g) => ({ ...g, players: g.players.map((p, i) => (i === g.turn ? { ...p, at } : p)) })), []);
@@ -120,11 +120,10 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
     setPeek(null);
     setPhase('yuruyor');
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!calm) for (let i = 0; i < 6; i++) { setDice([die(), die()]); await wait(80); if (!alive.current) return; }
-    const result: [number, number] = [die(), die()];
-    setDice(result);
-    const target = advance(player.at, result[0] + result[1]);
-    await wait(calm ? 200 : 450);
+    const value = draw(WHEEL);
+    setSpin((s) => ({ value, count: (s?.count ?? 0) + 1 }));
+    const target = advance(player.at, value);
+    await wait(calm ? 600 : SPIN_MS + 350);
     if (!calm) for (let at = player.at + 1; at < target; at++) { if (!alive.current) return; put(at); await wait(170); }
     if (!alive.current) return;
     put(target);
@@ -161,11 +160,8 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
           <p><strong>{looked.sade}.</strong> {looked.anlam}</p>
           {lookedLink && <p className={isArrow(lookedLink) ? 'satranc-why is-up' : 'satranc-why is-down'}>{isArrow(lookedLink) ? <ArrowUp size={16} /> : <ArrowDown size={16} />}{lookedLink.neden} ({square(lookedLink.to).ad})</p>}
           <button type="button" className="button secondary" onClick={() => setPeek(null)}>Oyuna dön</button>
-        </> : phase === 'yuruyor' ? <>
-          <div className="satranc-dice">{dice && dice.map((d, i) => <Die key={i} value={d} />)}</div>
-          <p className="muted">{group ? `${player.name} yürüyor` : 'Yürüyorsun'}</p>
         </> : phase === 'kart' ? <>
-          <small className="eyebrow">{dice && `${dice[0] + dice[1]} attı${group ? '' : 'n'} · `}{player.at === GOAL ? 'yolun sonu' : `${player.at}. kare`}</small>
+          <small className="eyebrow">{spin && `${spin.value} geldi · `}{player.at === GOAL ? 'yolun sonu' : `${player.at}. kare`}</small>
           <h2>{place.ad}</h2>
           {shown
             ? <p><strong>{place.sade}.</strong> {place.anlam}</p>
@@ -183,11 +179,14 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
           <h2>{group ? 'Hepiniz vardınız' : 'Vardın'}</h2>
           <p>{group ? 'Hangi karede en çok konuştunuz?' : 'Bir dahaki sefere bir dostunla oyna.'}</p>
           <button type="button" className="button" onClick={restart}>Yeni oyun</button>
-        </> : <>
-          <small className="eyebrow">{group ? `Sıra: ${player.name}` : `${player.at}. kare · ${place.ad}`}</small>
-          <h2>{player.at === START ? 'Yol pişmanlıkla başlar' : group ? place.ad : 'Sıra sende'}</h2>
-          <button type="button" className="button satranc-roll" onClick={() => void roll()}>Zar at</button>
-        </>}
+        </> : <div className="satranc-turn">
+          <Wheel spin={spin} onSpin={phase === 'rol' ? () => void roll() : undefined} />
+          <div>
+            <small className="eyebrow">{group ? `Sıra: ${player.name}` : `${player.at}. kare · ${place.ad}`}</small>
+            <h2>{player.at === START ? 'Yol pişmanlıkla başlar' : group ? place.ad : 'Sıra sende'}</h2>
+            <button type="button" className="button satranc-roll" disabled={phase !== 'rol'} onClick={() => void roll()}>Çarkı çevir</button>
+          </div>
+        </div>}
       </section>
       {!finished && <button type="button" className="button ghost small" onClick={() => void restart()}><RotateCcw size={14} />Baştan başla</button>}
     </div>

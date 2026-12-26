@@ -4,7 +4,6 @@ import { ARROWS, GOAL, SNAKES, SQUARES, isArrow, linkAt, pointOf, type Link } fr
 
 export type Player = { name: string; at: number };
 export const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-export const die = () => 1 + Math.floor(Math.random() * 6);
 /** Oyuncu sayısı sınırsız: her sıraya ayrı, beyaz yazı taşıyan koyu bir renk. */
 export const colorOf = (i: number) => `hsl(${Math.round(155 + i * 137.5) % 360} 45% 27%)`;
 
@@ -24,12 +23,43 @@ function snakePath({ from, to }: Link) {
   return d;
 }
 
-const PIPS: Record<number, [number, number][]> = {
-  1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [1, 3], [3, 1], [3, 3]],
-  5: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3]], 6: [[1, 1], [1, 2], [1, 3], [3, 1], [3, 2], [3, 3]],
-};
-export function Die({ value }: { value: number }) {
-  return <svg className="satranc-die" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="6" />{PIPS[value].map(([x, y]) => <circle key={`${x}${y}`} cx={x * 10} cy={y * 10} r="3.4" />)}</svg>;
+export type Spin = { value: number; count: number };
+/** Çarkın dilimleri: sayı ve payı. Dilimin genişliği, o sayının gelme ihtimaliyle aynıdır. */
+export type Slice = [value: number, weight: number];
+export const WHEEL: Slice[] = [[2, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6], [8, 5], [9, 4], [10, 3], [11, 2], [12, 1]];
+export const SPIN_MS = 2400;
+
+export function draw(slices: Slice[]) {
+  let left = Math.random() * slices.reduce((sum, [, w]) => sum + w, 0);
+  for (const [value, weight] of slices) { left -= weight; if (left < 0) return value; }
+  return slices[slices.length - 1][0];
+}
+
+const rim = (deg: number, r: number) => { const a = ((deg - 90) * Math.PI) / 180; return `${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`; };
+
+/** Çarkıfelek. Sonuç önceden bellidir; çark, ibre o dilimin ortasına gelecek kadar döner. */
+export function Wheel({ slices = WHEEL, spin, onSpin }: { slices?: Slice[]; spin: Spin | null; onSpin?: () => void }) {
+  const total = slices.reduce((sum, [, w]) => sum + w, 0);
+  const parts = slices.map(([value, weight], i) => {
+    const from = (slices.slice(0, i).reduce((sum, [, w]) => sum + w, 0) / total) * 360;
+    return { value, from, to: from + (weight / total) * 360 };
+  });
+  const hit = parts.find((p) => p.value === spin?.value);
+  const angle = spin && hit ? spin.count * 1800 - (hit.from + hit.to) / 2 : 0;
+  return <button type="button" className="satranc-wheel" aria-label="Çarkı çevir" disabled={!onSpin} onClick={onSpin}>
+    <svg viewBox="0 0 100 104" aria-hidden="true">
+      <g transform="translate(0 4)">
+        <g className="satranc-wheel-disc" style={{ transform: `rotate(${angle}deg)`, transitionDuration: `${SPIN_MS}ms` }}>
+          {parts.map((p, i) => <g key={p.value} className={`tone-${i % 3}`}>
+            <path d={`M50 50L${rim(p.from, 48)}A48 48 0 ${p.to - p.from > 180 ? 1 : 0} 1 ${rim(p.to, 48)}Z`} />
+            <text x="50" y={p.to - p.from < 15 ? 10 : 13} style={p.to - p.from < 15 ? { fontSize: 6 } : undefined} textAnchor="middle" transform={`rotate(${(p.from + p.to) / 2} 50 50)`}>{p.value}</text>
+          </g>)}
+        </g>
+        <circle className="satranc-wheel-hub" cx="50" cy="50" r="12" />
+      </g>
+      <path className="satranc-wheel-pin" d="M44 0H56L50 11Z" />
+    </svg>
+  </button>;
 }
 
 export function Board({ players, turn, focus, onPick }: { players: Player[]; turn: number; focus?: number; onPick?: (n: number) => void }) {
