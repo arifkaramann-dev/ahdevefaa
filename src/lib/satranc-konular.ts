@@ -432,10 +432,10 @@ Hizmet|Bir başkasının yükünü taşımak.|Yarın kimin işini göreceksin?`,
 /** Ariflerin Satrancı'nın çocuk oyunu: eski tahtadan seçilen hâller, çocuk diliyle. */
 export const VISAL_COCUK: Metin = {
   kareler: `
-😔|Pişman oldum|Yolculuk, yanlışını fark etmekle başlar.|Bugün neyi farklı yapardın?
+🌸|Güzellik|Allah her şeyi ne güzel yaratmış!|Etrafında güzel bir şey göster!
 🌈|Umut|Allah’ın bizi sevdiğini ve bağışladığını biliriz.|Ne olmasını umuyorsun?
 💧|Merhamet|Acıyıp yardım etmek.|En son kime ya da hangi hayvana yardım ettin?
-😞|Üzüldüm|Üzülmek de bir duygudur, geçer.|Üzülünce ne iyi gelir?
+👋|Selam|Selam, güzel bir başlangıçtır.|Yanındakine selam ver!
 🥊|Kavga|Kavgada herkes kaybeder.|Kavga etmeden nasıl anlaşırız?
 ⏱️|Zaman|Vakit çok değerlidir.|Bugün en çok ne yaptın?
 🐾|Yola çıktım|Yürüyen bir yere varır.|Olduğun yerde beş adım yürü!
@@ -457,7 +457,7 @@ export const VISAL_COCUK: Metin = {
 🫶|Affettim|Affetmek büyük bir iyiliktir.|“Affettim” demek kolay mı?
 😡|Öfkelendim|Kızmak normaldir, incitmek değil.|Kızınca derin bir nefes al!
 🤍|Vefa|Sevdiklerimizi unutmayız.|Bugün kimi arayalım?
-👀|Güzellikleri gördüm|Etrafımız nimetlerle dolu.|Etrafında güzel bir şey göster!
+🌱|Yeniden başladım|Yanlış yapınca özür diler, yeniden başlarız.|Neyi yeniden denemek istersin?
 🙏|Şükür|Allah’a teşekkür etmek.|Bugün neye şükredersin?
 🫂|Sevgi|Karşılık beklemeden sevmek.|Sevdiğin birine sarıl ya da el salla!
 👑|Kibirlendim|Kimse kimseden üstün değildir.|Yanındakinin iyi yaptığı bir şeyi söyle!

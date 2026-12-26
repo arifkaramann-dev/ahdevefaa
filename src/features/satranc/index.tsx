@@ -206,7 +206,7 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
           <Wheel slices={tahta.slices} spin={spin} onSpin={phase === 'rol' ? () => void roll() : undefined} />
           <div>
             <small className="eyebrow">{group ? `Sıra: ${player.name}` : `${player.at}. kare · ${place.ad}`}</small>
-            <h2>{tahta === KLASIK && player.at === START ? 'Yol pişmanlıkla başlar' : group ? place.ad : 'Sıra sende'}</h2>
+            <h2>{tahta === KLASIK && player.at === START ? 'Yol pişmanlıkla başlar' : tahta.id === 'urefa-cocuk' && player.at === tahta.start ? 'Yol güzellikle başlar' : group ? place.ad : 'Sıra sende'}</h2>
             <button type="button" className="button satranc-roll" disabled={phase !== 'rol'} onClick={() => void roll()}>Çarkı çevir</button>
           </div>
         </div>}
