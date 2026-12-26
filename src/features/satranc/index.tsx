@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowDown, ArrowUp, RotateCcw, Smartphone, UserRound, UsersRound, X } from 'lucide-react';
 import { MakamHeader } from '@/components/makam';
 import { useWorkspace } from '@/components/providers';
-import { GOAL, SQUARES, START, advance, isArrow, linkAt, square } from '@/lib/satranc';
-import { Board, SPIN_MS, WHEEL, Wheel, colorOf, draw, wait, type Player, type Spin } from './board';
+import { GOAL, KLASIK, START, TAHTALAR, isArrow, tahtaBul, yolBul, type Tahta } from '@/lib/satranc';
+import { PRINCIPLES, principleBySlug } from '@/lib/principles';
+import { Board, SPIN_MS, Wheel, colorOf, draw, wait, type Player, type Spin } from './board';
 import { RemoteFriends, RemoteGames, RemoteRoom } from './remote';
 
 /** acik: taş kareye varmış ama kart henüz kapatılmamış (yenileyince yılandan kaçılmasın). */
-type Game = { players: Player[]; turn: number; acik?: boolean };
+type Game = { tahta?: string; players: Player[]; turn: number; acik?: boolean };
 /** rol: çark bekleniyor · yuruyor: taş ilerliyor · kart: kare okunuyor */
 type Phase = 'rol' | 'yuruyor' | 'kart';
 
@@ -20,8 +21,9 @@ const SEEN = 'ahde-satranc-tur';
 function load(): Game | null {
   try {
     const game = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Game | null;
-    const ok = game && Array.isArray(game.players) && game.players.length > 0
-      && game.players.every((p) => typeof p.name === 'string' && Number.isInteger(p.at) && p.at >= 1 && p.at <= GOAL)
+    const goal = game ? tahtaBul(game.tahta)?.goal : undefined;
+    const ok = game && goal && Array.isArray(game.players) && game.players.length > 0
+      && game.players.every((p) => typeof p.name === 'string' && Number.isInteger(p.at) && p.at >= 1 && p.at <= goal)
       && Number.isInteger(game.turn) && game.turn >= 0 && game.turn < game.players.length;
     return ok ? game : null;
   } catch { return null; }
@@ -64,7 +66,21 @@ function Lesson({ onDone }: { onDone: () => void }) {
 }
 
 // ---------------------------------------------------------------------------
-function Setup({ onStart }: { onStart: (names: string[]) => void }) {
+function Choose({ tahta, onPick }: { tahta: Tahta; onPick: (tahta: Tahta) => void }) {
+  const pick = (cocuk: boolean, ilke?: string) => { const next = TAHTALAR.find((t) => t.cocuk === cocuk && t.ilke === ilke); if (next) onPick(next); };
+  return <div className="satranc-choose">
+    <div className="chip-row" role="group" aria-label="Kimler için">
+      <button type="button" className="chip" aria-pressed={!tahta.cocuk} onClick={() => pick(false, tahta.ilke)}>Yetişkin</button>
+      <button type="button" className="chip" aria-pressed={tahta.cocuk} onClick={() => pick(true, tahta.ilke)}>Çocuk</button>
+    </div>
+    <div className="chip-row" role="group" aria-label="Konu">
+      <button type="button" className="chip" aria-pressed={!tahta.ilke} onClick={() => pick(tahta.cocuk)}>{tahta.cocuk ? 'Kavuşma yolu' : 'Büyük oyun'}</button>
+      {PRINCIPLES.map((p) => <button key={p.slug} type="button" className="chip" aria-pressed={tahta.ilke === p.slug} onClick={() => pick(tahta.cocuk, p.slug)}>{p.name}</button>)}
+    </div>
+  </div>;
+}
+
+function Setup({ tahta, onPick, onStart }: { tahta: Tahta; onPick: (tahta: Tahta) => void; onStart: (names: string[]) => void }) {
   const [mode, setMode] = useState<'sec' | 'beraber' | 'uzaktan'>('sec');
   const [names, setNames] = useState(['', '']);
   function submit(event: FormEvent) {
@@ -72,10 +88,10 @@ function Setup({ onStart }: { onStart: (names: string[]) => void }) {
     onStart(names.map((name, i) => name.trim() || `${i + 1}. oyuncu`));
   }
   if (mode === 'uzaktan') return <RemoteFriends onCancel={() => setMode('sec')} />;
-  if (mode === 'sec') return <div className="stack"><RemoteGames /><div className="satranc-setup">
+  if (mode === 'sec') return <div className="stack"><RemoteGames /><Choose tahta={tahta} onPick={onPick} /><div className="satranc-setup">
     <button type="button" className="card satranc-mode" onClick={() => onStart(['Sen'])}><UserRound size={24} strokeWidth={1.5} /><strong>Tek başına</strong><span>Kendi hızında, düşünerek.</span></button>
     <button type="button" className="card satranc-mode" onClick={() => setMode('beraber')}><UsersRound size={24} strokeWidth={1.5} /><strong>Beraber</strong><span>Kaç kişi olursanız olun, aynı ekranda sırayla.</span></button>
-    <button type="button" className="card satranc-mode" onClick={() => setMode('uzaktan')}><Smartphone size={24} strokeWidth={1.5} /><strong>Uzaktan</strong><span>Bir arkadaşınla, herkes kendi telefonunda.</span></button>
+    {tahta === KLASIK && <button type="button" className="card satranc-mode" onClick={() => setMode('uzaktan')}><Smartphone size={24} strokeWidth={1.5} /><strong>Uzaktan</strong><span>Bir arkadaşınla, herkes kendi telefonunda.</span></button>}
   </div></div>;
   return <form className="card stack satranc-names" onSubmit={submit}>
     <h2>Kimler oynuyor? <small className="muted">{names.length} kişi</small></h2>
@@ -91,10 +107,15 @@ function Setup({ onStart }: { onStart: (names: string[]) => void }) {
 // ---------------------------------------------------------------------------
 function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
   const { confirm } = useWorkspace();
+  const tahta = tahtaBul(initial.tahta) ?? KLASIK;
+  const { goal } = tahta;
+  const square = (n: number) => tahta.squares[n - 1];
+  const linkAt = (n: number) => yolBul(tahta, n);
+  const sade = (s: { sade?: string }) => s.sade && <strong>{s.sade}. </strong>;
   const [game, setGame] = useState(initial);
   const [phase, setPhase] = useState<Phase>(initial.acik ? 'kart' : 'rol');
   const [spin, setSpin] = useState<Spin | null>(null);
-  const [shown, setShown] = useState(initial.players.length === 1);
+  const [shown, setShown] = useState(initial.players.length === 1 || tahta !== KLASIK);
   const [peek, setPeek] = useState<number | null>(null);
   const alive = useRef(true);
   const list = useRef<HTMLUListElement>(null);
@@ -106,7 +127,7 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
 
   const group = game.players.length > 1;
   const player = game.players[game.turn];
-  const finished = game.players.every((p) => p.at === GOAL);
+  const finished = game.players.every((p) => p.at === goal);
   const place = square(player.at);
   const link = linkAt(player.at);
 
@@ -120,14 +141,14 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
     setPeek(null);
     setPhase('yuruyor');
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const value = draw(WHEEL);
+    const value = draw(tahta.slices);
     setSpin((s) => ({ value, count: (s?.count ?? 0) + 1 }));
-    const target = advance(player.at, value);
+    const target = Math.min(player.at + value, goal);
     await wait(calm ? 600 : SPIN_MS + 350);
     if (!calm) for (let at = player.at + 1; at < target; at++) { if (!alive.current) return; put(at); await wait(170); }
     if (!alive.current) return;
     put(target);
-    setShown(!group);
+    setShown(!group || tahta !== KLASIK);
     setPhase('kart');
   }
 
@@ -137,7 +158,7 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
     setGame((g) => {
       for (let i = 1; i <= g.players.length; i++) {
         const turn = (g.turn + i) % g.players.length;
-        if (g.players[turn].at < GOAL) return { ...g, turn };
+        if (g.players[turn].at < goal) return { ...g, turn };
       }
       return g;
     });
@@ -147,24 +168,25 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
     if (finished || await confirm({ title: 'Baştan başla', message: 'Bu oyun kapanır.', confirmLabel: 'Baştan başla' })) { store(SAVE, null); onReset(); }
   }
 
+  const quote = !tahta.cocuk && tahta.ilke ? principleBySlug(tahta.ilke)?.quote : undefined;
   const looked = peek ? square(peek) : null;
   const lookedLink = peek ? linkAt(peek) : undefined;
   return <div className="satranc-layout">
-    <Board players={game.players} turn={game.turn} focus={peek ?? (phase === 'kart' ? player.at : undefined)} onPick={phase === 'yuruyor' ? undefined : (n) => setPeek(peek === n ? null : n)} />
+    <Board tahta={tahta} players={game.players} turn={game.turn} focus={peek ?? (phase === 'kart' ? player.at : undefined)} onPick={phase === 'yuruyor' ? undefined : (n) => setPeek(peek === n ? null : n)} />
     <div className="stack">
-      {group && <ul className="satranc-players" ref={list}>{game.players.map((p, i) => <li key={i} className={i === game.turn && !finished ? 'is-turn' : ''}><i className="satranc-dot" style={{ background: colorOf(i) }} aria-hidden="true" />{p.name}{p.at === GOAL && <small>vardı</small>}</li>)}</ul>}
+      {group && <ul className="satranc-players" ref={list}>{game.players.map((p, i) => <li key={i} className={i === game.turn && !finished ? 'is-turn' : ''}><i className="satranc-dot" style={{ background: colorOf(i) }} aria-hidden="true" />{p.name}{p.at === goal && <small>vardı</small>}</li>)}</ul>}
       <section className="card satranc-card" aria-live="polite">
         {looked ? <>
           <small className="eyebrow">{looked.n}. kare</small>
-          <h2>{looked.ad}</h2>
-          <p><strong>{looked.sade}.</strong> {looked.anlam}</p>
+          <h2>{looked.resim} {looked.ad}</h2>
+          <p>{sade(looked)}{looked.anlam}</p>
           {lookedLink && <p className={isArrow(lookedLink) ? 'satranc-why is-up' : 'satranc-why is-down'}>{isArrow(lookedLink) ? <ArrowUp size={16} /> : <ArrowDown size={16} />}{lookedLink.neden} ({square(lookedLink.to).ad})</p>}
           <button type="button" className="button secondary" onClick={() => setPeek(null)}>Oyuna dön</button>
         </> : phase === 'kart' ? <>
-          <small className="eyebrow">{spin && `${spin.value} geldi · `}{player.at === GOAL ? 'yolun sonu' : `${player.at}. kare`}</small>
-          <h2>{place.ad}</h2>
+          <small className="eyebrow">{spin && `${spin.value} geldi · `}{player.at === goal ? 'yolun sonu' : `${player.at}. kare`}</small>
+          <h2>{place.resim} {place.ad}</h2>
           {shown
-            ? <p><strong>{place.sade}.</strong> {place.anlam}</p>
+            ? <p>{sade(place)}{place.anlam}</p>
             : <><p>{player.name}, sence ne demek?</p><button type="button" className="button secondary" onClick={() => setShown(true)}>Anlamını aç</button></>}
           {shown && link && <>
             <p className={isArrow(link) ? 'satranc-why is-up' : 'satranc-why is-down'}>{isArrow(link) ? <ArrowUp size={16} /> : <ArrowDown size={16} />}{link.neden}</p>
@@ -178,12 +200,13 @@ function Play({ initial, onReset }: { initial: Game; onReset: () => void }) {
           <small className="eyebrow">Yolun sonu</small>
           <h2>{group ? 'Hepiniz vardınız' : 'Vardın'}</h2>
           <p>{group ? 'Hangi karede en çok konuştunuz?' : 'Bir dahaki sefere bir dostunla oyna.'}</p>
+          {quote && <blockquote className="satranc-ask">{quote.text}<br /><small className="muted">{quote.source}</small></blockquote>}
           <button type="button" className="button" onClick={restart}>Yeni oyun</button>
         </> : <div className="satranc-turn">
-          <Wheel spin={spin} onSpin={phase === 'rol' ? () => void roll() : undefined} />
+          <Wheel slices={tahta.slices} spin={spin} onSpin={phase === 'rol' ? () => void roll() : undefined} />
           <div>
             <small className="eyebrow">{group ? `Sıra: ${player.name}` : `${player.at}. kare · ${place.ad}`}</small>
-            <h2>{player.at === START ? 'Yol pişmanlıkla başlar' : group ? place.ad : 'Sıra sende'}</h2>
+            <h2>{tahta === KLASIK && player.at === START ? 'Yol pişmanlıkla başlar' : group ? place.ad : 'Sıra sende'}</h2>
             <button type="button" className="button satranc-roll" disabled={phase !== 'rol'} onClick={() => void roll()}>Çarkı çevir</button>
           </div>
         </div>}
@@ -203,33 +226,36 @@ function Satranc() {
   const room = useSearchParams().get('oyun');
   const [view, setView] = useState<'bekle' | 'ders' | 'kur' | 'oyna'>('bekle');
   const [game, setGame] = useState<Game | null>(null);
+  const [tahta, setTahta] = useState<Tahta>(KLASIK);
   useEffect(() => {
     const timer = setTimeout(() => {
       const saved = load();
       let seen = false;
       try { seen = localStorage.getItem(SEEN) === '1'; } catch { /* gizli pencere */ }
       setGame(saved);
+      setTahta(tahtaBul(saved?.tahta) ?? KLASIK);
       setView(saved ? 'oyna' : seen ? 'kur' : 'ders');
     }, 0);
     return () => clearTimeout(timer);
   }, []);
 
   function start(names: string[]) {
-    setGame({ players: names.map((name) => ({ name, at: START })), turn: 0 });
+    setGame({ tahta: tahta.id, players: names.map((name) => ({ name, at: tahta.start })), turn: 0 });
     setView('oyna');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  const listed = room ? KLASIK : tahta;
   return <article className="satranc">
     <MakamHeader room="/satranc" />
     {view === 'ders' && <Lesson onDone={() => { store(SEEN, '1'); setView(game ? 'oyna' : 'kur'); }} />}
     {room && (view === 'kur' || view === 'oyna') && <RemoteRoom key={room} id={room} onExit={() => router.replace('/satranc')} />}
-    {!room && view === 'kur' && <Setup onStart={start} />}
+    {!room && view === 'kur' && <Setup tahta={tahta} onPick={setTahta} onStart={start} />}
     {!room && view === 'oyna' && game && <Play initial={game} onReset={() => { setGame(null); setView('kur'); }} />}
     {(view === 'kur' || view === 'oyna') && <footer className="satranc-foot">
       <button type="button" className="text-link" onClick={() => { setGame(load()); setView('ders'); }}>Nasıl oynanır?</button>
-      <details><summary>Bütün kareler</summary><dl>{SQUARES.map((s) => <div key={s.n}><dt>{s.n}. {s.ad}</dt><dd>{s.sade}. {s.anlam}</dd></div>)}</dl></details>
-      <details><summary>Oyunun kaynağı</summary><p>Osmanlı’da “Şatranc-ı Urefâ” adıyla oynanmıştır. İbnü’l-Arabî’ye atfedilir, bu kesin değildir. Karelerin sırası, oklar ve yılanlar eski bir Osmanlı levhasından alındı (EKEV Akademi Dergisi, 65, 2016). Kısa açıklamalar ve sorular bize ait.</p></details>
+      <details><summary>Bütün kareler</summary><dl>{listed.squares.map((s) => <div key={s.n}><dt>{s.n}. {s.resim} {s.ad}</dt><dd>{s.sade && `${s.sade}. `}{s.anlam}</dd></div>)}</dl></details>
+      <details><summary>Oyunun kaynağı</summary>{listed !== KLASIK && <p>Bu tahtayı eski oyundan ilhamla biz hazırladık; bütün sözleri bize ait.</p>}<p>Osmanlı’da “Şatranc-ı Urefâ” adıyla oynanmıştır. İbnü’l-Arabî’ye atfedilir, bu kesin değildir. Büyük oyunda karelerin sırası, oklar ve yılanlar eski bir Osmanlı levhasından alındı (EKEV Akademi Dergisi, 65, 2016). Kısa açıklamalar ve sorular bize ait.</p></details>
     </footer>}
   </article>;
 }

@@ -1408,3 +1408,10 @@ body:has(.composer.is-open) .feedback-fab { display: none; }
 .satranc-players small { font-weight: 400; color: var(--muted); }
 .satranc > .stack { grid-template-columns: minmax(0, 1fr); } .satranc-games a { flex-wrap: wrap; }
 @media (max-width: 480px) { .satranc-setup { grid-template-columns: 1fr; } }
+.satranc-cell b { display: none; }
+.satranc-board.is-large .satranc-cell { padding: 4px 2px 4px 3px; } .is-large .satranc-cell span { display: block; font-size: 11px; hyphens: auto; } .is-large .satranc-cell.is-goal { left: 22%; width: 56%; } .satranc-board.is-large .satranc-cell.is-goal span { font-size: 24px; white-space: nowrap; }
+.is-child .satranc-cell { align-content: stretch; grid-template-rows: auto 1fr auto; } .is-child .satranc-cell b { display: block; align-self: center; justify-self: center; font: 400 clamp(24px, 7vw, 38px)/1 var(--sans); } .is-child .satranc-cell:not(.is-goal) span { display: none; }
+.is-child .satranc-cell.is-goal { grid-template-rows: none; grid-auto-flow: column; align-items: center; gap: 8px; }
+.is-large .satranc-piece { width: 30px; height: 30px; } .is-large .satranc-piece.is-crowded { width: 20px; height: 20px; }
+.satranc-choose .chip-row { margin: 0 0 12px; } .satranc-choose .chip { min-height: 44px; }
+@media (min-width: 700px) { .is-large .satranc-cell span, .is-child .satranc-cell:not(.is-goal) span { display: block; font-size: 13px; } }

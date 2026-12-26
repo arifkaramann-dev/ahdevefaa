@@ -902,7 +902,7 @@ describe('ariflerin satrancı, uzaktan', () => {
       await db.exec(`reset role; update public.satranc_games set turn = '${A}', card_open = true, card_shown = true, guest_seen = now() - interval '5 minutes'`);
       view = await call(A, `public.satranc_play($1, 'next', $2)`, [game.id, view.moves]);
     }
-    expect((await bell(B)).map((n) => n.title)).toEqual(['Zar sende']);
+    expect((await bell(B)).map((n) => n.title)).toEqual(['Sıra sende']);
     await q(A, `select public.remove_friend($1)`, [B]);
     view = await call(B, 'public.satranc_state($1)', [game.id]);
     await denied(B, `select public.satranc_play($1, 'roll', $2)`, [game.id, view.moves]);

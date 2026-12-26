@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ARROWS, GOAL, SNAKES, SQUARES, START, advance, linkAt, pointOf, square } from '@/lib/satranc';
+import { ARROWS, GOAL, SNAKES, SQUARES, START, TAHTALAR, advance, linkAt, pointOf, square, yerBul, yolBul } from '@/lib/satranc';
 
 describe('ariflerin satrancı', () => {
   it('has 101 fully explained squares in the order of the source board', () => {
     expect(SQUARES).toHaveLength(101);
-    for (const s of SQUARES) for (const text of [s.ad, s.sade, s.anlam, s.soru]) expect(text.trim()).not.toBe('');
+    for (const s of SQUARES) for (const text of [s.ad, s.sade, s.anlam, s.soru]) expect(text?.trim()).toBeTruthy();
     const at = { 1: 'Zillet', 5: 'Nedâmet', 10: 'Rızâ', 18: 'Hacâlet', 47: 'Celâl', 54: 'Ahlâk-ı hamîde', 77: 'Vefâ', 81: 'Cemâl', 87: 'Muhabbet', 91: 'Gurûr', 100: 'Kazâ', 101: 'Visâl' };
     for (const [n, ad] of Object.entries(at)) expect(square(Number(n)).ad).toBe(ad);
   });
@@ -32,6 +32,38 @@ describe('ariflerin satrancı', () => {
       return count;
     }).sort((a, b) => a - b);
     expect(turns[1000]).toBeLessThan(25);
+  });
+  it('has a grown-up and a children’s board for every principle, all complete and playable', () => {
+    expect(TAHTALAR).toHaveLength(18);
+    expect(new Set(TAHTALAR.map((t) => t.id)).size).toBe(18);
+    let seed = 11;
+    const rand = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+    for (const t of TAHTALAR) {
+      expect(t.squares).toHaveLength(t.cols * t.rows + 1);
+      expect(t.goal).toBe(t.squares.length);
+      for (const s of t.squares) {
+        for (const text of [s.ad, s.anlam, s.soru]) expect(text?.trim(), `${t.id} ${s.n}`).toBeTruthy();
+        expect(Boolean(s.resim), `${t.id} ${s.n}`).toBe(t.cocuk);
+      }
+      for (const l of [...t.arrows, ...t.snakes]) { expect(l.neden, t.id).toBeTruthy(); expect(yolBul(t, l.to)).toBeUndefined(); }
+      for (const l of t.arrows) expect(l.to).toBeGreaterThan(l.from);
+      for (const l of t.snakes) expect(l.to).toBeLessThan(l.from);
+      const total = t.slices.reduce((sum, [, w]) => sum + w, 0);
+      const turns = Array.from({ length: 300 }, () => {
+        let at = t.start; let count = 0;
+        while (at < t.goal && count < 2000) {
+          let left = rand() * total; const value = t.slices.find(([, w]) => (left -= w) < 0)![0];
+          at = Math.min(at + value, t.goal); at = yolBul(t, at)?.to ?? at; count++;
+        }
+        expect(at).toBe(t.goal);
+        return count;
+      }).sort((a, b) => a - b);
+      expect(turns[150], t.id).toBeLessThan(25);
+      expect(turns[150], t.id).toBeGreaterThan(4);
+    }
+  });
+  it('draws every board like the original', () => {
+    for (let n = 1; n <= 101; n++) expect(yerBul(TAHTALAR[0], n)).toEqual(pointOf(n));
   });
   it('places every square on the drawing', () => {
     expect(pointOf(1)).toEqual({ x: 5, y: 105 });

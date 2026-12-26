@@ -6,7 +6,10 @@
 // Bir Çalışma", EKEV Akademi Dergisi 65 (2016), Şekil 1.
 // The plain-Turkish names, meanings and questions are ours, not the board's.
 
-export type Square = { n: number; ad: string; sade: string; anlam: string; soru: string };
+import { PRINCIPLES } from './principles';
+import { COCUK_YOLLARI, ILKE_METINLERI, KONU_YOLLARI, VISAL_COCUK, type Metin } from './satranc-konular';
+
+export type Square = { n: number; ad: string; sade?: string; anlam: string; soru: string; resim?: string };
 export type Link = { from: number; to: number; neden: string };
 
 const ROWS: [ad: string, sade: string, anlam: string, soru: string][] = [
@@ -161,4 +164,53 @@ export const advance = (from: number, roll: number) => Math.min(from + roll, GOA
 export function pointOf(n: number): { x: number; y: number } {
   if (n >= GOAL) return { x: 50, y: 5 };
   return { x: ((n - 1) % 10) * 10 + 5, y: 105 - Math.floor((n - 1) / 10) * 10 };
+}
+
+// ---------------------------------------------------------------------------
+// Tahtalar: büyük oyun, çocuk oyunu ve sekiz ilkenin ikişer tahtası.
+
+export type Slice = [value: number, weight: number];
+export type Tahta = {
+  id: string; ad: string; cocuk: boolean; ilke?: string;
+  squares: Square[]; arrows: Link[]; snakes: Link[];
+  start: number; goal: number; cols: number; rows: number;
+  /** Çarkın dilimleri: sayı ve payı. Dilimin genişliği, o sayının gelme ihtimaliyle aynıdır. */
+  slices: Slice[];
+};
+
+export const KLASIK: Tahta = {
+  id: 'urefa', ad: 'Ariflerin satrancı', cocuk: false, squares: SQUARES, arrows: ARROWS, snakes: SNAKES,
+  start: START, goal: GOAL, cols: 10, rows: 10,
+  slices: [[2, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6], [8, 5], [9, 4], [10, 3], [11, 2], [12, 1]],
+};
+
+function kur(id: string, ad: string, cocuk: boolean, metin: Metin, yollar: [number, number][], cols: number, ilke?: string): Tahta {
+  const squares = metin.kareler.trim().split('\n').map((row, i): Square => {
+    const parts = row.split('|');
+    const [resim, name, anlam, soru] = cocuk ? parts : [undefined, ...parts];
+    return { n: i + 1, ad: name!, anlam: anlam!, soru: soru!, resim };
+  });
+  const links = yollar.map(([from, to], i): Link => ({ from, to, neden: metin.neden[i] }));
+  return {
+    id, ad, cocuk, ilke, squares, arrows: links.filter(isArrow), snakes: links.filter((l) => !isArrow(l)),
+    start: 1, goal: squares.length, cols, rows: (squares.length - 1) / cols,
+    slices: [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]],
+  };
+}
+
+export const TAHTALAR: Tahta[] = [
+  KLASIK,
+  kur('urefa-cocuk', 'Kavuşma yolu', true, VISAL_COCUK, COCUK_YOLLARI, 6),
+  ...PRINCIPLES.flatMap((p) => [
+    kur(p.slug, p.name, false, ILKE_METINLERI[p.slug].yetiskin, KONU_YOLLARI, 5, p.slug),
+    kur(`${p.slug}-cocuk`, p.name, true, ILKE_METINLERI[p.slug].cocuk, KONU_YOLLARI, 5, p.slug),
+  ]),
+];
+export const tahtaBul = (id?: string): Tahta | undefined => TAHTALAR.find((t) => t.id === (id ?? 'urefa'));
+export const yolBul = (t: Tahta, n: number): Link | undefined => [...t.arrows, ...t.snakes].find((l) => l.from === n);
+/** Tahtadaki yer: genişlik 100 birim, varış karesi en üstte ortada kendi sırasında. */
+export function yerBul(t: Tahta, n: number): { x: number; y: number } {
+  const size = 100 / t.cols;
+  if (n >= t.goal) return { x: 50, y: size / 2 };
+  return { x: ((n - 1) % t.cols) * size + size / 2, y: (t.rows - Math.floor((n - 1) / t.cols) + 0.5) * size };
 }
