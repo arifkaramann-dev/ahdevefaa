@@ -98,6 +98,7 @@ Sitenin bilgi mimarisi sekiz ilke üzerine kuruludur (`src/lib/principles.ts`): 
 Öne çıkarma algoritması, takipçi sayısı ve izlenme sayacı yoktur. Kısa videolar sessiz başlar. Fotoğraf ve videolar yalnızca aynı tarafa (hanım/bey) açılır.
 
 **Ariflerin satrancı** (`/satranc`): temadan bağımsız tek sahne. Yetişkinlere kandilli oda, çocuklara mahalle ve bahçe; ortada tezhipli açık kitap.
+Sahne bütün pencereyi kaplar: başlık, menü ve zil sahnenin içindedir ve onunla kayar; sitenin alt bilgisi ile telefondaki alt çubuk bu sayfada görünmez, yan menü ahşap rengine geçer.
 Renkler ve ölçüler yalnızca `src/features/satranc/satranc.css` içindedir; bu görünüm sitenin başka yerine taşınmaz. Sahne çizimlerinde insan sureti yoktur.
 
 ## 10. Değişmez kurallar

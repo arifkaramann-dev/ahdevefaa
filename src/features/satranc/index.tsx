@@ -249,7 +249,8 @@ function Play({ initial, onReset, onYol }: { initial: Game; onReset: () => void;
 
 // ---------------------------------------------------------------------------
 export function SatrancPage() {
-  return <Suspense><Satranc /></Suspense>;
+  // Kap sunucudan gelir: oyun yüklenmeden önce de çerçeve sahnenin rengindedir.
+  return <div className="satranc-mekan"><Suspense><Satranc /></Suspense></div>;
 }
 
 function Satranc() {
@@ -270,6 +271,13 @@ function Satranc() {
     }, 0);
     return () => clearTimeout(timer);
   }, []);
+  // Telefonda tarayıcının çubuğu da sahnenin rengini alır.
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const renk = meta?.getAttribute('content');
+    meta?.setAttribute('content', '#1c0d05');
+    return () => { if (renk) meta?.setAttribute('content', renk); };
+  }, []);
 
   function start(players: Omit<Player, 'at'>[]) {
     setGame({ tahta: tahta.id, players: players.map((p) => ({ ...p, at: tahta.start })), turn: 0 });
@@ -288,7 +296,7 @@ function Satranc() {
     {(view === 'kur' || view === 'oyna') && <footer className="satranc-foot">
       <button type="button" className="text-link" onClick={() => { setGame(load()); setView('ders'); window.scrollTo({ top: 0, behavior: 'instant' }); }}>Nasıl oynanır?</button>
       <details><summary>Bütün kareler</summary><dl>{listed.squares.map((s) => <div key={s.n}><dt>{s.n}. {s.resim} {s.ad}</dt><dd>{s.sade && `${s.sade}. `}{s.anlam}</dd></div>)}</dl></details>
-      <details><summary>Oyunun kaynağı</summary>{listed !== KLASIK && <p>Bu tahtayı eski oyundan ilhamla biz hazırladık; bütün sözleri bize ait.</p>}<p>Osmanlı’da “Şatranc-ı Urefâ” adıyla oynanmıştır. İbnü’l-Arabî’ye atfedilir, bu kesin değildir. Büyük oyunda karelerin sırası, oklar ve yılanlar eski bir Osmanlı levhasından alındı (EKEV Akademi Dergisi, 65, 2016). Kısa açıklamalar ve sorular bize ait.</p></details>
+      <details><summary>Kaynağı</summary>{listed !== KLASIK && <p>Bu tahtayı eski oyundan ilhamla biz hazırladık; bütün sözleri bize ait.</p>}<p>Osmanlı’da “Şatranc-ı Urefâ” adıyla oynanmıştır. İbnü’l-Arabî’ye atfedilir, bu kesin değildir. Büyük oyunda karelerin sırası, oklar ve yılanlar eski bir Osmanlı levhasından alındı (EKEV Akademi Dergisi, 65, 2016). Kısa açıklamalar ve sorular bize ait.</p></details>
     </footer>}
   </article>;
 }
