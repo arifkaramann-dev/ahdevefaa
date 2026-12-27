@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ARROWS, GOAL, SNAKES, SQUARES, START, TAHTALAR, advance, linkAt, pointOf, square, yerBul, yolBul } from '@/lib/satranc';
+import { altinYol, cizgiler } from '@/features/satranc/cizim';
+import { ARROWS, GOAL, KLASIK, SNAKES, SQUARES, START, TAHTALAR, advance, linkAt, pointOf, square, yerBul, yolBul } from '@/lib/satranc';
 
 describe('ariflerin satrancı', () => {
   it('has 101 fully explained squares in the order of the source board', () => {
@@ -64,6 +65,38 @@ describe('ariflerin satrancı', () => {
   });
   it('draws every board like the original', () => {
     for (let n = 1; n <= 101; n++) expect(yerBul(TAHTALAR[0], n)).toEqual(pointOf(n));
+  });
+  it('walks the small boards back and forth, always to a neighbouring square', () => {
+    for (const t of TAHTALAR) {
+      if (t === KLASIK) continue;
+      const h = 100 / t.cols;
+      for (let n = 2; n < t.goal; n++) {
+        const a = yerBul(t, n - 1); const b = yerBul(t, n);
+        expect(Math.hypot(b.x - a.x, b.y - a.y), `${t.id} ${n}`).toBeCloseTo(h, 5);
+      }
+    }
+  });
+  it('draws each arrow and snake inside the board, between the squares it joins', () => {
+    for (const t of TAHTALAR) {
+      const h = 100 / t.cols; const height = (t.rows + 1) * h; const list = cizgiler(t);
+      expect(list).toHaveLength(t.arrows.length + t.snakes.length);
+      expect(altinYol(t).d).not.toMatch(/NaN|undefined|Infinity/);
+      for (const c of list) {
+        const name = `${t.id} ${c.link.from}`;
+        for (const d of [c.govde, c.sirt, c.bas]) expect(d, name).not.toMatch(/NaN|undefined|Infinity/);
+        const line = c.govde.match(/-?[\d.]+/g)!.map(Number);
+        const points = Array.from({ length: line.length / 2 }, (_, i) => ({ x: line[2 * i], y: line[2 * i + 1] }));
+        for (const p of points) { expect(p.x, name).toBeGreaterThan(0); expect(p.x, name).toBeLessThan(100); expect(p.y, name).toBeGreaterThan(0); expect(p.y, name).toBeLessThan(height); }
+        const from = yerBul(t, c.link.from); const to = yerBul(t, c.link.to);
+        // Yılanın gövdesi çift kenarlıdır: kuyruk ucu ortadadır.
+        const first = points[0]; const last = points[c.ok ? points.length - 1 : points.length / 2 - 1];
+        expect(Math.hypot(first.x - from.x, first.y - from.y), `${name} başı`).toBeLessThan(h * 0.75);
+        if (c.link.to !== t.goal) expect(Math.hypot(last.x - to.x, last.y - to.y), `${name} ucu`).toBeLessThan(h * 0.75);
+      }
+    }
+  });
+  it('gives the big wheel the odds of two dice', () => {
+    expect([...KLASIK.slices].sort((a, b) => a[0] - b[0])).toEqual(Array.from({ length: 11 }, (_, i) => [i + 2, 6 - Math.abs(i - 5)]));
   });
   it('places every square on the drawing', () => {
     expect(pointOf(1)).toEqual({ x: 5, y: 105 });

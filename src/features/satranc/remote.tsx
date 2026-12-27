@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { apiRequest, useWorkspace } from '@/components/providers';
 import { GOAL, advance, isArrow, linkAt, square } from '@/lib/satranc';
-import { Board, SPIN_MS, Wheel, colorOf, wait, type Spin } from './board';
+import { Board, wait } from './board';
+import { Dinle, Kitap, Neden, useGorunur } from './kitap';
+import { Bulusma, Muhur } from './muhur';
+import { SPIN_MS, Wheel, type Spin } from './wheel';
 
 /** Oyunun, bakan kişinin gözünden hâli (private.satranc_view). */
 type View = {
@@ -36,7 +39,7 @@ function useLobby() {
 export function RemoteGames() {
   const { lobby } = useLobby();
   if (!lobby?.games.length) return null;
-  return <ul className="satranc-games">{lobby.games.map((g) => <li key={g.id}><Link href={`/satranc?oyun=${g.id}`} className="card">
+  return <ul className="satranc-games">{lobby.games.map((g) => <li key={g.id}><Link href={`/satranc?oyun=${g.id}`}>
     <strong>{g.other_name}</strong>
     <span>{g.status === 'invited' ? (g.invited_by_me ? 'Cevap bekleniyor' : 'Seni oyuna çağırıyor') : g.my_turn ? 'Sıra sende' : 'Sıra onda'}</span>
   </Link></li>)}</ul>;
@@ -54,7 +57,7 @@ export function RemoteFriends({ onCancel }: { onCancel: () => void }) {
       router.push(`/satranc?oyun=${game.id}`);
     } catch (e) { notify(message(e, 'Davet gönderilemedi.')); setBusy(false); }
   }
-  return <section className="card stack satranc-names">
+  return <section className="satranc-kur satranc-names">
     <h2>Kiminle oynayacaksın?</h2>
     {!ready ? <Link href="/login" className="button">Giriş yap</Link>
       : error ? <p role="alert">{error} <button type="button" className="button ghost small" onClick={load}>Yeniden dene</button></p>
@@ -73,6 +76,7 @@ export function RemoteRoom({ id, onExit }: { id: string; onExit: () => void }) {
   const [gone, setGone] = useState(false);
   const [at, setAt] = useState<[number, number]>([5, 5]);
   const [walking, setWalking] = useState<0 | 1 | null>(null);
+  const [adimda, setAdimda] = useState(false);
   const [spin, setSpin] = useState<Spin | null>(null);
   const [sending, setSending] = useState(false);
   const [peek, setPeek] = useState<number | null>(null);
@@ -100,10 +104,12 @@ export function RemoteRoom({ id, onExit }: { id: string; onExit: () => void }) {
       await wait(60); // çark ekrana gelsin ki dönüşü görünsün
       setSpin({ value: next.dice[0] + next.dice[1], count: next.rolls });
       await wait(calm ? 600 : SPIN_MS + 350);
+      setAdimda(true);
       if (!calm) for (let n = from + 1; n < target && alive.current; n++) { place(n); await wait(170); }
       if (!alive.current) return;
       place(target);
       await wait(200);
+      setAdimda(false);
       setWalking(null);
       busy.current = false;
     }
@@ -143,12 +149,15 @@ export function RemoteRoom({ id, onExit }: { id: string; onExit: () => void }) {
     if (await confirm({ title: 'Oyunu kapat', message: 'Oyun ikiniz için de kapanır.', confirmLabel: 'Kapat' })) void send({ action: 'leave' });
   }
 
-  if (!loading && !ready) return <section className="card satranc-card satranc-names"><h2>Seni bekleyen bir oyun var</h2><Link href="/login" className="button">Giriş yap</Link></section>;
-  if (gone) return <section className="card satranc-card satranc-names"><h2>Bu oyun kapanmış</h2><button type="button" className="button" onClick={onExit}>Oyunlara dön</button></section>;
-  if (!view) return <p className="muted">Oyun geliyor…</p>;
+  const el = useGorunur(!view ? '' : peek ? `bak-${peek}` : view.open && walking === null ? `kart-${view.moves}` : `sira-${view.my_turn}`);
+
+  const bekle = (icerik: ReactNode) => <Kitap sakin sol={<Board players={[]} turn={0} />}><section className="satranc-kur satranc-names">{icerik}</section></Kitap>;
+  if (!loading && !ready) return bekle(<><h2>Seni bekleyen bir oyun var</h2><Link href="/login" className="button">Giriş yap</Link></>);
+  if (gone) return bekle(<><h2>Bu oyun kapanmış</h2><button type="button" className="button" onClick={onExit}>Oyunlara dön</button></>);
+  if (!view) return bekle(<p className="muted">Oyun geliyor…</p>);
 
   const other = first(view.other_name);
-  if (view.status === 'invited') return <section className="card satranc-card satranc-names">
+  if (view.status === 'invited') return bekle(<>
     {view.invited_by_me ? <>
       <h2>{other} bekleniyor</h2><p>Davet gönderildi. Kabul edince oyun burada başlar, çarkı ilk sen çevirirsin.</p>
       <div className="row"><button type="button" className="button secondary" onClick={onExit}>Oyunlara dön</button><button type="button" className="button ghost" disabled={sending} onClick={() => void send({ action: 'leave' })}>Daveti geri çek</button></div>
@@ -156,7 +165,7 @@ export function RemoteRoom({ id, onExit }: { id: string; onExit: () => void }) {
       <h2>{view.other_name} seni oyuna çağırıyor</h2>
       <div className="row"><button type="button" className="button" disabled={sending} onClick={() => void send({ action: 'respond', accept: true })}>Oyna</button><button type="button" className="button ghost" disabled={sending} onClick={() => void send({ action: 'respond', accept: false })}>Şimdi değil</button></div>
     </>}
-  </section>;
+  </>);
 
   const turn = walking ?? (view.my_turn ? 0 : 1);
   const spot = turn === 0 ? view.mine : view.theirs;
@@ -164,12 +173,15 @@ export function RemoteRoom({ id, onExit }: { id: string; onExit: () => void }) {
   const link = linkAt(spot);
   const looked = peek ? square(peek) : null;
   const finished = view.status === 'finished';
-  const why = link && <p className={isArrow(link) ? 'satranc-why is-up' : 'satranc-why is-down'}>{isArrow(link) ? <ArrowUp size={16} /> : <ArrowDown size={16} />}{link.neden}</p>;
-  return <div className="satranc-layout">
-    <Board players={[{ name: 'Sen', at: at[0] }, { name: other, at: at[1] }]} turn={turn} focus={peek ?? (walking === null && view.open ? spot : undefined)} onPick={walking !== null ? undefined : (n) => setPeek(peek === n ? null : n)} />
-    <div className="stack">
-      <ul className="satranc-players">{['Sen', view.other_name].map((name, i) => <li key={i} className={i === turn && !finished ? 'is-turn' : ''}><i className="satranc-dot" style={{ background: colorOf(i) }} aria-hidden="true" />{name}<small>{at[i] === GOAL ? 'vardı' : i === 1 && view.other_here ? 'burada' : ''}</small></li>)}</ul>
-      <section className="card satranc-card" aria-live="polite">
+  // Mühür kişiye bağlıdır: ikisi de aynı kişiyi aynı mühürle görür.
+  const oyuncular = [{ name: 'Sen', at: at[0], muhur: view.invited_by_me ? 0 : 1 }, { name: other, at: at[1], muhur: view.invited_by_me ? 1 : 0 }];
+  const kart = looked !== null || (walking === null && (finished || view.open));
+  return <Kitap sol={<Board players={oyuncular} turn={turn} hizli={adimda} focus={peek ?? (walking === null && view.open ? spot : undefined)} onPick={walking !== null ? undefined : (n) => setPeek(peek === n ? null : n)} />}>
+    <ul className="satranc-players">{oyuncular.map((p, i) => <li key={i} className={i === turn && !finished ? 'is-turn' : ''}><Muhur player={p} i={i} />{i ? view.other_name : 'Sen'}<small>{at[i] === GOAL ? 'vardı' : i === 1 && view.other_here ? 'burada' : ''}</small></li>)}</ul>
+    <div ref={el} className={`satranc-el${kart ? ' is-kart' : ''}`}>
+      {finished && walking === null && !looked && <Bulusma players={oyuncular} />}
+      {!(finished && walking === null) && <Wheel spin={spin} onSpin={turn === 0 && walking === null && !view.open && !sending ? () => play('roll') : undefined} />}
+      <section className="satranc-yazi" aria-live="polite"><div key={looked ? `bak-${looked.n}` : kart ? `kart-${spot}` : `sira-${turn}`} className="satranc-acilis">
         {looked ? <>
           <small className="eyebrow">{looked.n}. kare</small><h2>{looked.ad}</h2><p><strong>{looked.sade}.</strong> {looked.anlam}</p>
           <button type="button" className="button secondary" onClick={() => setPeek(null)}>Oyuna dön</button>
@@ -184,21 +196,21 @@ export function RemoteRoom({ id, onExit }: { id: string; onExit: () => void }) {
             : <p>{other} anlamını düşünüyor.</p>)
             : <>
               <p><strong>{place.sade}.</strong> {place.anlam}</p>
-              {why || <p className="satranc-ask">{place.soru}</p>}
-              {turn === 0 && <button type="button" className={`button${link && !isArrow(link) ? ' secondary' : ''}`} disabled={sending} onClick={() => play('next')}>{link ? `${square(link.to).ad} karesine ${isArrow(link) ? 'çık' : 'in'}` : 'Devam'}</button>}
+              {link ? <Neden link={link} /> : <p className="satranc-ask">{place.soru}</p>}
+              <div className="row">
+                {turn === 0 && <button type="button" className="button" disabled={sending} onClick={() => play('next')}>{link ? `${square(link.to).ad} karesine ${isArrow(link) ? 'çık' : 'in'}` : 'Devam'}</button>}
+                <Dinle metin={`${place.ad}. ${place.sade}. ${place.anlam} ${link ? link.neden : place.soru}`} />
+              </div>
             </>}
-        </> : <div className="satranc-turn">
-          <Wheel spin={spin} onSpin={turn === 0 && walking === null && !sending ? () => play('roll') : undefined} />
-          <div>
-            {walking === null && <small className="eyebrow">{spot}. kare · {place.ad}</small>}
-            <h2>{turn === 0 ? 'Sıra sende' : `Sıra: ${other}`}</h2>
-            {turn === 0
-              ? <button type="button" className="button satranc-roll" disabled={sending || walking !== null} onClick={() => play('roll')}>Çarkı çevir</button>
-              : <p className="muted">{walking !== null ? 'Çark dönüyor.' : view.other_here ? 'Çevirmesini bekliyoruz.' : 'Bekleme; oynayınca sana haber gelir.'}</p>}
-          </div>
-        </div>}
-      </section>
-      {!finished && <button type="button" className="button ghost small" disabled={sending} onClick={() => void leave()}><X size={14} />Oyunu kapat</button>}
+        </> : <>
+          {walking === null && <small className="eyebrow">{spot}. kare · {place.ad}</small>}
+          <h2>{turn === 0 ? 'Sıra sende' : `Sıra: ${other}`}</h2>
+          {turn === 0
+            ? <button type="button" className="button satranc-roll" disabled={sending || walking !== null} onClick={() => play('roll')}>Çarkı çevir</button>
+            : <p className="muted">{walking !== null ? 'Çark dönüyor.' : view.other_here ? 'Çevirmesini bekliyoruz.' : 'Bekleme; oynayınca sana haber gelir.'}</p>}
+        </>}
+      </div></section>
     </div>
-  </div>;
+    {!finished && <button type="button" className="button ghost small satranc-bastan" disabled={sending} onClick={() => void leave()}><X size={14} />Oyunu kapat</button>}
+  </Kitap>;
 }

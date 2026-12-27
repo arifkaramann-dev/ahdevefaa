@@ -97,6 +97,9 @@ Sitenin bilgi mimarisi sekiz ilke üzerine kuruludur (`src/lib/principles.ts`): 
 **Dergâh akışı** (`/dergah`): tanıdık bir akış düzeni (kart, fotoğraf, kısa video, beğeni, yorum, kaydet), ama zaman sırasıyla.
 Öne çıkarma algoritması, takipçi sayısı ve izlenme sayacı yoktur. Kısa videolar sessiz başlar. Fotoğraf ve videolar yalnızca aynı tarafa (hanım/bey) açılır.
 
+**Ariflerin satrancı** (`/satranc`): temadan bağımsız tek sahne. Yetişkinlere kandilli oda, çocuklara mahalle ve bahçe; ortada tezhipli açık kitap.
+Renkler ve ölçüler yalnızca `src/features/satranc/satranc.css` içindedir; bu görünüm sitenin başka yerine taşınmaz. Sahne çizimlerinde insan sureti yoktur.
+
 ## 10. Değişmez kurallar
 
 Puan, rozet, sıralama yok. Özel defterler yalnızca sahibine açık. Mevcut işlevler, adresler ve

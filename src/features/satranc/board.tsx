@@ -1,96 +1,81 @@
 'use client';
 
-import { KLASIK, isArrow, yerBul, yolBul, type Link, type Slice, type Tahta } from '@/lib/satranc';
+import { memo, useEffect, useRef, type CSSProperties } from 'react';
+import { KLASIK, isArrow, yerBul, yolBul, type Tahta } from '@/lib/satranc';
+import { altinYol, cizgiler, kitabe, levha } from './cizim';
+import { Muhur, type Player } from './muhur';
 
-export type Player = { name: string; at: number };
 export const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-/** Oyuncu sayısı sınırsız: her sıraya ayrı, beyaz yazı taşıyan koyu bir renk. */
-export const colorOf = (i: number) => `hsl(${Math.round(155 + i * 137.5) % 360} 45% 27%)`;
 
-/** Kıvrılan bir yılan: baştan kuyruğa ince bir dalga. */
-function snakePath(tahta: Tahta, { from, to }: Link) {
-  const a = yerBul(tahta, from); const b = yerBul(tahta, to);
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  const ux = (b.x - a.x) / length; const uy = (b.y - a.y) / length;
-  const waves = Math.max(2, Math.round(length / 12));
-  const width = Math.min(2.6, length / 9);
-  let d = `M${a.x} ${a.y}`;
-  for (let i = 0; i < waves; i++) {
-    const side = i % 2 ? -1 : 1;
-    const mid = (length * (i + 0.5)) / waves; const end = (length * (i + 1)) / waves;
-    d += `Q${(a.x + ux * mid - uy * width * 2 * side).toFixed(2)} ${(a.y + uy * mid + ux * width * 2 * side).toFixed(2)} ${(a.x + ux * end).toFixed(2)} ${(a.y + uy * end).toFixed(2)}`;
-  }
-  return d;
-}
+/** Küçük ekranda istenen yer görünmüyorsa, görünecek kadar kaydırır. */
+export const gorunsun = (yer: Element | null) => yer?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 
-export type Spin = { value: number; count: number };
-export const SPIN_MS = 2400;
+const tur = (t: Tahta, n: number) => { const link = yolBul(t, n); return link ? (isArrow(link) ? ' is-up' : ' is-down') : ''; };
 
-export function draw(slices: Slice[]) {
-  let left = Math.random() * slices.reduce((sum, [, w]) => sum + w, 0);
-  for (const [value, weight] of slices) { left -= weight; if (left < 0) return value; }
-  return slices[slices.length - 1][0];
-}
+/** Altın yol, halkalar, oklar, yılanlar ve varış levhası. */
+const Zemin = memo(function Zemin({ tahta, focus }: { tahta: Tahta; focus?: number }) {
+  const h = 100 / tahta.cols; const { d, cicek } = altinYol(tahta); const varis = levha(tahta);
+  const active = focus ? yolBul(tahta, focus) : undefined;
+  const list = cizgiler(tahta);
+  const kareler = tahta.squares.slice(0, -1).map((s) => ({ ...yerBul(tahta, s.n), n: s.n }));
+  return <svg className="satranc-zemin" viewBox={`0 0 100 ${(tahta.rows + 1) * h}`} aria-hidden="true">
+    <defs>
+      <marker id="satranc-cicek" viewBox="-5 -5 10 10" markerUnits="userSpaceOnUse" markerWidth={h * 0.17} markerHeight={h * 0.17}>
+        <g className="satranc-cicek"><circle cy="-2.4" r="2.1" /><circle cx="2.4" r="2.1" /><circle cy="2.4" r="2.1" /><circle cx="-2.4" r="2.1" /></g><circle className="satranc-cicek-orta" r="1.3" />
+      </marker>
+      <linearGradient id="satranc-lacivert" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2f57a0" /><stop offset="1" stopColor="#182f63" /></linearGradient>
+    </defs>
+    <g className="satranc-kat">
+      <path className="satranc-yol is-dis" d={d} /><path className="satranc-yol is-ic" d={d} />
+      <path d={cicek} fill="none" markerStart="url(#satranc-cicek)" markerMid="url(#satranc-cicek)" markerEnd="url(#satranc-cicek)" />
+      {kareler.map((p) => <g key={p.n} className={`satranc-halka${tur(tahta, p.n)}${focus === p.n ? ' is-focus' : ''}`}><circle cx={p.x} cy={p.y} r={h * 0.4} /><circle cx={p.x} cy={p.y} r={h * 0.4} /></g>)}
+      {list.map((c) => <g key={c.link.from} className={`${c.ok ? 'satranc-ok' : 'satranc-yilan'}${active === c.link ? ' is-active' : active ? ' is-quiet' : ''}`}>
+        <path className="govde" d={c.govde} /><path className="sirt" d={c.sirt} /><path className="bas" d={c.bas} />
+        {c.gozler.map((g, i) => <circle key={i} cx={g.x} cy={g.y} r={c.goz} />)}
+      </g>)}
+    </g>
+    <g className={`satranc-varis${focus === tahta.goal ? ' is-focus' : ''}`}><path d={kitabe({ ...varis, w: varis.w + h * 0.07, h: varis.h + h * 0.05 })} /><path d={kitabe(varis)} /><path d={kitabe({ ...varis, w: varis.w - h * 0.09, h: varis.h - h * 0.06 })} /></g>
+  </svg>;
+});
 
-const rim = (deg: number, r: number) => { const a = ((deg - 90) * Math.PI) / 180; return `${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`; };
+const Kareler = memo(function Kareler({ tahta, focus, onPick }: { tahta: Tahta; focus?: number; onPick?: (n: number) => void }) {
+  const h = 100 / tahta.cols; const varis = levha(tahta);
+  return <>{tahta.squares.map((s) => {
+    const p = yerBul(tahta, s.n); const link = yolBul(tahta, s.n); const goal = s.n === tahta.goal;
+    const en = goal ? varis.w * 2 : h;
+    return <button key={s.n} type="button" className={`satranc-cell${goal ? ' is-goal' : tur(tahta, s.n)}`} style={{ left: `${p.x - en / 2}cqw`, top: `${p.y - h / 2}cqw`, width: `${en}cqw`, height: `${h}cqw` }}
+      onClick={() => onPick?.(s.n)} disabled={!onPick} aria-pressed={onPick ? focus === s.n : undefined}
+      aria-label={`${s.n}, ${s.ad}: ${s.sade ?? s.anlam}${link ? (isArrow(link) ? `, ok ${link.to}. kareye çıkarır` : `, yılan ${link.to}. kareye indirir`) : ''}`}>
+      {!goal && <small>{s.n}</small>}{s.resim && <b>{s.resim}</b>}<span>{s.ad}</span>
+    </button>;
+  })}</>;
+});
 
-/** Çarkıfelek. Sonuç önceden bellidir; çark, ibre o dilimin ortasına gelecek kadar döner. */
-export function Wheel({ slices = KLASIK.slices, spin, onSpin }: { slices?: Slice[]; spin: Spin | null; onSpin?: () => void }) {
-  const total = slices.reduce((sum, [, w]) => sum + w, 0);
-  const parts = slices.map(([value, weight], i) => {
-    const from = (slices.slice(0, i).reduce((sum, [, w]) => sum + w, 0) / total) * 360;
-    return { value, from, to: from + (weight / total) * 360 };
-  });
-  const hit = parts.find((p) => p.value === spin?.value);
-  const angle = spin && hit ? spin.count * 1800 - (hit.from + hit.to) / 2 : 0;
-  return <button type="button" className="satranc-wheel" aria-label="Çarkı çevir" disabled={!onSpin} onClick={onSpin}>
-    <svg viewBox="0 0 100 104" aria-hidden="true">
-      <g transform="translate(0 4)">
-        <g className="satranc-wheel-disc" style={{ transform: `rotate(${angle}deg)`, transitionDuration: `${SPIN_MS}ms` }}>
-          {parts.map((p, i) => <g key={p.value} className={`tone-${i % 3}`}>
-            <path d={`M50 50L${rim(p.from, 48)}A48 48 0 ${p.to - p.from > 180 ? 1 : 0} 1 ${rim(p.to, 48)}Z`} />
-            <text x="50" y={p.to - p.from < 15 ? 10 : 13} style={p.to - p.from < 15 ? { fontSize: 6 } : undefined} textAnchor="middle" transform={`rotate(${(p.from + p.to) / 2} 50 50)`}>{p.value}</text>
-          </g>)}
-        </g>
-        <circle className="satranc-wheel-hub" cx="50" cy="50" r="12" />
-      </g>
-      <path className="satranc-wheel-pin" d="M44 0H56L50 11Z" />
-    </svg>
-  </button>;
-}
-
-export function Board({ tahta = KLASIK, players, turn, focus, onPick }: { tahta?: Tahta; players: Player[]; turn: number; focus?: number; onPick?: (n: number) => void }) {
-  const { goal, cols } = tahta;
-  const size = 100 / cols; const height = (tahta.rows + 1) * size;
-  const pointOf = (n: number) => yerBul(tahta, n);
-  const linkAt = (n: number) => yolBul(tahta, n);
-  const top = (y: number) => `${(y / height) * 100}%`;
-  const active = focus ? linkAt(focus) : undefined;
-  const dim = active ? ' is-quiet' : '';
-  return <div className={`satranc-board${cols < 10 ? ' is-large' : ''}${tahta.cocuk ? ' is-child' : ''}`} style={{ aspectRatio: `100 / ${height}` }} role="group" aria-label="Oyun tahtası">
-    {tahta.squares.map((s) => {
-      const p = pointOf(s.n);
-      const link = linkAt(s.n);
-      const kind = s.n === goal ? ' is-goal' : link ? (isArrow(link) ? ' is-up' : ' is-down') : '';
-      const style = s.n === goal ? { height: top(size) } : { left: `${p.x - size / 2}%`, top: top(p.y - size / 2), width: `${size}%`, height: top(size) };
-      return <button key={s.n} type="button" style={style} className={`satranc-cell${kind}${focus === s.n ? ' is-focus' : ''}`} onClick={() => onPick?.(s.n)} disabled={!onPick}
-        aria-label={`${s.n}, ${s.ad}: ${s.sade ?? s.anlam}${link ? (isArrow(link) ? `, ok ${link.to}. kareye çıkarır` : `, yılan ${link.to}. kareye indirir`) : ''}`}>
-        <small>{s.n === goal ? '' : s.n}</small>{s.resim && <b>{s.resim}</b>}<span>{s.ad}</span>
-      </button>;
-    })}
-    <svg className="satranc-lines" viewBox={`0 0 100 ${height}`} aria-hidden="true">
-      <defs><marker id="satranc-tip" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L6 3L0 6Z" /></marker></defs>
-      {tahta.snakes.map((l) => { const head = pointOf(l.from); return <g key={l.from} className={`satranc-snake${active === l ? ' is-active' : dim}`}><path d={snakePath(tahta, l)} /><circle cx={head.x} cy={head.y} r="1.5" /></g>; })}
-      {tahta.arrows.map((l) => { const a = pointOf(l.from); const b = pointOf(l.to); return <line key={l.from} className={`satranc-arrow${active === l ? ' is-active' : dim}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} markerEnd="url(#satranc-tip)" />; })}
-    </svg>
+/** hizli: taş kare kare yürüyor. Değilse ok ya da yılan boyunca yavaşça kayar. */
+export function Board({ tahta = KLASIK, players, turn, focus, onPick, hizli }: { tahta?: Tahta; players: Player[]; turn: number; focus?: number; onPick?: (n: number) => void; hizli?: boolean }) {
+  const h = 100 / tahta.cols;
+  const cerceve = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (hizli) gorunsun(cerceve.current); }, [hizli]);
+  const yol = players[turn] ? (players[turn].at - tahta.start) / (tahta.goal - tahta.start) : 0;
+  return <div className="satranc-cerceve" ref={cerceve}><div className={`satranc-board${tahta === KLASIK ? ' is-klasik' : ''}${tahta.cocuk ? ' is-child' : ''}${hizli ? ' is-hizli' : ''}`} style={{ '--h': h, '--yol': yol, aspectRatio: `100 / ${(tahta.rows + 1) * h}` } as CSSProperties} role="group" aria-label="Oyun tahtası">
+    {tahta.cocuk && <i className="satranc-serit" aria-hidden="true" />}
+    <Zemin tahta={tahta} focus={focus} />
+    <Kareler tahta={tahta} focus={focus} onPick={onPick} />
     {players.map((player, i) => {
-      const p = pointOf(player.at);
+      const p = yerBul(tahta, player.at);
+      if (player.at === tahta.goal) {
+        // Varanlar levhanın altında yan yana durur; levhanın yazısı açık kalır.
+        const varan = players.flatMap((o, j) => (o.at === tahta.goal ? [j] : []));
+        const ara = Math.min(h * 0.4, (levha(tahta).w * 1.7) / Math.max(1, varan.length - 1));
+        return <div key={i} className="satranc-piece is-crowded is-goal" style={{ left: `${p.x + (varan.indexOf(i) - (varan.length - 1) / 2) * ara}cqw`, top: `${p.y}cqw` }}><Muhur player={player} i={i} /></div>;
+      }
       // Aynı karedekiler: sırası gelen ortada, ötekiler çevresinde.
       const others = players.flatMap((o, j) => (o.at === player.at && j !== turn ? [j] : []));
       const crowded = others.length > (i === turn ? 0 : players[turn]?.at === player.at ? 0 : 1);
-      const angle = (others.indexOf(i) / others.length) * 2 * Math.PI;
-      const dx = crowded && i !== turn ? Math.cos(angle) * 3.4 : 0; const dy = crowded && i !== turn ? Math.sin(angle) * 3.4 : 0;
-      return <i key={i} className={`satranc-piece${i === turn ? ' is-turn' : ''}${crowded ? ' is-crowded' : ''}`} style={{ left: `${p.x + dx}%`, top: top(p.y + dy), background: colorOf(i) }} aria-hidden="true">{players.length > 1 ? player.name.charAt(0).toLocaleUpperCase('tr') : ''}</i>;
+      const kenarda = crowded && i !== turn;
+      const angle = kenarda ? (others.indexOf(i) / others.length) * 2 * Math.PI : 0;
+      const uzak = kenarda ? h * 0.34 : 0;
+      return <div key={i} className={`satranc-piece${i === turn ? ' is-turn' : ''}${crowded ? ' is-crowded' : ''}`} style={{ left: `${p.x + Math.cos(angle) * uzak}cqw`, top: `${p.y + Math.sin(angle) * uzak}cqw` }}><Muhur player={player} i={i} /></div>;
     })}
-  </div>;
+  </div></div>;
 }

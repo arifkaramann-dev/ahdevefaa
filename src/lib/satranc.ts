@@ -181,7 +181,7 @@ export type Tahta = {
 export const KLASIK: Tahta = {
   id: 'urefa', ad: 'Ariflerin satrancı', cocuk: false, squares: SQUARES, arrows: ARROWS, snakes: SNAKES,
   start: START, goal: GOAL, cols: 10, rows: 10,
-  slices: [[2, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6], [8, 5], [9, 4], [10, 3], [11, 2], [12, 1]],
+  slices: [[7, 6], [2, 1], [8, 5], [12, 1], [6, 5], [3, 2], [9, 4], [11, 2], [5, 4], [10, 3], [4, 3]],
 };
 
 function kur(id: string, ad: string, cocuk: boolean, metin: Metin, yollar: [number, number][], cols: number, ilke?: string): Tahta {
@@ -208,9 +208,12 @@ export const TAHTALAR: Tahta[] = [
 ];
 export const tahtaBul = (id?: string): Tahta | undefined => TAHTALAR.find((t) => t.id === (id ?? 'urefa'));
 export const yolBul = (t: Tahta, n: number): Link | undefined => [...t.arrows, ...t.snakes].find((l) => l.from === n);
-/** Tahtadaki yer: genişlik 100 birim, varış karesi en üstte ortada kendi sırasında. */
+/** Tahtadaki yer: genişlik 100 birim, varış karesi en üstte ortada kendi sırasında.
+ *  Büyük oyunda her sıra eski levhadaki gibi soldan başlar; ötekilerde yol sıra sonunda kıvrılıp geri döner. */
 export function yerBul(t: Tahta, n: number): { x: number; y: number } {
   const size = 100 / t.cols;
   if (n >= t.goal) return { x: 50, y: size / 2 };
-  return { x: ((n - 1) % t.cols) * size + size / 2, y: (t.rows - Math.floor((n - 1) / t.cols) + 0.5) * size };
+  const row = Math.floor((n - 1) / t.cols); const step = (n - 1) % t.cols;
+  const col = t !== KLASIK && row % 2 ? t.cols - 1 - step : step;
+  return { x: col * size + size / 2, y: (t.rows - row + 0.5) * size };
 }

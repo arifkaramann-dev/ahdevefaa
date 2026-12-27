@@ -266,7 +266,7 @@ Muhabbet|Karşılık beklemeyen gönül bağı.|Bugün hangi gönlü ısıtacaks
 🐣|Küçükleri sevdim|Küçüklere yumuşak davranırız.|Bir kediyi nasıl seversin, göster!
 🎉|Beraber sevindik|Arkadaşının sevinci senin de sevincindir.|Hep birlikte alkış!
 🧸|“O sadece benim”|Arkadaşımızı da oyunumuzu da paylaşabiliriz.|Oyuna başka kimi çağıralım?
-🥰|“Seni seviyorum” dedim|Sevdiğimizi söylemek çok güzeldir.|Şimdi kime söyleyeceksin?
+🥰|Sevdiğimi söyledim|Sevdiğimizi söylemek çok güzeldir.|Şimdi kime söyleyeceksin?
 🌟|Muhabbet|Karşılık beklemeden sevmek.|Bugün kimi güldüreceksin?`,
       neden: ['“Nasılsın?” diyen, arkadaş kazanır.', 'Karşılıksız verince kalbimiz büyüdü.', 'Affedince beraber sevindik.', 'Ekrana dalınca arkadaşımıza kimse bakmadı.', 'Şart koşunca iyiliği saymaya başladık.', '“Sadece benim” deyince kıskandık.'],
     },
@@ -304,7 +304,7 @@ Tezkiye|Nefsi tanımak ve arındırmak.|Bu hafta kendinde neye dikkat edeceksin?
 🌜|Günümü düşündüm|Yatmadan önce günümüzü hatırlarız.|Bugünün en güzel anı neydi?
 🔂|Hep aynısını yaptım|Bazı alışkanlıkları değiştirebiliriz.|Hangi alışkanlığını değiştirmek istersin?
 🤏|Yeteri kadar konuştum|Bazen dinlemek daha güzeldir.|Beş saniye sessiz kal!
-🥗|Tabağıma yetecek kadar aldım|İsraf etmeyiz.|Tabağında kalan yemeği ne yaparsın?
+🥗|Yetecek kadar aldım|İsraf etmeyiz.|Tabağında kalan yemeği ne yaparsın?
 ↩️|Yanlışımdan döndüm|Yanlış yapınca durur, düzeltiriz.|Nasıl düzeltirsin, bir örnek ver.
 🎒|İçim ağırlaştı|Bir derdi anlatınca hafifler.|Derdini kime anlatırsın?
 💎|İçim pırıl pırıl|Doğru olunca içimiz rahat eder.|Pırıl pırıl gülümse!
