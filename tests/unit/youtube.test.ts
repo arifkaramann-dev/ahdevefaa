@@ -7,8 +7,13 @@ describe('youtubeId', () => {
       expect(youtubeId(link)).toBe('dQw4w9WgXcQ');
     }
   });
+  it('finds the link inside brackets or a sentence', () => {
+    for (const link of ['[https://youtu.be/dQw4w9WgXcQ]', '<https://youtu.be/dQw4w9WgXcQ?si=abc>', '[izle](https://youtube.com/shorts/dQw4w9WgXcQ)', 'Bugünün videosu: https://youtu.be/dQw4w9WgXcQ hayırlı sabahlar']) {
+      expect(youtubeId(link)).toBe('dQw4w9WgXcQ');
+    }
+  });
   it('refuses other sites and broken ids', () => {
-    for (const link of ['https://vimeo.com/123', 'https://evil.example/watch?v=dQw4w9WgXcQ', 'https://youtube.com/watch?v=short', 'javascript:alert(1)', '']) {
+    for (const link of ['https://evil.example/?u=https://youtu.be/dQw4w9WgXcQ', '[youtube]', 'https://vimeo.com/123', 'https://evil.example/watch?v=dQw4w9WgXcQ', 'https://youtube.com/watch?v=short', 'javascript:alert(1)', '']) {
       expect(youtubeId(link)).toBeNull();
     }
   });

@@ -5,8 +5,10 @@ const ID = /^[A-Za-z0-9_-]{11}$/;
 export function youtubeId(input: string): string | null {
   const value = input.trim();
   if (ID.test(value)) return value;
+  // Bağlantı bir yazının ya da köşeli parantezin içinden kopyalanmış olabilir.
+  const link = value.match(/https?:\/\/[^\s[\](){}<>"'“”]+/i)?.[0];
   let url: URL;
-  try { url = new URL(value.startsWith('http') ? value : `https://${value}`); } catch { return null; }
+  try { url = new URL(link ?? `https://${value}`); } catch { return null; }
   const host = url.hostname.replace(/^(www\.|m\.|music\.)/, '');
   let candidate: string | null = null;
   if (host === 'youtu.be') candidate = url.pathname.split('/')[1] ?? null;

@@ -4,6 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { as, createDb, createUser } from '../db/harness.mjs';
+import { contentCreateRow, contentCreateSchema } from '@/lib/content-create';
 import { linkAt } from '@/lib/satranc';
 
 type Db = { exec: (sql: string) => Promise<unknown>; query: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -796,6 +797,26 @@ describe('morning video', () => {
 });
 
 describe('table grants match what the app writes', () => {
+  it('stores every kind of content as its form sends it', async () => {
+    const form = { action: 'create', is_published: true, title: 'Formdan gelen', body: 'Kısa not', category: 'Terbiye, Dava adamı', source: 'Bir sohbet (Instagram: @hesap)', principle: 'tezkiye' };
+    const sent: Array<[string, Record<string, unknown>]> = [
+      ['lessons', { kind: 'lessons', video: '', featured_on: null }],
+      ['lessons', { kind: 'lessons', video: '[https://youtu.be/dQw4w9WgXcQ]', featured_on: '2027-05-01' }],
+      ['hymns', { kind: 'hymns', video: 'https://youtu.be/dQw4w9WgXcQ', poet: '', performer: '' }],
+      ['library_items', { kind: 'library' }],
+      ['events', { kind: 'events', location: '', audience: 'erkek', starts_at: '2027-05-01T17:00:00.000Z', ends_at: null }],
+    ];
+    for (const [table, fields] of sent) {
+      const created = contentCreateRow(contentCreateSchema.parse({ ...form, ...fields }), T, true);
+      if ('error' in created) throw new Error(created.error);
+      const columns = Object.keys(created.row);
+      await q(T, `insert into public.${table}(${columns.join(', ')}) values (${columns.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(created.row));
+    }
+    for (const [table, count] of [['lessons', 2], ['hymns', 1], ['library_items', 1], ['events', 1]] as const) {
+      expect(await q(S, `select id from public.${table} where title = 'Formdan gelen'`)).toHaveLength(count);
+    }
+    expect((await q(S, `select title, link from public.notifications where title = 'Yeni sohbet: Formdan gelen'`)).map((n) => n.link).sort()).toEqual(['/conversations', '/conversations?tur=sabah']);
+  });
   // PostgREST upsert'i gönderilen bütün sütunları günceller; anahtar sütunlar da dahil.
   it('saves a prayer, a wird log and a reflection twice', async () => {
     for (let i = 0; i < 2; i += 1) {
